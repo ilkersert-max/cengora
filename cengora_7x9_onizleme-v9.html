@@ -6686,6 +6686,8 @@
 
       const assign = new Array(slots.length).fill(null);
       const assignItems = new Array(slots.length).fill(null);
+      // Doğrulayıcı yinelenen cevabı (tek harfler dahil) reddediyor.
+      const used = new Set();
       let steps = 0;
 
       function compatible(i, wordAnswer) {
@@ -6730,18 +6732,20 @@
         }
         if (best < 0) return true;
         for (const w of domains[best]) {
+          if (used.has(w.a)) continue;
           steps++;
           assign[best] = w.a;
           assignItems[best] = w;
-          // Aynı cevap farklı yuvalarda tekrar edebilir; sabit şablonlarda da
-          // A/I/R gibi harfler birden çok kez kullanılır.
+          used.add(w.a);
           const affected = neighbors[best].filter(j => assign[j] === null);
           const saved = affected.map(j => [j, domains[j]]);
           affected.forEach(j => {
-            domains[j] = domains[j].filter(x => compatible(j, x.a));
+            domains[j] = domains[j].filter(x =>
+              !used.has(x.a) && compatible(j, x.a));
           });
           if (solve(depth - 1)) return true;
           saved.forEach(([j, arr]) => { domains[j] = arr; });
+          used.delete(w.a);
           assign[best] = null;
           assignItems[best] = null;
           if (steps > stepLimit) return false;
