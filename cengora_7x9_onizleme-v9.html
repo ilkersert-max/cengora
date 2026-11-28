@@ -9281,9 +9281,12 @@
       const tiles = arr => (arr || []).filter(t => t && t.char).map(t => ({
         id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
       }));
+      // Firestore undefined ve iç içe dizi kabul etmez. puzzle.board dizi-dizi
+      // olduğu için JSON metne çevrilir; karşı taraf geri parse eder.
+      const puzzleCopy = JSON.parse(JSON.stringify(currentPuzzle));
+      if (Array.isArray(puzzleCopy.board)) puzzleCopy.board = JSON.stringify(puzzleCopy.board);
       return {
-        // Firestore undefined alan kabul etmez; düzlükleştirilmiş kopya yazılır.
-        puzzle: JSON.parse(JSON.stringify(currentPuzzle)),
+        puzzle: puzzleCopy,
         cells,
         words: currentPuzzle.words.map(w => ({
           id: w.id, solved: !!w.solved, hint: !!w.hadMistakeOrHint
@@ -9303,7 +9306,9 @@
     function applyFriendSnapshot(s) {
       if (!s || !s.puzzle) return;
       gameMode = 'friend';
-      initGame(s.puzzle);
+      const puzzle = JSON.parse(JSON.stringify(s.puzzle));
+      if (typeof puzzle.board === 'string') puzzle.board = JSON.parse(puzzle.board);
+      initGame(puzzle);
       currentMatchId = friendMatchCode;
 
       (s.cells || []).forEach(x => {
