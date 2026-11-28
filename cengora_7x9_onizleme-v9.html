@@ -7179,9 +7179,12 @@
     let playerScore = 0;
     let aiScore = 0;
     let turn = 'player';
-    let gameMode = 'ai'; // 'ai' | 'friend' (arkadaş modu backend bekliyor)
+    let gameMode = 'ai'; // 'ai' | 'friend'
     let bagSwapsRemaining = 2;
     let blindTradeRemaining = 1;
+    // Arkadaş maçında rakibin hakları da senkronize edilir (AI modunda kullanılmaz).
+    let rivalBagSwapsRemaining = 2;
+    let rivalBlindTradeRemaining = 1;
     let gameOver = false;
     let currentMatchId = null;
     let moveNotice = null;
@@ -7465,6 +7468,8 @@
       turn = 'player';
       bagSwapsRemaining = 2;
       blindTradeRemaining = 1;
+      rivalBagSwapsRemaining = 2;
+      rivalBlindTradeRemaining = 1;
       gameOver = false;
       clearMoveNotice();
       decoyBag = [];
@@ -9296,10 +9301,14 @@
         playerRack: tiles(rackTiles),
         opponentRack: tiles(aiRackTiles),
         decoyBag: decoyBag.slice(),
+        // Yazan Taraf: player* = yazanın kendisi, opponent* = rakibi.
+        // Okuyan taraf bu alanları çapraz eşler (bkz. applyFriendSnapshot).
         playerScore: playerScore || 0,
         opponentScore: aiScore || 0,
         bagSwapsRemaining: bagSwapsRemaining || 0,
         blindTradeRemaining: blindTradeRemaining || 0,
+        opponentBagSwapsRemaining: rivalBagSwapsRemaining || 0,
+        opponentBlindTradeRemaining: rivalBlindTradeRemaining || 0,
         turn: turn === 'player' ? friendSeat : otherSeat(friendSeat),
         gameOver: !!gameOver
       };
@@ -9336,17 +9345,19 @@
         const w = currentPuzzle.words.find(w => w.id === x.id);
         if (w) { w.solved = !!x.solved; w.hadMistakeOrHint = !!x.hint; }
       });
-      rackTiles = (s.playerRack || []).map(t => ({
+      // Yazanın player* alanları bize göre rakip; opponent* alanları biziz.
+      const toTiles = arr => (arr || []).map(t => ({
         id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
       }));
-      aiRackTiles = (s.opponentRack || []).map(t => ({
-        id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
-      }));
+      rackTiles = toTiles(s.opponentRack);
+      aiRackTiles = toTiles(s.playerRack);
       decoyBag = (s.decoyBag || []).slice();
-      playerScore = Number(s.playerScore) || 0;
-      aiScore = Number(s.opponentScore) || 0;
-      bagSwapsRemaining = Number(s.bagSwapsRemaining) || 0;
-      blindTradeRemaining = Number(s.blindTradeRemaining) || 0;
+      playerScore = Number(s.opponentScore) || 0;
+      aiScore = Number(s.playerScore) || 0;
+      bagSwapsRemaining = Number(s.opponentBagSwapsRemaining) || 0;
+      blindTradeRemaining = Number(s.opponentBlindTradeRemaining) || 0;
+      rivalBagSwapsRemaining = Number(s.bagSwapsRemaining) || 0;
+      rivalBlindTradeRemaining = Number(s.blindTradeRemaining) || 0;
       turn = s.turn === friendSeat ? 'player' : 'ai';
       gameOver = !!s.gameOver;
 
