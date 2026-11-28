@@ -9293,6 +9293,9 @@
       const puzzleCopy = JSON.parse(JSON.stringify(currentPuzzle));
       if (Array.isArray(puzzleCopy.board)) puzzleCopy.board = JSON.stringify(puzzleCopy.board);
       return {
+        // Katılım yazımı state'i değiştirmeden bırakır; okuyan tarafın bu
+        // alanı kimin yazdığını bilmesi gerekir (çapraz eşleme bu yüzden).
+        authorSeat: friendSeat,
         puzzle: puzzleCopy,
         cells,
         words: currentPuzzle.words.map(w => ({
@@ -9345,19 +9348,20 @@
         const w = currentPuzzle.words.find(w => w.id === x.id);
         if (w) { w.solved = !!x.solved; w.hadMistakeOrHint = !!x.hint; }
       });
-      // Yazanın player* alanları bize göre rakip; opponent* alanları biziz.
+      // state'i yazan bizsek alanlar doğrudan, rakip yazdıysa çapraz eşlenir.
+      const sameAuthor = !s.authorSeat || s.authorSeat === friendSeat;
       const toTiles = arr => (arr || []).map(t => ({
         id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
       }));
-      rackTiles = toTiles(s.opponentRack);
-      aiRackTiles = toTiles(s.playerRack);
+      rackTiles = toTiles(sameAuthor ? s.playerRack : s.opponentRack);
+      aiRackTiles = toTiles(sameAuthor ? s.opponentRack : s.playerRack);
       decoyBag = (s.decoyBag || []).slice();
-      playerScore = Number(s.opponentScore) || 0;
-      aiScore = Number(s.playerScore) || 0;
-      bagSwapsRemaining = Number(s.opponentBagSwapsRemaining) || 0;
-      blindTradeRemaining = Number(s.opponentBlindTradeRemaining) || 0;
-      rivalBagSwapsRemaining = Number(s.bagSwapsRemaining) || 0;
-      rivalBlindTradeRemaining = Number(s.blindTradeRemaining) || 0;
+      playerScore = Number(sameAuthor ? s.playerScore : s.opponentScore) || 0;
+      aiScore = Number(sameAuthor ? s.opponentScore : s.playerScore) || 0;
+      bagSwapsRemaining = Number(sameAuthor ? s.bagSwapsRemaining : s.opponentBagSwapsRemaining) || 0;
+      blindTradeRemaining = Number(sameAuthor ? s.blindTradeRemaining : s.opponentBlindTradeRemaining) || 0;
+      rivalBagSwapsRemaining = Number(sameAuthor ? s.opponentBagSwapsRemaining : s.bagSwapsRemaining) || 0;
+      rivalBlindTradeRemaining = Number(sameAuthor ? s.opponentBlindTradeRemaining : s.blindTradeRemaining) || 0;
       turn = s.turn === friendSeat ? 'player' : 'ai';
       gameOver = !!s.gameOver;
 
