@@ -1695,13 +1695,13 @@
         </span>
         <span class="hc-pill">BAŞLA</span>
       </button>
-      <button class="home-card" onclick="showFriendPlaceholder()" title="Arkadaşla oyun modu">
+      <button class="home-card" onclick="openFriendModal()" title="Davet koduyla arkadaşınla oyna">
         <span class="hc-icon"><i data-lucide="users"></i></span>
         <span class="hc-text">
           <span class="hc-title">Arkadaşla Oyna</span>
-          <span class="hc-sub">Aynı cihazda sırayla oyun</span>
+          <span class="hc-sub">Davet koduyla gerçek zamanlı maç</span>
         </span>
-        <span class="hc-pill">BACKEND YAKINDA</span>
+        <span class="hc-pill">DAVET ET</span>
       </button>
       <button class="home-card" onclick="openLeaderboard()" title="En iyi 5 skor">
         <span class="hc-icon"><i data-lucide="trophy"></i></span>
@@ -1903,9 +1903,36 @@
     </div>
   </div>
 
+  <!-- Arkadaş maçı: davet kodu oluştur / koda katıl -->
+  <div class="modal-backdrop" id="friend-modal" onclick="this.classList.remove('open')">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <h3 class="modal-title">Arkadaşla Oyna</h3>
+      <div class="lb-empty" id="friend-status">Oda oluşturup kodu gönder veya arkadaşının kodunu gir.</div>
+      <div class="profile-row">
+        <button class="btn primary" id="friend-create-btn" onclick="createFriendMatch()">Oda Oluştur</button>
+      </div>
+      <div id="friend-code-box" style="display:none;text-align:center;margin:12px 0;padding:12px;border:1.5px dashed rgba(255,210,87,.55);border-radius:14px;">
+        <div style="font:800 11px/1.4 'Nunito',sans-serif;letter-spacing:1px;color:#ffe082;">DAVET KODUN</div>
+        <div id="friend-code" style="font:800 30px/1.2 'Fredoka',sans-serif;letter-spacing:8px;color:#fff8e1;margin:4px 0 10px;">------</div>
+        <button class="btn" onclick="copyFriendCode()">Kodu Kopyala</button>
+        <div class="lb-empty" style="padding:8px 0 0;">Arkadaşın katıldığında maç otomatik başlar.</div>
+      </div>
+      <div class="profile-row" style="margin-top:12px;">
+        <input type="text" id="friend-code-input" maxlength="6" placeholder="Davet kodu"
+               autocomplete="off" autocapitalize="characters" spellcheck="false"
+               style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:800;" />
+      </div>
+      <div class="profile-row">
+        <button class="btn" id="friend-join-btn" onclick="joinFriendMatch()">Koda Katıl</button>
+        <button class="btn" onclick="closeFriendModal()">Kapat</button>
+      </div>
+    </div>
+  </div>
+
   <script src="leaderboard-service.js"></script>
   <script src="firebase-config.js"></script>
   <script src="firebase-service.js"></script>
+  <script src="match-service.js"></script>
   <!-- Kök dizinde; GitHub Pages arayüzünde klasör oluşturmaya gerek yok. -->
   <script src="expanded-dict.js"></script>
   <script>
@@ -8721,12 +8748,12 @@
             renderLetterCell(cell);
           });
           refillRack(false);
-          if (!checkWinCondition('player')) switchTurnToAI();
+          if (!checkWinCondition('player')) finishTurn();
         }, 550);
       } else {
         playSound('lock');
         refillRack(false);
-        if (!checkWinCondition('player')) switchTurnToAI();
+        if (!checkWinCondition('player')) finishTurn();
       }
     }
     function useWordHint() {
@@ -8771,6 +8798,7 @@
       refillRack(false);
       checkWinCondition('player');
       updateTurnUI();
+      commitFriendMove();   // ipucu sırayı değiştirmez; yalnızca durumu senkronize eder
     }
 
     function executeSimplePass() {
@@ -8778,7 +8806,7 @@
       recallUnconfirmedTiles();
       turnPlacedTileIds.clear();
       showToast('Pas geçildi, sıra rakipte.');
-      switchTurnToAI();
+      finishTurn();
     }
 
     function executeBagSwap() {
@@ -8790,7 +8818,7 @@
       playSound('remove');
       refillRack(true);
       showToast('Torbadan yeni taşlar çekildi! Sıra rakipte.');
-      switchTurnToAI();
+      finishTurn();
     }
 
     function maybeOfferBlindTrade() {
@@ -8824,7 +8852,12 @@
 
       /* Rakip karar vermeden hiçbir taş yerinden oynamaz; ret durumunda
          hak dokunulmadan kalır. */
-      if (Math.random() >= 0.75) {
+      // Arkadaş modunda karar deterministik olmalı; aksi halde iki istemci
+      // farklı sonuç üretir. AI modunda mevcut %75 kabul kuralı korunur.
+      const accepted = gameMode === 'friend'
+        ? (friendHash(friendMatchCode + '_' + friendLastVersion) % 4 !== 0)
+        : Math.random() >= 0.75;
+      if (!accepted) {
         showToast('Rakip teklifi reddetti; taşlar raflarda kaldı, hakkın geri verildi.');
         return;
       }
@@ -8844,6 +8877,7 @@
       renderAiRack();
       playSound('lock');
       showToast('Rakip kabul etti! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
+      commitFriendMove();   // sıra değişmez; raflar senkronize edilir
     }
 
     /* =========================================================================
@@ -8864,7 +8898,7 @@
       const recipient = actor === 'player' ? 'ai' : 'player';
       const actorLabel = actor === 'player'
         ? (gameMode === 'friend' ? 'OYUNCU 1' : 'SEN')
-        : (gameMode === 'ai' ? 'BİLGİSAYAR' : 'OYUNCU 2');
+        : (gameMode === 'ai' ? 'BİLGİSAYAR' : 'ARKADAŞ');
       moveNotice = {
         recipient,
         /* Kısa metin: dar kartta satır kırılması hâlâ tahta yüksekliğini
@@ -8925,7 +8959,7 @@
       updateTurnUI();
 
       setTimeout(() => {
-        if (gameOver) return;
+        if (gameOver || gameMode !== 'ai') return;   // eski AI timer'ı arkadaş maçına karışmasın
         const openCells = Object.values(cellMap).filter(c => c.type === 'letter' && !c.locked && !c.placedChar);
         if (openCells.length === 0) {
           checkWinCondition('ai');
@@ -9035,7 +9069,10 @@
     }
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeCrossPanel(); return; }
+      if (e.key === 'Escape') { closeCrossPanel(); closeFriendModal(); return; }
+      // Davet kodu/input odaktayken harf ve Enter kısayolları oyuna gitmesin.
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (turn !== 'player' || gameOver || !activeCell || activeCell.locked) return;
       const key = trUpper(e.key);
       const matchingTile = rackTiles.find(t => !t.used && t.char === key);
@@ -9052,7 +9089,7 @@
        ANA EKRAN / DASHBOARD
        ========================================================================= */
     function closeHomeModals() {
-      ['leaderboard-modal', 'profile-modal', 'level-modal'].forEach(id => {
+      ['leaderboard-modal', 'profile-modal', 'level-modal', 'friend-modal'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -9061,6 +9098,7 @@
     function showHome() {
       closeCrossPanel();
       closeHomeModals();
+      if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       const welcome = document.getElementById('welcome-screen');
       if (welcome) welcome.classList.remove('active');
       document.getElementById('game-screen').classList.remove('active');
@@ -9094,12 +9132,269 @@
 
     function startGameFromHome(mode = 'ai') {
       closeHomeModals();
+      if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       gameMode = mode === 'friend' ? 'friend' : 'ai';
       if (startNewDynamicGame()) showGame();
     }
 
-    function showFriendPlaceholder() {
-      showToast('Arkadaşla oyna modu için backend hazırlanıyor.');
+    /* =========================================================================
+       ARKADAŞ MAÇI — Firestore matches/{6 haneli kod} üzerinden sıra tabanlı senkron
+       ========================================================================= */
+    let friendSeat = null;        // 'host' | 'guest'
+    let friendMatchCode = null;
+    let friendUnsub = null;
+    let friendLastVersion = 0;
+
+    function otherSeat(seat) { return seat === 'host' ? 'guest' : 'host'; }
+
+    function friendHash(text) {
+      let h = 2166136261;
+      for (let i = 0; i < String(text).length; i++) {
+        h ^= String(text).charCodeAt(i);
+        h = (h * 16777619) >>> 0;
+      }
+      return h >>> 0;
+    }
+
+    function setFriendStatus(text) {
+      const el = document.getElementById('friend-status');
+      if (el) el.textContent = text;
+    }
+
+    function closeFriendModal() {
+      const el = document.getElementById('friend-modal');
+      if (el) el.classList.remove('open');
+    }
+
+    function openFriendModal() {
+      const fb = window.CengoraFirebase;
+      if (!fb || !fb.status().uid) {
+        showToast('Firebase bağlantısı hazırlanıyor; birazdan tekrar dene.');
+        return;
+      }
+      if (!window.CengoraMatch) {
+        showToast('Arkadaş maçı servisi yüklenemedi.');
+        return;
+      }
+      closeHomeModals();
+      setFriendStatus('Oda oluşturup kodu gönder veya arkadaşının kodunu gir.');
+      const box = document.getElementById('friend-code-box');
+      if (box) box.style.display = 'none';
+      document.getElementById('friend-modal').classList.add('open');
+      lucide.createIcons();
+    }
+
+    function createFriendMatch() {
+      const fb = window.CengoraFirebase;
+      const uid = fb && fb.status().uid;
+      if (!uid) { showToast('Önce oturum açılmalı.'); return; }
+      const btn = document.getElementById('friend-create-btn');
+      if (btn) btn.disabled = true;
+      setFriendStatus('Oda oluşturuluyor…');
+
+      gameMode = 'friend';
+      friendSeat = 'host';
+      if (!startNewDynamicGame()) {
+        if (btn) btn.disabled = false;
+        showToast('Bulmaca hazırlanamadı; tekrar dene.');
+        return;
+      }
+
+      CengoraMatch.create(friendSnapshot()).then(code => {
+        friendMatchCode = code;
+        friendLastVersion = 0;
+        const codeEl = document.getElementById('friend-code');
+        if (codeEl) codeEl.textContent = code;
+        const box = document.getElementById('friend-code-box');
+        if (box) box.style.display = 'block';
+        setFriendStatus('Davet kodu hazır. Arkadaşın katıldığında maç başlar.');
+        watchFriendMatch(code);
+        if (btn) btn.disabled = false;
+      }).catch(err => {
+        if (btn) btn.disabled = false;
+        const msg = err && err.message ? err.message : 'Oda oluşturulamadı.';
+        setFriendStatus(msg);
+        showToast(msg);
+      });
+    }
+
+    function joinFriendMatch() {
+      const input = document.getElementById('friend-code-input');
+      const code = String(input && input.value || '')
+        .toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      if (code.length !== 6) { showToast('6 haneli davet kodu gir.'); return; }
+      setFriendStatus('Odaya katılıyor…');
+
+      CengoraMatch.join(code).then(match => {
+        friendSeat = 'guest';
+        friendMatchCode = code;
+        gameMode = 'friend';
+        if (input) input.value = code;
+        friendLastVersion = match.version || 0;
+        watchFriendMatch(code);
+        if (match.state) applyFriendSnapshot(match.state);
+        closeFriendModal();
+        showGame();
+        showToast('Arkadaşınla maç hazır!');
+      }).catch(err => {
+        const msg = err && err.message ? err.message : 'Katılım başarısız.';
+        setFriendStatus(msg);
+        showToast(msg);
+      });
+    }
+
+    function copyFriendCode() {
+      const codeEl = document.getElementById('friend-code');
+      const code = codeEl ? codeEl.textContent.trim() : friendMatchCode;
+      if (!code) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code)
+          .then(() => showToast('Davet kodu kopyalandı.'))
+          .catch(() => showToast('Davet kodu: ' + code));
+      } else {
+        showToast('Davet kodu: ' + code);
+      }
+    }
+
+    /* Tahta, raflar, çarpanlar ve skorlar düz bir nesneye dönüştürülür.
+       DOM referansları ve word nesneleri Firestore'a yazılmaz. */
+    function friendSnapshot() {
+      const cells = [];
+      Object.values(cellMap).forEach(c => {
+        if (c.type !== 'letter') return;
+        if (!c.placedChar && !c.carpanKullanildiMi && !c.multiplier) return;
+        let lockedSeat = 'none';
+        if (c.lockedBy === 'given') lockedSeat = 'given';
+        else if (c.lockedBy) {
+          lockedSeat = (c.lockedBy === 'ai') ? otherSeat(friendSeat) : friendSeat;
+        }
+        cells.push({
+          r: c.r, c: c.c,
+          placedChar: c.placedChar || '',
+          locked: !!c.locked,
+          lockedSeat,
+          wrong: !!c.wrong,
+          multiplier: c.multiplier || '',
+          used: !!c.carpanKullanildiMi
+        });
+      });
+      const tiles = arr => (arr || []).filter(t => t && t.char).map(t => ({
+        id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
+      }));
+      return {
+        // Firestore undefined alan kabul etmez; düzlükleştirilmiş kopya yazılır.
+        puzzle: JSON.parse(JSON.stringify(currentPuzzle)),
+        cells,
+        words: currentPuzzle.words.map(w => ({
+          id: w.id, solved: !!w.solved, hint: !!w.hadMistakeOrHint
+        })),
+        playerRack: tiles(rackTiles),
+        opponentRack: tiles(aiRackTiles),
+        decoyBag: decoyBag.slice(),
+        playerScore: playerScore || 0,
+        opponentScore: aiScore || 0,
+        bagSwapsRemaining: bagSwapsRemaining || 0,
+        blindTradeRemaining: blindTradeRemaining || 0,
+        turn: turn === 'player' ? friendSeat : otherSeat(friendSeat),
+        gameOver: !!gameOver
+      };
+    }
+
+    function applyFriendSnapshot(s) {
+      if (!s || !s.puzzle) return;
+      gameMode = 'friend';
+      initGame(s.puzzle);
+      currentMatchId = friendMatchCode;
+
+      (s.cells || []).forEach(x => {
+        const c = cellMap[x.r + ',' + x.c];
+        if (!c || c.type !== 'letter') return;
+        c.placedChar = x.placedChar || null;
+        c.locked = !!x.locked;
+        c.lockedBy = x.lockedSeat === 'given' ? 'given'
+          : (x.lockedSeat === friendSeat ? 'player' : 'ai');
+        c.wrong = !!x.wrong;
+        c.multiplier = x.multiplier || null;
+        c.carpanKullanildiMi = !!x.used;
+      });
+      (s.words || []).forEach(x => {
+        const w = currentPuzzle.words.find(w => w.id === x.id);
+        if (w) { w.solved = !!x.solved; w.hadMistakeOrHint = !!x.hint; }
+      });
+      rackTiles = (s.playerRack || []).map(t => ({
+        id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
+      }));
+      aiRackTiles = (s.opponentRack || []).map(t => ({
+        id: String(t.id || ''), char: String(t.char || ''), used: !!t.used
+      }));
+      decoyBag = (s.decoyBag || []).slice();
+      playerScore = Number(s.playerScore) || 0;
+      aiScore = Number(s.opponentScore) || 0;
+      bagSwapsRemaining = Number(s.bagSwapsRemaining) || 0;
+      blindTradeRemaining = Number(s.blindTradeRemaining) || 0;
+      turn = s.turn === friendSeat ? 'player' : 'ai';
+      gameOver = !!s.gameOver;
+
+      const aiName = document.getElementById('ai-name');
+      if (aiName) aiName.textContent = 'ARKADAŞ';
+      Object.values(cellMap).forEach(c => {
+        if (c.type === 'letter') renderLetterCell(c);
+      });
+      renderRack();
+      renderAiRack();
+      updateScoreDisplay();
+      updateTurnUI();
+      lucide.createIcons();
+    }
+
+    function commitFriendMove(nextTurn) {
+      if (gameMode !== 'friend' || !friendMatchCode || !window.CengoraMatch) return;
+      const snap = friendSnapshot();
+      snap.turn = nextTurn || snap.turn;
+      CengoraMatch.commit(friendMatchCode, snap, snap.turn).then(version => {
+        friendLastVersion = version;
+      }).catch(err => {
+        showToast('Hamle gönderilemedi: ' + (err && err.message ? err.message : 'bilinmiyor'));
+      });
+    }
+
+    function finishTurn() {
+      if (gameMode === 'friend') {
+        commitFriendMove(otherSeat(friendSeat));
+        turn = 'ai';
+        updateTurnUI();
+        return;
+      }
+      switchTurnToAI();
+    }
+
+    function watchFriendMatch(code) {
+      if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      friendMatchCode = code;
+      friendUnsub = CengoraMatch.subscribe(code, (match, err) => {
+        if (err) { showToast('Maç bağlantısı koptu.'); return; }
+        if (!match) { showToast('Maç bulunamadı.'); return; }
+        const uid = window.CengoraFirebase ? CengoraFirebase.status().uid : null;
+        if (match.lastWriter && match.lastWriter === uid) return;   // kendi yankımız
+        if (match.version <= friendLastVersion) return;
+        friendLastVersion = match.version;
+
+        if (match.status === 'waiting') {
+          setFriendStatus('Rakip bekleniyor…');
+          return;
+        }
+        if (!match.state) return;
+        const gameEl = document.getElementById('game-screen');
+        const inGame = gameEl && gameEl.classList.contains('active');
+        applyFriendSnapshot(match.state);
+        if (!inGame) {
+          closeFriendModal();
+          showGame();
+          showToast('Arkadaşın katıldı, maç başladı!');
+        } else {
+          showMoveNotice('ai', 1);
+        }
+      });
     }
 
     function refreshHomeLeaderboardPreview() {

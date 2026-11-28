@@ -431,14 +431,148 @@
     };
   }
 
+  /* ---------- Arkadaş maçı (Firestore matches/{kod}) ---------- */
+
+  function normalizeCode(code) {
+    return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+
+  function makeMatchCode() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // karışan 0/O ve 1/I yok
+    var bytes = new Uint8Array(6);
+    if (global.crypto && global.crypto.getRandomValues) {
+      global.crypto.getRandomValues(bytes);
+    } else {
+      for (var i = 0; i < 6; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    var code = '';
+    for (var j = 0; j < 6; j++) code += chars[bytes[j] % chars.length];
+    return code;
+  }
+
+  function matchAdapter() {
+    if (!state.ready || !state.db || !state.m || !state.auth) return null;
+    var m = state.m;
+
+    function userOrThrow() {
+      var u = state.auth.currentUser;
+      if (!u) throw new Error('Oturum hazır değil; lütfen bekleyin.');
+      return u;
+    }
+
+    function docRef(code) {
+      return m.fs.doc(state.db, 'matches', normalizeCode(code));
+    }
+
+    function readData(id, d) {
+      d = d || {};
+      return {
+        code: id,
+        hostUid: d.hostUid || null,
+        guestUid: d.guestUid || null,
+        status: d.status || 'waiting',
+        state: d.state || null,
+        turn: d.turn || 'host',
+        version: Number(d.version) || 0,
+        lastWriter: d.lastWriter || null
+      };
+    }
+
+    return {
+      create: function (matchState) {
+        var u = userOrThrow();
+        var code = makeMatchCode();
+        return m.fs.setDoc(docRef(code), {
+          code: code,
+          hostUid: u.uid,
+          guestUid: null,
+          status: 'waiting',
+          state: matchState,
+          turn: 'host',
+          version: 0,
+          lastWriter: u.uid,
+          createdAt: m.fs.serverTimestamp(),
+          updatedAt: m.fs.serverTimestamp()
+        }).then(function () { return code; });
+      },
+
+      join: function (code) {
+        var u = userOrThrow();
+        var ref = docRef(code);
+        return m.fs.runTransaction(state.db, function (tx) {
+          return tx.get(ref).then(function (snap) {
+            if (!snap.exists()) throw new Error('Davet kodu bulunamadı.');
+            var d = snap.data() || {};
+            if (d.guestUid) throw new Error('Bu oda dolu.');
+            if (d.hostUid === u.uid) throw new Error('Kendi odana katılamazsın.');
+            var nextVersion = (Number(d.version) || 0) + 1;
+            tx.update(ref, {
+              guestUid: u.uid,
+              status: 'active',
+              turn: d.turn || 'host',
+              version: nextVersion,
+              lastWriter: u.uid,
+              updatedAt: m.fs.serverTimestamp()
+            });
+            return {
+              code: snap.id,
+              hostUid: d.hostUid || null,
+              guestUid: u.uid,
+              status: 'active',
+              state: d.state || null,
+              turn: d.turn || 'host',
+              version: nextVersion,
+              lastWriter: u.uid
+            };
+          });
+        });
+      },
+
+      subscribe: function (code, cb) {
+        return m.fs.onSnapshot(docRef(code), function (snap) {
+          cb(snap.exists() ? readData(snap.id, snap.data()) : null);
+        }, function (err) {
+          console.warn('[CengoraFirebase] Maç dinleyicisi hatası:', err && err.message);
+          cb(null, err);
+        });
+      },
+
+      commit: function (code, matchState, turn) {
+        var u = userOrThrow();
+        var ref = docRef(code);
+        return m.fs.runTransaction(state.db, function (tx) {
+          return tx.get(ref).then(function (snap) {
+            if (!snap.exists()) throw new Error('Maç bulunamadı.');
+            var d = snap.data() || {};
+            var nextVersion = (Number(d.version) || 0) + 1;
+            tx.update(ref, {
+              state: matchState,
+              turn: turn === 'guest' ? 'guest' : 'host',
+              version: nextVersion,
+              lastWriter: u.uid,
+              updatedAt: m.fs.serverTimestamp()
+            });
+            return nextVersion;
+          });
+        });
+      }
+    };
+  }
+
   function installAdapter() {
     var lb = global.CengoraLeaderboard;
-    if (!lb || typeof lb.setAdapter !== 'function') return false;
-    lb.setAdapter({
-      submitScore: submitScore,
-      fetchTop5: fetchTop5,
-      subscribeTop5: subscribeTop5
-    });
+    if (lb && typeof lb.setAdapter === 'function') {
+      lb.setAdapter({
+        submitScore: submitScore,
+        fetchTop5: fetchTop5,
+        subscribeTop5: subscribeTop5
+      });
+    }
+    var match = global.CengoraMatch;
+    if (match && typeof match.setAdapter === 'function') {
+      var adapter = matchAdapter();
+      if (adapter) match.setAdapter(adapter);
+    }
     return true;
   }
 
