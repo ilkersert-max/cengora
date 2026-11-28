@@ -8444,9 +8444,11 @@
     }
 
     /* kelimePuani = (tüm harflerin tabanı + sadece yeni taşların H ekleri)
-                      × yeni taşların bastığı K çarpanları.
-       Kesişimde ortak yeni taş her kelimede ayrı ayrı hesaplanır. */
-    function kelimePuani(w, newCellSet, isPrimary = false) {
+                      × tamamlanan kelimede yeni taşların bastığı K çarpanları.
+       Kesişimde ortak yeni taş her kelimede ayrı ayrı hesaplanır.
+       K2/K3 yalnızca kelime BU hamlede tamamlanırsa devreye girer; yarım
+       kalan kelimede çarpan uygulanmaz ve kare tüketilmez. */
+    function kelimePuani(w, newCellSet, isPrimary = false, kelimeTamamlandi = false) {
       const kareler = getPlayableCells(w).map(p => cellMap[cellKey(p.r, p.c)]).filter(Boolean);
       const yeniSet = new Set(newCellSet || []);
       let tabanToplami = 0;
@@ -8469,12 +8471,12 @@
           hEkleri += puan * (h - 1);          // taban zaten eklendi; fark eklenir
           hDetaylari.push(`${harf}${puan}×H${h}`);
         }
-        const k = kCarpani(c);
+        const k = kelimeTamamlandi ? kCarpani(c) : 1;
         if (k > 1) {
           wordMult *= k;
           kFaktorleri.push(k);
         }
-        yeniDetaylari.push({ harf, puan, h, k });
+        yeniDetaylari.push({ harf, puan, h, k, hucre: c });
       });
 
       return {
@@ -8495,16 +8497,22 @@
       const puanlanan = collectScoredWords(newCells);
       const tamamlanan = collectCompletedWords();
       const primaryId = activeWord && !activeWord.solved ? activeWord.id : null;
+      const tamamlananSet = new Set(tamamlanan);
       const lines = puanlanan
-        .map(w => kelimePuani(w, newCellSet, w.id === primaryId))
+        .map(w => kelimePuani(w, newCellSet, w.id === primaryId, tamamlananSet.has(w)))
         .filter(line => line.yeniDetaylari.length > 0);
 
-      // Bonus karesi ilk yeni taşla kapatıldığında tüketilir. Bayrak, aynı
-      // hamlede iki kelimeye de uygulandıktan sonra konur; sonraki hamleler
-      // o kareden tekrar faydalanmaz.
-      newCellSet.forEach(c => {
-        if (c.multiplier) c.carpanKullanildiMi = true;
+      // Yalnızca gerçekten puan üreten çarpanlar tüketilir. H, yeni taşla
+      // kapatıldığında; K, ancak kelime tamamlandığında devreye girer. Aynı
+      // hamlede iki kelimeye uygulanan ortak kare tek seferde işaretlenir;
+      // kullanılmadan yarım kalan kare açık kalır.
+      const kullanilanKareler = new Set();
+      lines.forEach(line => {
+        line.yeniDetaylari.forEach(d => {
+          if (d.h > 1 || d.k > 1) kullanilanKareler.add(d.hucre);
+        });
       });
+      kullanilanKareler.forEach(c => { c.carpanKullanildiMi = true; });
 
       markWordsSolved(tamamlanan, actor);
 
