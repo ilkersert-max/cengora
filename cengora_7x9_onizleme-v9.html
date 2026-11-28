@@ -9320,6 +9320,7 @@
     function applyFriendSnapshot(s) {
       if (!s || !s.puzzle) return;
       gameMode = 'friend';
+      const wasOver = gameOver;
       const puzzle = JSON.parse(JSON.stringify(s.puzzle));
       if (typeof puzzle.board === 'string') puzzle.board = JSON.parse(puzzle.board);
       initGame(puzzle);
@@ -9375,6 +9376,16 @@
       updateScoreDisplay();
       updateTurnUI();
       lucide.createIcons();
+
+      // Bitiriş hamlesi rakipten geldiyse sonuç metni/kutlama burada da görünür.
+      if (gameOver && !wasOver) {
+        const resultText = playerScore >= aiScore
+          ? `🏆 Tebrikler! Kazandın (${playerScore} - ${aiScore})`
+          : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
+        document.getElementById('clue-label').textContent = resultText;
+        document.getElementById('clue-len').textContent = 'Bitti';
+        confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+      }
     }
 
     function commitFriendMove(nextTurn) {
