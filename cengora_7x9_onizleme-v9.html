@@ -432,6 +432,11 @@
       pointer-events: none;
     }
 
+    .mult-tag.used {
+      opacity: 0.38;
+      text-decoration: line-through;
+    }
+
     .cell.letter.in-word::before {
       content: '';
       position: absolute;
@@ -1219,6 +1224,124 @@
       overflow: hidden;
     }
 
+    /* ---- Karşılama Ekranı ---- */
+    #welcome-screen {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      height: var(--app-h, 100dvh);
+      margin: 0 auto;
+      padding:
+        calc(20px + env(safe-area-inset-top, 0px))
+        18px
+        calc(22px + env(safe-area-inset-bottom, 0px));
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(12px, calc(var(--app-vh) * 2), 22px);
+      overflow: hidden;
+      text-align: center;
+      cursor: pointer;
+      background:
+        radial-gradient(circle at 50% 24%, rgba(245, 184, 28, 0.20), transparent 46%),
+        linear-gradient(180deg, #0f1b38 0%, #15254b 52%, #09132c 100%);
+    }
+
+    #welcome-screen::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(9, 19, 44, 0.05), rgba(9, 19, 44, 0.78));
+    }
+
+    .welcome-art {
+      position: relative;
+      z-index: 1;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .welcome-art img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: 46vh;
+      object-fit: contain;
+      filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.45));
+    }
+
+    .welcome-copy {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .welcome-copy h1 {
+      margin: 0;
+      font: 800 clamp(30px, 9vw, 42px)/1.05 'Fredoka', sans-serif;
+      letter-spacing: 0.5px;
+      color: #fff8e1;
+      text-shadow: 0 3px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .welcome-slogan {
+      margin: 0;
+      font: 700 clamp(16px, 4.5vw, 20px)/1.35 'Nunito', sans-serif;
+      color: #ffe082;
+    }
+
+    .welcome-desc {
+      margin: 0;
+      max-width: 32ch;
+      font: 600 13px/1.5 'Nunito', sans-serif;
+      color: rgba(238, 244, 252, 0.86);
+    }
+
+    .welcome-btn {
+      margin-top: 4px;
+      min-width: min(260px, 100%);
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1.5px solid rgba(255, 224, 130, 0.85);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffd257 0%, #f5b81c 100%);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      color: #09132c;
+      font: 800 15px/1 'Fredoka', sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .welcome-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2.5;
+    }
+
+    .welcome-meta {
+      margin: 0;
+      font: 700 11px/1.4 'Nunito', sans-serif;
+      letter-spacing: 0.35px;
+      color: rgba(238, 244, 252, 0.72);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .welcome-btn { transition: transform 140ms ease, filter 140ms ease; }
+      .welcome-btn:active { transform: translateY(1px); filter: brightness(0.96); }
+    }
+
     .home-top {
       flex: 0 0 auto;
       display: flex;
@@ -1529,8 +1652,26 @@
   <div id="toast-msg"></div>
   <div id="score-pop-layer" aria-hidden="true"></div>
 
+  <!-- Karşılama Ekranı: her açılışta görünür, dokununca menüye geçer. -->
+  <div id="welcome-screen" class="screen active" role="button" tabindex="0"
+       aria-label="Çengora'ya girmek için dokunun">
+    <div class="welcome-art">
+      <img src="Cengora.jpeg" alt="Çengora" />
+    </div>
+    <div class="welcome-copy">
+      <h1>Çengora</h1>
+      <p class="welcome-slogan">Harfler birleşir, zihinler yarışır.</p>
+      <p class="welcome-desc">Kelimeleri tamamla, rakibini geç, liderliğe yüksel.</p>
+      <button id="welcome-enter" class="welcome-btn" type="button" onclick="showHome()">
+        <span>Çengora’ya Gir</span>
+        <i data-lucide="arrow-right"></i>
+      </button>
+      <p class="welcome-meta">ÜCRETSİZ · KAYIT GEREKMEZ · ANINDA BAŞLA</p>
+    </div>
+  </div>
+
   <!-- Ana Ekran / Dashboard -->
-  <div id="home-screen" class="screen active">
+  <div id="home-screen" class="screen">
     <div class="home-top">
       <div class="home-logo"><img src="Cengora.jpeg" alt="Çengora" title="Çengora" /></div>
       <div class="home-level-chip">
@@ -1772,13 +1913,11 @@
        1. HARF PUANLARI & SORU HAVUZU (2-9 HARF ARASI TAM DESTEK)
        ========================================================================= */
     const LETTER_POINTS = {
-      'A':1,'E':1,'İ':1,'K':1,'L':1,'M':1,'N':1,'R':1,'T':1,
-      'I':2,'O':2,'S':2,'U':2,
-      'B':3,'D':3,'Ü':3,'Y':3,
-      'C':4,'Ç':4,'Ş':4,'Z':4,
-      'G':5,'H':5,'P':5,
-      'F':7,'Ö':7,'V':7,
-      'Ğ':8,'J':10
+      'A':1,'E':1,'I':1,'İ':1,'L':1,'N':1,'O':1,'R':1,'S':1,'T':1,'U':1,'Y':1,
+      'D':2,'G':2,'K':2,
+      'B':3,'M':3,'Ö':3,'P':3,'Ü':3,
+      'C':4,'Ç':4,'F':4,'Ğ':4,'H':4,'Ş':4,'V':4,
+      'J':10,'Z':10
     };
 
     let ACTIVE_QUESTION_POOL = [
@@ -7331,7 +7470,8 @@
             locked: false,
             lockedBy: null,
             wrong: false,
-            multiplier: null
+            multiplier: null,
+            carpanKullanildiMi: false
           };
         }
       }
@@ -8158,15 +8298,17 @@
             : (cell.lockedBy === 'ai' ? 'locked-ai' : 'locked-player');
         }
         tileDiv.className = `placed-tile ${lockClass} ${cell.wrong ? 'wrong' : ''}`;
-        const basePts = LETTER_POINTS[cell.placedChar] ?? 0;
-        const letterFactor = getMultiplierFactor(cell.multiplier, 'letter');
+        const basePts = harfPuani(cell.placedChar);
+        const letterFactor = hCarpani(cell);
         const ptsLabel = letterFactor > 1 ? `${basePts}×${letterFactor}` : String(basePts);
         tileDiv.innerHTML = `${cell.placedChar}<span class="t-pts">${ptsLabel}</span>`;
         cell.el.appendChild(tileDiv);
       }
-      // Çarpan rozeti taş konulsa da görünür kalır; sayaç köşede çakışmaz.
+      // Çarpan rozeti taş konulsa da görünür kalır; tüketildiyse soluklaşır.
       if (cell.multiplier) {
-        cell.el.insertAdjacentHTML('beforeend', `<span class="mult-tag">${cell.multiplier}</span>`);
+        const tagClass = cell.carpanKullanildiMi ? 'mult-tag used' : 'mult-tag';
+        const title = cell.carpanKullanildiMi ? 'Bu çarpan kullanıldı' : 'Aktif çarpan';
+        cell.el.insertAdjacentHTML('beforeend', `<span class="${tagClass}" title="${title}">${cell.multiplier}</span>`);
       }
       const cBadge = getCrossingBadgeHtml(cell);
       if (cBadge) cell.el.insertAdjacentHTML('beforeend', cBadge);
@@ -8277,75 +8419,113 @@
       return String((w && w.clue && (w.clue.text || w.clue.altText)) || 'Kelime');
     }
 
-    function scoreWord(w, newCellSet, isPrimary = false) {
-      const keys = new Set(getPlayableCells(w).map(p => cellKey(p.r, p.c)));
-      const cells = [...newCellSet].filter(c => keys.has(cellKey(c.r, c.c)));
-      if (!cells.length) return null;
+    function harfPuani(harf) {
+      return LETTER_POINTS[trUpper(harf)] ?? 0;
+    }
 
-      const details = [];
-      let hSum = 0;
+    function hCarpani(hucre) {
+      if (!hucre || hucre.carpanKullanildiMi) return 1;
+      return getMultiplierFactor(hucre.multiplier, 'letter');
+    }
+
+    function kCarpani(hucre) {
+      if (!hucre || hucre.carpanKullanildiMi) return 1;
+      return getMultiplierFactor(hucre.multiplier, 'word');
+    }
+
+    /* Prompt kuralı: yalnızca bu hamlede en az bir YENİ taş içeren ve
+       daha önce puanlanmamış yatay/dikey kelimeler puanlanır. */
+    function collectScoredWords(newCells) {
+      const yeniKareler = new Set((newCells || []).map(c => cellKey(c.r, c.c)));
+      return currentPuzzle.words.filter(w => {
+        if (w.solved) return false;
+        return getPlayableCells(w).some(p => yeniKareler.has(cellKey(p.r, p.c)));
+      });
+    }
+
+    /* kelimePuani = (tüm harflerin tabanı + sadece yeni taşların H ekleri)
+                      × yeni taşların bastığı K çarpanları.
+       Kesişimde ortak yeni taş her kelimede ayrı ayrı hesaplanır. */
+    function kelimePuani(w, newCellSet, isPrimary = false) {
+      const kareler = getPlayableCells(w).map(p => cellMap[cellKey(p.r, p.c)]).filter(Boolean);
+      const yeniSet = new Set(newCellSet || []);
+      let tabanToplami = 0;
+      let hEkleri = 0;
       let wordMult = 1;
-      const wordFactors = [];
+      const kFaktorleri = [];
+      const hDetaylari = [];
+      const yeniDetaylari = [];
 
-      cells.forEach(c => {
-        const base = LETTER_POINTS[c.placedChar] ?? 0;
-        const h = getMultiplierFactor(c.multiplier, 'letter');
-        const hScore = base * h;
-        hSum += hScore;
-        const k = getMultiplierFactor(c.multiplier, 'word');
-        wordMult *= k;
-        if (k > 1) wordFactors.push(k);
-        details.push({ char: c.placedChar, base, h, hScore, k });
+      kareler.forEach(c => {
+        if (!c.placedChar) return;            // henüz konulmamış harf puanlanmaz
+        const harf = c.placedChar;
+        const puan = harfPuani(harf);
+        tabanToplami += puan;                 // tahtadaki yeni + eski harfler
+        const yeniTasMi = yeniSet.has(c);
+        if (!yeniTasMi) return;               // eski taşın çarpanı yok
+
+        const h = hCarpani(c);
+        if (h > 1) {
+          hEkleri += puan * (h - 1);          // taban zaten eklendi; fark eklenir
+          hDetaylari.push(`${harf}${puan}×H${h}`);
+        }
+        const k = kCarpani(c);
+        if (k > 1) {
+          wordMult *= k;
+          kFaktorleri.push(k);
+        }
+        yeniDetaylari.push({ harf, puan, h, k });
       });
 
       return {
         clue: clueLabelOf(w),
         isPrimary,
-        details,
-        hSum,
+        tabanToplami,
+        hEkleri,
+        hDetaylari,
+        kFaktorleri,
         wordMult,
-        wordFactors,
-        score: hSum * wordMult
+        yeniDetaylari,
+        score: (tabanToplami + hEkleri) * wordMult
       };
     }
 
     function scoreTurn(actor, newCells, usedAllTiles = false) {
       const newCellSet = new Set(newCells || []);
-      const completed = collectCompletedWords();
+      const puanlanan = collectScoredWords(newCells);
+      const tamamlanan = collectCompletedWords();
       const primaryId = activeWord && !activeWord.solved ? activeWord.id : null;
-      const lines = completed
-        .map(w => scoreWord(w, newCellSet, w.id === primaryId))
-        .filter(Boolean);
-      markWordsSolved(completed, actor);
+      const lines = puanlanan
+        .map(w => kelimePuani(w, newCellSet, w.id === primaryId))
+        .filter(line => line.yeniDetaylari.length > 0);
 
-      // Bir kelimeye girmeyen yeni taşlar da kendi harf puanını kazanır.
-      // Kelimeye giren taş yukarıdaki H/K hesabıyla zaten sayıldığı için
-      // burada tekrar eklenmez; kesişen taş her kelimede ayrı kalır.
-      const coveredKeys = new Set();
-      completed.forEach(w => {
-        getPlayableCells(w).forEach(p => coveredKeys.add(cellKey(p.r, p.c)));
+      // Bonus karesi ilk yeni taşla kapatıldığında tüketilir. Bayrak, aynı
+      // hamlede iki kelimeye de uygulandıktan sonra konur; sonraki hamleler
+      // o kareden tekrar faydalanmaz.
+      newCellSet.forEach(c => {
+        if (c.multiplier) c.carpanKullanildiMi = true;
       });
-      const standalone = [...newCellSet].filter(c => !coveredKeys.has(cellKey(c.r, c.c)));
-      const placementPoints = standalone.reduce((sum, c) => {
-        const base = LETTER_POINTS[c.placedChar] ?? 0;
-        return sum + base * getMultiplierFactor(c.multiplier, 'letter');
-      }, 0);
+
+      markWordsSolved(tamamlanan, actor);
 
       const wordTotal = lines.reduce((sum, line) => sum + line.score, 0);
-      // Bingo: raftaki bütün taşlar tek turda kullanıldıysa o turun kelime
-      // puanı toplamı kadar ek puan. Kural iki oyuncu için de aynı.
-      const bingoBonus = usedAllTiles ? wordTotal : 0;
+      // Bingo: bütün taşlar tek hamlede hatasız kullanıldıysa, kelime puanları
+      // toplamı kadar bonus hamle başına bir kez eklenir.
+      const bingoBonus = usedAllTiles && lines.length ? wordTotal : 0;
       return {
-        actor, lines, wordTotal, standalone, placementPoints,
-        bingoBonus, total: wordTotal + placementPoints + bingoBonus
+        actor, lines, wordTotal,
+        puanlananKelimeler: puanlanan,
+        tamamlanan,
+        bingoBonus,
+        total: wordTotal + bingoBonus
       };
     }
 
     /* Usta modunda yanlış taş: aynı sıra (H → toplam → K) negatif uygulanır.
-       Yanlış taş kilitlenmez; hesap yalnızca ceza içindir. */
+       Yanlış taş kilitlenmez, çarpanı tüketmez; hesap yalnızca ceza içindir. */
     function scoreWrongTile(cell, newCells) {
-      const base = LETTER_POINTS[cell.placedChar] ?? 0;
-      const h = getMultiplierFactor(cell.multiplier, 'letter');
+      const base = harfPuani(cell.placedChar);
+      const h = hCarpani(cell);
       const hScore = base * h;
       const relevantWords = cell.words.filter(w => !w.solved);
       if (!relevantWords.length) {
@@ -8356,9 +8536,7 @@
         const keys = new Set(getPlayableCells(w).map(p => cellKey(p.r, p.c)));
         let wordMult = 1;
         [...newCells, cell].forEach(c => {
-          if (keys.has(cellKey(c.r, c.c))) {
-            wordMult *= getMultiplierFactor(c.multiplier, 'word');
-          }
+          if (keys.has(cellKey(c.r, c.c))) wordMult *= kCarpani(c);
         });
         total += hScore * wordMult;
       });
@@ -8371,22 +8549,12 @@
 
     function scoreBreakdown(result) {
       if (!result) return '';
-      const parts = [];
-      (result.lines || []).forEach(line => {
-        const tiles = (line.details || []).map(d => tileScoreLabel(d.char, d.base, d.h)).join(' ');
-        const tail = line.wordMult > 1
-          ? ` → K${line.wordMult} ×${line.score}`
-          : ` = ${line.score}`;
-        parts.push(`${tiles}${tail}`);
-      });
-      if (result.placementPoints > 0) {
-        const tiles = (result.standalone || []).map(c => {
-          const base = LETTER_POINTS[c.placedChar] ?? 0;
-          return tileScoreLabel(c.placedChar, base, getMultiplierFactor(c.multiplier, 'letter'));
-        }).join(' ');
-        parts.push(`${tiles} = ${result.placementPoints}`);
-      }
-      return parts.join(' • ');
+      return (result.lines || []).map(line => {
+        const taban = line.tabanToplami;
+        const h = line.hEkleri ? `+H${line.hEkleri}` : '';
+        const k = line.kFaktorleri.length ? ` ×${line.kFaktorleri.join('×')}` : '';
+        return `${taban}${h}${k}=${line.score}`;
+      }).join(' • ');
     }
 
     function showBoardScorePop(actor, delta, options = {}) {
@@ -8885,6 +9053,8 @@
     function showHome() {
       closeCrossPanel();
       closeHomeModals();
+      const welcome = document.getElementById('welcome-screen');
+      if (welcome) welcome.classList.remove('active');
       document.getElementById('game-screen').classList.remove('active');
       document.getElementById('home-screen').classList.add('active');
       updateLevelBadge();
@@ -8893,10 +9063,25 @@
     }
 
     function showGame() {
+      const welcome = document.getElementById('welcome-screen');
+      if (welcome) welcome.classList.remove('active');
       document.getElementById('home-screen').classList.remove('active');
       document.getElementById('game-screen').classList.add('active');
       renderArrows();
       lucide.createIcons();
+    }
+
+    /* Karşılama ekranı: tıklama, Enter veya Boşluk ile menüye geçilir. */
+    function initWelcome() {
+      const welcome = document.getElementById('welcome-screen');
+      if (!welcome) return;
+      welcome.addEventListener('click', () => showHome());
+      welcome.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          showHome();
+        }
+      });
     }
 
     function startGameFromHome(mode = 'ai') {
@@ -9036,6 +9221,7 @@
     syncThematicCluesUI();
     document.getElementById('player-name').textContent = CengoraProfile.data.name || 'SEN';
     refreshHomeLeaderboardPreview();
+    initWelcome();
     lucide.createIcons();
   </script>
 
