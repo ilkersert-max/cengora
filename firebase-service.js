@@ -1,0 +1,453 @@
+/* Çengora Firebase veri katmanı.
+   - Firebase Web SDK'yı CDN'den yükler; derleme/gerekçe gerekmez.
+   - Yapılandırma yoksa sessizce devre dışı kalır, mock liderlik adapter'i korunur.
+   - Misafir (anonymous) oyuncu skorları Firestore'a yazılır ama sıralamaya girmez;
+     Google hesabı bağlanınca aynı UID üzerinden görünür hale gelir.
+   - Skor üst sınırı ve alan değişiklikleri firestore.rules ile denetlenir. */
+(function (global) {
+  'use strict';
+
+  var SDK_VERSION = '11.6.0';
+  var MAX_SCORE = 2000; // makul üst sınır; kural doğrulaması değil, kaba koruma
+  var cfg = global.CENGORA_FIREBASE_CONFIG || {};
+
+  var state = {
+    initPromise: null,
+    ready: false,
+    enabled: false,
+    app: null,
+    auth: null,
+    db: null,
+    rtdb: null,
+    m: null,
+    authListeners: []
+  };
+
+  function cdn(file) {
+    return 'https://www.gstatic.com/firebasejs/' + SDK_VERSION + '/' + file;
+  }
+
+  function isEnabled() {
+    return !!(cfg.enabled && cfg.apiKey && cfg.projectId && cfg.appId && cfg.authDomain);
+  }
+
+  function cleanName(value) {
+    return String(value || '').trim().slice(0, 24) || 'OYUNCU';
+  }
+
+  function nameFromUser(user) {
+    return cleanName(user && user.displayName ? user.displayName : 'OYUNCU');
+  }
+
+  function emitAuth() {
+    var user = state.auth ? state.auth.currentUser : null;
+    state.authListeners.slice().forEach(function (fn) {
+      try { fn(user ? publicUser(user) : null); } catch (e) { /* dinleyici hatası yoksayılır */ }
+    });
+  }
+
+  function publicUser(user) {
+    return {
+      uid: user.uid,
+      isAnonymous: !!user.isAnonymous,
+      emailVerified: !!user.emailVerified,
+      provider: user.isAnonymous ? 'anonymous' : 'google',
+      name: nameFromUser(user)
+    };
+  }
+
+  function status() {
+    var user = state.auth ? state.auth.currentUser : null;
+    return {
+      enabled: state.enabled,
+      ready: state.ready,
+      uid: user ? user.uid : null,
+      isAnonymous: user ? !!user.isAnonymous : false,
+      emailVerified: user ? !!user.emailVerified : false,
+      provider: !user ? null : (user.isAnonymous ? 'anonymous' : 'google'),
+      name: user ? nameFromUser(user) : null
+    };
+  }
+
+  function onAuthChange(fn) {
+    if (typeof fn !== 'function') return function () {};
+    state.authListeners.push(fn);
+    try { fn(status().uid ? status() : null); } catch (e) { /* yoksay */ }
+    return function () {
+      var i = state.authListeners.indexOf(fn);
+      if (i >= 0) state.authListeners.splice(i, 1);
+    };
+  }
+
+  function loadSdk() {
+    return Promise.all([
+      import(cdn('firebase-app.js')),
+      import(cdn('firebase-auth.js')),
+      import(cdn('firebase-firestore.js')),
+      import(cdn('firebase-database.js')),
+      import(cdn('firebase-app-check.js'))
+    ]).then(function (mods) {
+      return { app: mods[0], auth: mods[1], fs: mods[2], db: mods[3], ac: mods[4] };
+    });
+  }
+
+  function ensureUserDoc(user) {
+    if (!user || !state.ready) return Promise.resolve(false);
+    var m = state.m;
+    var ref = m.fs.doc(state.db, 'users', user.uid);
+    return m.fs.getDoc(ref).then(function (snap) {
+      if (snap.exists()) return true;
+      return m.fs.setDoc(ref, {
+        uid: user.uid,
+        name: nameFromUser(user),
+        createdAt: m.fs.serverTimestamp(),
+        updatedAt: m.fs.serverTimestamp()
+      }).then(function () { return true; });
+    }).catch(function (e) {
+      console.warn('[CengoraFirebase] users belgesi yazılamadı:', e && e.message);
+      return false;
+    });
+  }
+
+  function init() {
+    if (state.initPromise) return state.initPromise;
+
+    state.enabled = isEnabled();
+    state.initPromise = (function () {
+      if (!state.enabled) {
+        console.info('[CengoraFirebase] Yapılandırma yok; yerel liderlik modu aktif.');
+        return Promise.resolve(false);
+      }
+
+      return loadSdk().then(function (m) {
+        state.m = m;
+        state.app = m.app.initializeApp({
+          apiKey: cfg.apiKey,
+          authDomain: cfg.authDomain,
+          projectId: cfg.projectId,
+          appId: cfg.appId,
+          databaseURL: cfg.databaseURL || undefined,
+          messagingSenderId: cfg.messagingSenderId || undefined
+        });
+
+        if (cfg.appCheckKey) {
+          try {
+            var provider = new m.ac.ReCaptchaV3Provider(cfg.appCheckKey);
+            var appCheck = m.ac.initializeAppCheck(state.app, { provider: provider });
+            m.ac.activate(appCheck);
+          } catch (e) {
+            console.warn('[CengoraFirebase] App Check başlatılamadı:', e && e.message);
+          }
+        }
+
+        state.auth = m.auth.getAuth(state.app);
+        state.db = m.fs.getFirestore(state.app);
+        if (cfg.databaseURL) {
+          try { state.rtdb = m.db.getDatabase(state.app); } catch (e) { state.rtdb = null; }
+        }
+        state.ready = true;
+        installAdapter();
+
+        m.auth.onAuthStateChanged(state.auth, function (user) {
+          if (!user) {
+            m.auth.signInAnonymously(state.auth).catch(function (e) {
+              console.warn('[CengoraFirebase] Misafir girişi başarısız:', e && e.message);
+            });
+            emitAuth();
+            return;
+          }
+          ensureUserDoc(user).then(emitAuth);
+        });
+
+        return true;
+      }).catch(function (e) {
+        console.warn('[CengoraFirebase] SDK yüklenemedi, yerel mod kullanılıyor:', e && e.message);
+        state.ready = false;
+        return false;
+      });
+    }());
+    return state.initPromise;
+  }
+
+  function signInAnonymously() {
+    return init().then(function (ok) {
+      if (!ok) return null;
+      return state.m.auth.signInAnonymously(state.auth);
+    });
+  }
+
+  function linkGoogle() {
+    return init().then(function (ok) {
+      if (!ok) throw new Error('Firebase yapılandırılmadı.');
+      var m = state.m;
+      var user = state.auth.currentUser;
+      var provider = new m.auth.GoogleAuthProvider();
+
+      function finish() {
+        var current = state.auth.currentUser;
+        return ensureUserDoc(current).then(function () {
+          return applyGoogleName(current);
+        }).then(function () {
+          return promoteGuestScores();
+        }).then(function () {
+          emitAuth();
+          return current;
+        });
+      }
+
+      if (!user) return m.auth.signInWithPopup(state.auth, provider).then(finish);
+      if (!user.isAnonymous) return finish();
+
+      return m.auth.linkWithPopup(user, provider).then(finish).catch(function (e) {
+        // Google hesabı zaten başka bir UID ile kayıtlıysa mevcut hesaba geçilir.
+        if (e && e.code === 'auth/credential-already-in-use') {
+          return m.auth.signInWithPopup(state.auth, provider).then(finish);
+        }
+        throw e;
+      });
+    });
+  }
+
+  function applyGoogleName(user) {
+    if (!user || !user.displayName || !state.ready) return Promise.resolve(false);
+    var m = state.m;
+    var name = cleanName(user.displayName);
+    var ref = m.fs.doc(state.db, 'users', user.uid);
+    return m.fs.setDoc(ref, { name: name, updatedAt: m.fs.serverTimestamp() }, { merge: true })
+      .then(function () {
+        var hook = global.CengoraFirebase && global.CengoraFirebase.onGoogleName;
+        if (typeof hook === 'function') {
+          try { hook(name); } catch (e) { /* yoksay */ }
+        }
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+
+  function updateProfileName(name) {
+    if (!state.ready || !state.auth.currentUser) return Promise.resolve(false);
+    var m = state.m;
+    var ref = m.fs.doc(state.db, 'users', state.auth.currentUser.uid);
+    return m.fs.setDoc(ref, {
+      name: cleanName(name),
+      updatedAt: m.fs.serverTimestamp()
+    }, { merge: true }).then(function () { return true; }).catch(function () { return false; });
+  }
+
+  function signOut() {
+    return init().then(function (ok) {
+      if (!ok) return null;
+      return state.m.auth.signOut(state.auth);
+    });
+  }
+
+  /* Misafirken yazılan sonuçları Google bağlantısından sonra görünür yapar.
+    UID değişmediği için veri taşınmaz; yalnızca public bayrağı çevrilir ve
+    en yüksek skor leaderboard koleksiyonuna kopyalanır. */
+  function promoteGuestScores() {
+    if (!state.ready) return Promise.resolve(false);
+    var m = state.m;
+    var user = state.auth.currentUser;
+    if (!user || user.isAnonymous || !user.emailVerified) return Promise.resolve(false);
+
+    var q = m.fs.query(
+      m.fs.collection(state.db, 'gameResults'),
+      m.fs.where('uid', '==', user.uid),
+      m.fs.where('public', '==', false)
+    );
+
+    return m.fs.getDocs(q).then(function (snap) {
+      if (snap.empty) return false;
+      var best = null;
+      snap.docs.forEach(function (d) {
+        var data = d.data();
+        var score = Number(data.score) || 0;
+        if (!best || score > best.score) {
+          best = { score: score, level: Number(data.level) || 1, puzzleCount: Number(data.puzzleCount) || 0 };
+        }
+      });
+
+      var batch = m.fs.writeBatch(state.db);
+      snap.docs.forEach(function (d) { batch.update(d.ref, { public: true }); });
+
+      var lbRef = m.fs.doc(state.db, 'leaderboard', user.uid);
+      return m.fs.getDoc(lbRef).then(function (lbSnap) {
+        if (!best) return;
+        if (lbSnap.exists() && Number(lbSnap.data().score || 0) >= best.score) return;
+        batch.set(lbRef, {
+          uid: user.uid,
+          score: best.score,
+          level: best.level,
+          puzzleCount: best.puzzleCount,
+          updatedAt: m.fs.serverTimestamp()
+        }, { merge: true });
+      }).then(function () {
+        return batch.commit();
+      }).then(function () { return true; });
+    }).catch(function (e) {
+      console.warn('[CengoraFirebase] Misafir skorları görünürleştirilemedi:', e && e.message);
+      return false;
+    });
+  }
+
+  function submitScore(entry) {
+    return init().then(function (ok) {
+      if (!ok) return false;
+      var m = state.m;
+      var user = state.auth.currentUser;
+      if (!user) return false;
+
+      var score = Math.max(0, Math.min(MAX_SCORE, Math.round(Number(entry.score) || 0)));
+      var matchId = String(entry.matchId || 'local_' + Date.now().toString(36));
+      var resultId = user.uid + '_' + matchId.replace(/[^A-Za-z0-9_-]/g, '_');
+      var verified = !!user.emailVerified;
+      var resultRef = m.fs.doc(state.db, 'gameResults', resultId);
+      var lbRef = m.fs.doc(state.db, 'leaderboard', user.uid);
+
+      return Promise.all([m.fs.getDoc(resultRef), m.fs.getDoc(lbRef)]).then(function (snaps) {
+        if (snaps[0].exists()) return false; // aynı maç iki kez gönderilemez
+        var lbSnap = snaps[1];
+        var batch = m.fs.writeBatch(state.db);
+        batch.set(resultRef, {
+          uid: user.uid,
+          matchId: matchId,
+          score: score,
+          opponentScore: Math.max(0, Math.round(Number(entry.opponentScore) || 0)),
+          result: String(entry.result || (verified ? 'win' : 'loss')),
+          level: Math.max(1, Math.round(Number(entry.level) || 1)),
+          puzzleCount: Math.max(0, Math.round(Number(entry.puzzleCount) || 0)),
+          public: verified,
+          createdAt: m.fs.serverTimestamp()
+        });
+
+        var oldScore = lbSnap.exists() ? Number(lbSnap.data().score || 0) : -1;
+        if (verified && score > oldScore) {
+          batch.set(lbRef, {
+            uid: user.uid,
+            score: score,
+            level: Math.max(1, Math.round(Number(entry.level) || 1)),
+            puzzleCount: Math.max(0, Math.round(Number(entry.puzzleCount) || 0)),
+            updatedAt: m.fs.serverTimestamp()
+          }, { merge: true });
+        }
+        return batch.commit().then(function () { return true; });
+      }).catch(function (e) {
+        console.warn('[CengoraFirebase] Skor yazılamadı:', e && e.message);
+        return false;
+      });
+    });
+  }
+
+  function rowsFromSnapshot(snap) {
+    return snap.docs.map(function (d) {
+      var data = d.data() || {};
+      return {
+        id: d.id,
+        uid: data.uid || d.id,
+        playerName: cleanName(data.name || 'OYUNCU'),
+        score: Number(data.score) || 0,
+        level: Number(data.level) || 1,
+        puzzleCount: Number(data.puzzleCount) || 0,
+        createdAt: data.updatedAt || null
+      };
+    });
+  }
+
+  function hydrateNames(rows) {
+    if (!rows.length || !state.ready) return Promise.resolve(rows);
+    var m = state.m;
+    var ids = rows.map(function (r) { return r.uid; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    return Promise.all(ids.map(function (uid) {
+      return m.fs.getDoc(m.fs.doc(state.db, 'users', uid)).then(function (snap) {
+        return { uid: uid, name: snap.exists() ? cleanName((snap.data() || {}).name || 'OYUNCU') : null };
+      }).catch(function () { return { uid: uid, name: null }; });
+    })).then(function (pairs) {
+      var names = {};
+      pairs.forEach(function (p) { if (p.name) names[p.uid] = p.name; });
+      return rows.map(function (r) {
+        r.playerName = names[r.uid] || r.playerName || 'OYUNCU';
+        return r;
+      });
+    });
+  }
+
+  function leaderboardQuery() {
+    var m = state.m;
+    return m.fs.query(
+      m.fs.collection(state.db, 'leaderboard'),
+      m.fs.orderBy('score', 'desc'),
+      m.fs.limit(5)
+    );
+  }
+
+  function fetchTop5() {
+    return init().then(function (ok) {
+      if (!ok) return [];
+      return state.m.fs.getDocs(leaderboardQuery()).then(rowsFromSnapshot).then(hydrateNames);
+    }).catch(function () { return []; });
+  }
+
+  function subscribeTop5(callback) {
+    if (typeof callback !== 'function') return function () {};
+    var generation = 0;
+    var stopped = false;
+    var unsubscribe = function () {};
+
+    init().then(function (ok) {
+      if (!ok || stopped) return;
+      var m = state.m;
+      unsubscribe = m.fs.onSnapshot(leaderboardQuery(), function (snap) {
+        var my = ++generation;
+        var rows = rowsFromSnapshot(snap);
+        hydrateNames(rows).then(function (full) {
+          if (!stopped && my === generation) callback(full);
+        });
+      }, function () {
+        if (!stopped) callback([]);
+      });
+    });
+
+    return function () {
+      stopped = true;
+      generation++;
+      unsubscribe();
+    };
+  }
+
+  function installAdapter() {
+    var lb = global.CengoraLeaderboard;
+    if (!lb || typeof lb.setAdapter !== 'function') return false;
+    lb.setAdapter({
+      submitScore: submitScore,
+      fetchTop5: fetchTop5,
+      subscribeTop5: subscribeTop5
+    });
+    return true;
+  }
+
+  global.CengoraFirebase = {
+    SDK_VERSION: SDK_VERSION,
+    isEnabled: isEnabled,
+    init: init,
+    status: status,
+    onAuthChange: onAuthChange,
+    signInAnonymously: signInAnonymously,
+    linkGoogle: linkGoogle,
+    signOut: signOut,
+    updateProfileName: updateProfileName,
+    submitScore: submitScore,
+    fetchTop5: fetchTop5,
+    subscribeTop5: subscribeTop5,
+    onGoogleName: null
+  };
+
+  // inline script'ler yüklendikten sonra adapter'ı tak.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+  window.addEventListener('load', function () {
+    if (state.ready) installAdapter();
+  });
+})(window);
