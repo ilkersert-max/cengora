@@ -9432,7 +9432,7 @@
           closeFriendModal();
           showGame();
           showToast('Arkadaşın katıldı, maç başladı!');
-        } else {
+        } else if (!match.state.gameOver) {
           showToast('Arkadaşının hamlesi geldi, sıra sende.');
         }
       });
