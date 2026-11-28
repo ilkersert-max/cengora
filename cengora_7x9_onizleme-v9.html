@@ -9233,6 +9233,7 @@
         friendLastVersion = match.version || 0;
         watchFriendMatch(code);
         if (match.state) applyFriendSnapshot(match.state);
+        setFriendStatus('Maç hazır, sıra rakipte.');
         closeFriendModal();
         showGame();
         showToast('Arkadaşınla maç hazır!');
@@ -9262,7 +9263,8 @@
       const cells = [];
       Object.values(cellMap).forEach(c => {
         if (c.type !== 'letter') return;
-        if (!c.placedChar && !c.carpanKullanildiMi && !c.multiplier) return;
+        // Bütün harf kareleri yazılır: karşı tarafın initGame() ile rastgele
+        // ürettiği çarpanlar kendi karesinde kalmasın diye hepsi ezilir.
         let lockedSeat = 'none';
         if (c.lockedBy === 'given') lockedSeat = 'given';
         else if (c.lockedBy) {
@@ -9311,13 +9313,21 @@
       initGame(puzzle);
       currentMatchId = friendMatchCode;
 
+      // initGame() çarpanları yerel olarak rastgele atar; oda durumundaki
+      // gerçek dağılım gelene kadar tüm kareleri temizle.
+      Object.values(cellMap).forEach(c => {
+        if (c.type !== 'letter') return;
+        c.multiplier = null;
+        c.carpanKullanildiMi = false;
+      });
       (s.cells || []).forEach(x => {
         const c = cellMap[x.r + ',' + x.c];
         if (!c || c.type !== 'letter') return;
         c.placedChar = x.placedChar || null;
         c.locked = !!x.locked;
-        c.lockedBy = x.lockedSeat === 'given' ? 'given'
-          : (x.lockedSeat === friendSeat ? 'player' : 'ai');
+        c.lockedBy = x.lockedSeat === 'none' ? null
+          : (x.lockedSeat === 'given' ? 'given'
+            : (x.lockedSeat === friendSeat ? 'player' : 'ai'));
         c.wrong = !!x.wrong;
         c.multiplier = x.multiplier || null;
         c.carpanKullanildiMi = !!x.used;
@@ -9397,7 +9407,7 @@
           showGame();
           showToast('Arkadaşın katıldı, maç başladı!');
         } else {
-          showMoveNotice('ai', 1);
+          showToast('Arkadaşının hamlesi geldi, sıra sende.');
         }
       });
     }
