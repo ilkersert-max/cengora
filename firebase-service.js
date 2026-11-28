@@ -35,8 +35,16 @@
     return String(value || '').trim().slice(0, 24) || 'OYUNCU';
   }
 
+  function localProfileName() {
+    var p = global.CengoraProfile && global.CengoraProfile.data;
+    return p && p.name ? String(p.name) : '';
+  }
+
+  /* Google hesabının görünen adı yoksa (bazı hesaplarda boş olur) yerel profil
+     adını kullanır; böylece liderlik "OYUNCU" yerine oyuncunun adını gösterir. */
   function nameFromUser(user) {
-    return cleanName(user && user.displayName ? user.displayName : 'OYUNCU');
+    if (user && user.displayName) return cleanName(user.displayName);
+    return cleanName(localProfileName());
   }
 
   function emitAuth() {
@@ -156,7 +164,9 @@
             emitAuth();
             return;
           }
-          ensureUserDoc(user).then(emitAuth);
+          ensureUserDoc(user).then(function () {
+            return syncProfileName(user);
+          }).then(emitAuth);
         });
 
         return true;
@@ -186,7 +196,7 @@
       function finish() {
         var current = state.auth.currentUser;
         return ensureUserDoc(current).then(function () {
-          return applyGoogleName(current);
+          return syncProfileName(current);
         }).then(function () {
           return promoteGuestScores();
         }).then(function () {
@@ -208,20 +218,26 @@
     });
   }
 
-  function applyGoogleName(user) {
-    if (!user || !user.displayName || !state.ready) return Promise.resolve(false);
+  /* Google adı varsa onu, yoksa yerel profil adını users belgesine yazar. */
+  function syncProfileName(user) {
+    if (!user || !state.ready) return Promise.resolve(false);
     var m = state.m;
-    var name = cleanName(user.displayName);
+    var name = nameFromUser(user);
     var ref = m.fs.doc(state.db, 'users', user.uid);
-    return m.fs.setDoc(ref, { name: name, updatedAt: m.fs.serverTimestamp() }, { merge: true })
-      .then(function () {
-        var hook = global.CengoraFirebase && global.CengoraFirebase.onGoogleName;
-        if (typeof hook === 'function') {
-          try { hook(name); } catch (e) { /* yoksay */ }
-        }
-        return true;
-      })
-      .catch(function () { return false; });
+    return m.fs.getDoc(ref).then(function (snap) {
+      if (!snap.exists()) return false; // ensureUserDoc zaten oluşturdu
+      if (cleanName((snap.data() || {}).name) === name) return false;
+      return m.fs.setDoc(ref, {
+        name: name,
+        updatedAt: m.fs.serverTimestamp()
+      }, { merge: true }).then(function () { return true; });
+    }).then(function (changed) {
+      var hook = global.CengoraFirebase && global.CengoraFirebase.onGoogleName;
+      if (typeof hook === 'function') {
+        try { hook(name); } catch (e) { /* yoksay */ }
+      }
+      return changed;
+    }).catch(function () { return false; });
   }
 
   function updateProfileName(name) {
@@ -304,9 +320,10 @@
       var resultRef = m.fs.doc(state.db, 'gameResults', resultId);
       var lbRef = m.fs.doc(state.db, 'leaderboard', user.uid);
 
-      return Promise.all([m.fs.getDoc(resultRef), m.fs.getDoc(lbRef)]).then(function (snaps) {
-        if (snaps[0].exists()) return false; // aynı maç iki kez gönderilemez
-        var lbSnap = snaps[1];
+      /* resultRef okunmaz: belge henüz yokken rules içindeki resource.data null
+         olduğu için get permission-denied verir. Aynı maçın ikinci gönderimi,
+         kuralların update işlemini reddetmesiyle zaten engellenir. */
+      return m.fs.getDoc(lbRef).then(function (lbSnap) {
         var batch = m.fs.writeBatch(state.db);
         batch.set(resultRef, {
           uid: user.uid,
