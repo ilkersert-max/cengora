@@ -2188,7 +2188,8 @@
     const recentClueKeys = [];
     const RECENT_CLUE_LIMIT = 96;
 
-    function pickClueText(full, answer, matches, usedKeys, theme) {
+    function pickClueText(full, answer, matches, usedKeys, theme, slot) {
+      const isSplit = !!(slot && slot.isSplit);
       const themedEntries = theme
         ? (SEASONAL_CLUES[full] || [])
             .concat(SEASONAL_CLUES[answer] || [])
@@ -2215,11 +2216,29 @@
       const themed = themedEntries.map(x => x.text);
       const themedRank = new Map(themedEntries.map(x =>
         [normClue(x.text), `${x.rank}:${x.breadth}:${x.total}:${x.score}`]));
+
+      // Kodlu verideki kısa/uzun varyantlar tazelik sırasını bozmaz; yalnızca
+      // aynı havuz içinde kare kapasitesine uygun metni öne çıkarır.
+      const variants = CENGORA_ANSWERS.clueVariants || {};
+      const variantTexts = [];
+      for (const key of [full, answer]) {
+        const v = variants[key];
+        if (!v) continue;
+        if (isSplit) {
+          variantTexts.push(...(v.short || []));
+          variantTexts.push(...(v.long || []).filter(t => t.length <= 12));
+        } else {
+          variantTexts.push(...(v.long || []));
+          variantTexts.push(...(v.short || []));
+        }
+      }
+
       const all = [
         ...themed,
         ...(FIXED_ANSWER_CLUES[full] || []),
         ...(FIXED_ANSWER_CLUES[answer] || []),
-        ...matches.map(w => w.text || w.altText || '')
+        ...matches.map(w => w.text || w.altText || ''),
+        ...variantTexts
       ].map(t => String(t || '').trim()).filter(Boolean);
 
       const seen = new Set();
@@ -2249,7 +2268,22 @@
         : freshRest.length ? freshRest
         : fallback.length ? fallback
         : unique;
-      const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+      // Split karede 12, tek karede uzun açıklama tercih edilir. Uygun aday
+      // yoksa kırpma kaçınılmazdır; tam metin title/soru bandında kalır.
+      let candidatesForCell = pool;
+      if (isSplit) {
+        const fits = pool.filter(t => t.length <= 12);
+        if (fits.length) candidatesForCell = fits;
+      } else {
+        const longs = pool.filter(t => t.length >= 13);
+        if (longs.length) candidatesForCell = longs;
+        else {
+          const fits = pool.filter(t => t.length <= 18);
+          if (fits.length) candidatesForCell = fits;
+        }
+      }
+      const chosen = candidatesForCell[Math.floor(Math.random() * candidatesForCell.length)];
       const key = normClue(chosen);
 
       if (!recentClueKeys.includes(key)) {
@@ -2305,6 +2339,17 @@
       E: CENGORA_SHAPE_LAYOUTS.A,
       F: CENGORA_SHAPE_LAYOUTS.B
     });
+
+    // İki yönün aynı karede ipucu taşıdığı yerler tek kaynaktan hesaplanır.
+    // Üreteç ve doğrulayıcı aynı kuralı kullansın diye yardımcı fonksiyon.
+    function splitClueCells(layoutKey) {
+      const def = CENGORA_SHAPE_LAYOUTS[layoutKey];
+      const K = (r, c) => `${r},${c}`;
+      const down = new Set(def.down.map(([r, c]) => K(r, c)));
+      return new Set(def.right
+        .filter(([r, c]) => down.has(K(r, c)))
+        .map(([r, c]) => K(r, c)));
+    }
 
     /* `cengel_bulmacalar.xlsx` iki ayrı şeklin 24 yuvalık omurgaları.
        sheet1 çözümü A, sheet2 (boş) şekli B için MRV ile tamamlanmıştır.
@@ -2439,12 +2484,14 @@
 
     // Görsel ipucunun metni de aynı kayıttan gelir; böylece görsel, tooltip
     // ve aktif soru bandı birbirini destekler. Tema uygun varyantı seçer.
-    function pickImageClueText(answer, theme, usedKeys, sourceId) {
+    function pickImageClueText(answer, theme, usedKeys, sourceId, slot) {
       const rec = imageRecordFor(answer, sourceId);
       if (!rec) return null;
       const key = rec.image;
-      const base = trUpper(rec.clue);
-      if (!theme) return { text: base, key: `${key}/base` };
+      const isSplit = !!(slot && slot.isSplit);
+      // Split karede kısa alt metin, tek sorulu karede uzun açıklama kullanılır.
+      const base = trUpper(isSplit ? (rec.alt || rec.clue) : rec.clue);
+      if (!theme) return { text: base, key: `${key}/${isSplit ? 'alt' : 'base'}` };
       const hints = (rec.hints || []).map((h, i) => {
         const hits = (h.tags || []).map(t => theme.tags.indexOf(t)).filter(idx => idx >= 0);
         return {
@@ -2453,7 +2500,7 @@
           rank: hits.length ? Math.min(...hits) : 99,
           breadth: hits.length
         };
-      }).filter(h => h.breadth > 0);
+      }).filter(h => h.breadth > 0 && (!isSplit || h.text.length <= 12));
       const fresh = hints.filter(h => !usedKeys.has(h.key));
       const pool = (fresh.length ? fresh : hints)
         .sort((a, b) => a.rank - b.rank || b.breadth - a.breadth);
@@ -2467,13 +2514,14 @@
       const def = CENGORA_SHAPE_LAYOUTS[layoutKey];
       const K = (r, c) => `${r},${c}`;
       const clue = new Set([...def.down, ...def.right].map(([r, c]) => K(r, c)));
+      const split = splitClueCells(layoutKey);
       const slots = [];
       def.down.forEach(([r, c]) => {
         let len = 0;
         for (let rr = r + 1; rr < CENGORA_ROWS && !clue.has(K(rr, c)); rr++) len++;
         if (len) slots.push({
           direction: 'down', startRow: r + 1, startCol: c, length: len,
-          clueRow: r, clueCol: c
+          clueRow: r, clueCol: c, isSplit: split.has(K(r, c))
         });
       });
       def.right.forEach(([r, c]) => {
@@ -2481,7 +2529,7 @@
         for (let cc = c + 1; cc < CENGORA_COLS && !clue.has(K(r, cc)); cc++) len++;
         if (len) slots.push({
           direction: 'across', startRow: r, startCol: c + 1, length: len,
-          clueRow: r, clueCol: c
+          clueRow: r, clueCol: c, isSplit: split.has(K(r, c))
         });
       });
       return slots;
@@ -2707,10 +2755,10 @@
           clueText = variant.text;
           usedClueKeys.add(variant.key);
         } else if (img) {
-          const imgClue = pickImageClueText(full, theme, usedClueKeys, src.id);
+          const imgClue = pickImageClueText(full, theme, usedClueKeys, src.id, s);
           clueText = imgClue ? imgClue.text : answer;
         } else {
-          clueText = pickClueText(full, answer, matches, usedClueKeys, theme);
+          clueText = pickClueText(full, answer, matches, usedClueKeys, theme, s);
         }
         return {
           id: `${layoutKey}_${i}`,
@@ -3011,12 +3059,7 @@
         [...layoutDef.down, ...layoutDef.right].map(([r, c]) => K(r, c))
       );
       expectedClueCells.delete(K(0, 0));
-      const splitCells = new Set(
-        [...expectedSlots]
-          .filter(s => s.startsWith('d:'))
-          .map(s => s.slice(2))
-          .filter(k => expectedSlots.has('r:' + k))
-      );
+      const splitCells = splitClueCells(puzzle.meta.layout);
       for (let c = 1; c < cols; c++) if (!expectedClueCells.has(K(0, c))) return false;
       for (let r = 1; r < rows; r++) if (!expectedClueCells.has(K(r, 0))) return false;
 
@@ -3266,12 +3309,12 @@
         } else if (cell.expected !== null) {
           cell.type = 'letter';
         } else if (cell.clues.length > 0) {
-          const hasTop = cell.clues.some(x => x.position === 'top');
-          const hasBottom = cell.clues.some(x => x.position === 'bottom');
+          // Üst/alt atamasını assignCluesByNearestAnswer() yapar; burada yalnızca
+          // aynı kareye iki yönün ipucu geldiğini bilmek gerekir.
           const singleImage = cell.clues.length === 1
             && cell.clues[0].type === 'image-clue'
             && !!cell.clues[0].imageUrl;
-          if (hasTop && hasBottom) cell.type = 'split-clue';
+          if (cell.clues.length > 1) cell.type = 'split-clue';
           else if (singleImage) cell.type = 'image-clue';
           else cell.type = 'clue';
         } else {
