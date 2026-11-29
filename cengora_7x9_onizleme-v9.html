@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Çengora - İskandinav Çengel Bulmaca Düellosu</title>
-  <!-- Harici Kütüphaneler: Google Fonts (Fredoka & Nunito), Lucide Icons, Tone.js, Canvas Confetti -->
+  <!-- Harici Kütüphaneler: Google Fonts (Noto Sans Türkçe, Fredoka & Nunito), Lucide Icons, Tone.js, Canvas Confetti -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&family=Noto+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
@@ -34,11 +34,16 @@
       --mult-text-size: 1rem;
       /* Hafif dış gölge */
       --mult-shadow: 0 0 4px rgba(0,0,0,0.1);
-      /* Ahşap / Krem Harf Taşları */
+      /* Ahşap / Krem Harf Taşları (rafta ve tahtaya konan taşta) */
       --tile-bg: linear-gradient(180deg, #fff5dc 0%, #fbd68b 100%);
       --tile-border: #d98a1c;
       --tile-shadow: #9e5c06;
       --tile-text: #162854;
+      /* Boş cevap kareleri taşlardan ayrışır: açık mavi zemin, altın taş */
+      --cell-bg: linear-gradient(180deg, #eaf1ff 0%, #cbd8f2 100%);
+      --cell-border: rgba(255, 255, 255, 0.42);
+      /* Anasayfa başlıkları: Noto Sans ğ/ş/İ/ı dahil tüm Türkçe harfleri kapsar */
+      --home-font: 'Noto Sans', 'Nunito', system-ui, -apple-system, sans-serif;
       /* Oyuncu & Rakip Kilit Renkleri */
       --player-lock-bg: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
       --player-lock-border: #0284c7;
@@ -430,9 +435,11 @@
       border-radius: 4px;
     }
 
-    /* Harf Cevap Kareleri - tahtası ile rakip aynı arka plan */
+    /* Harf Cevap Kareleri - altın renkli taşlardan farklı, açık mavi zemin.
+       Böylece boş kare ile yerleştirilecek taş görsel olarak ayrılır. */
     .cell.letter {
-      background: var(--tile-bg);
+      background: var(--cell-bg);
+      border: 1px solid var(--cell-border);
       cursor: pointer;
       transition: background 0.12s, box-shadow 0.12s, transform 0.1s;
       border-radius: 6px;
@@ -497,25 +504,12 @@
       width: 100%;
     }
 
-    .mult-tag {
-      position: absolute;
-      top: 1px;
-      right: 2px;
-      z-index: 6;
-      font-family: 'Fredoka', sans-serif;
-      font-size: clamp(7px, 1.8vw, 9px);
-      font-weight: 700;
-      line-height: 1;
-      padding: 0 2px;
-      border-radius: 3px;
-      color: #ffffff;
-      background: rgba(15, 23, 42, 0.62);
-      pointer-events: none;
-    }
-
-    .mult-tag.used {
-      opacity: 0.38;
+    /* Tüketilen çarpan büyük etikette soluklaştırılır; sağ üstteki küçük
+       tekrar kaldırıldı (K2/H3 yalnızca bir kez görünür). */
+    .cell.letter.mult-used::after {
+      opacity: 0.34;
       text-decoration: line-through;
+      text-shadow: none;
     }
 
     .cell.letter.in-word::before {
@@ -1141,6 +1135,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      overflow-y: auto;
     }
 
     .modal-title {
@@ -1150,6 +1145,39 @@
       text-align: center;
       margin: 0;
     }
+
+    /* Arkadaş maçı sekmeleri: davet kodu / isimle davet / otomatik eşleşme */
+    .friend-tabs { display: flex; gap: 5px; }
+    .friend-tabs button {
+      flex: 1 1 0;
+      padding: 6px 4px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dbe7ff;
+      font: 800 0.68rem/1.2 var(--home-font);
+      cursor: pointer;
+    }
+    .friend-tabs button.active {
+      border-color: var(--board-gold);
+      background: rgba(245, 184, 28, 0.2);
+      color: #ffe082;
+    }
+    .friend-section { display: none; }
+    .friend-section.active { display: block; }
+    .friend-section .profile-row { margin-top: 8px; }
+    .invite-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      margin-top: 6px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 0.78rem;
+    }
+    .invite-row span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     /* ---- Rakip rafı (kapalı taşlar) ---- */
     .ai-rack {
@@ -1394,7 +1422,7 @@
 
     .welcome-copy h1 {
       margin: 0;
-      font: 800 clamp(30px, 9vw, 42px)/1.05 'Fredoka', sans-serif;
+      font: 800 clamp(30px, 9vw, 42px)/1.05 var(--home-font);
       letter-spacing: 0.5px;
       color: #fff8e1;
       text-shadow: 0 3px 18px rgba(0, 0, 0, 0.45);
@@ -1426,7 +1454,7 @@
       background: linear-gradient(180deg, #ffd257 0%, #f5b81c 100%);
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
       color: #09132c;
-      font: 800 15px/1 'Fredoka', sans-serif;
+      font: 800 15px/1 var(--home-font);
       cursor: pointer;
       touch-action: manipulation;
     }
@@ -1484,7 +1512,7 @@
       border: 1.5px solid rgba(245, 184, 28, 0.55);
     }
 
-    .home-level-chip b { font-family: 'Fredoka', sans-serif; font-size: 0.95rem; color: #ffe082; }
+    .home-level-chip b { font-family: var(--home-font); font-size: 0.95rem; color: #ffe082; }
     .home-level-chip small { font-size: 0.6rem; color: #b9c9e8; letter-spacing: 0.4px; }
 
     .xp-track {
@@ -1520,7 +1548,7 @@
 
     .home-hero h1 {
       margin: 0;
-      font-family: 'Fredoka', sans-serif;
+      font-family: var(--home-font);
       font-size: clamp(1.05rem, 4.6vw, 1.45rem);
       color: #fff;
     }
@@ -1576,7 +1604,7 @@
     .hc-text { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 
     .hc-title {
-      font-family: 'Fredoka', sans-serif;
+      font-family: var(--home-font);
       font-size: clamp(0.9rem, 3.8vw, 1.05rem);
       line-height: 1.1;
     }
@@ -1601,6 +1629,25 @@
     }
 
     .home-card.primary .hc-pill { background: rgba(19, 34, 69, 0.16); }
+
+    /* Kategori seçici: artık tek başına "Hepsi" yazan belirsiz bir kutu
+       değil; ikon + "Kategori" başlığı + açılır liste olarak görünür. */
+    .category-card { cursor: default; }
+    .category-card .hc-text { flex: 0 1 auto; }
+    .category-select {
+      flex: 1 1 auto;
+      min-width: 92px;
+      max-width: 154px;
+      padding: 5px 6px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(245, 184, 28, 0.55);
+      background: rgba(9, 19, 44, 0.88);
+      color: #ffe082;
+      font: 800 0.72rem/1.2 var(--home-font);
+      text-align: right;
+      cursor: pointer;
+    }
+    .category-select option { background: #132245; color: #fff; }
 
     .home-foot {
       flex: 0 0 auto;
@@ -1815,25 +1862,40 @@
         </span>
         <span class="hc-pill">BAŞLA</span>
       </button>
-      <select id="game-category" class="home-card" onchange="updateCategorySelection(this.value)">
-        <option value="genel_kultur">Hepsi</option>
-        <option value="iller">İller</option>
-        <option value="meshur">Neyi Meşhur?</option>
-        <option value="lezzet">Lezzetler</option>
-        <option value="cografya">Coğrafya</option>
-        <option value="tarih">Tarih</option>
-        <option value="doga">Doğa</option>
-        <option value="edebiyat">Edebiyat</option>
-        <option value="bilim">Bilim</option>
-        <option value="sanat">Sanat</option>
-      </select>
-      <button class="home-card" onclick="openFriendModal()" title="Davet koduyla arkadaşınla oyna">
+      <div class="home-card category-card" aria-label="Kategori seçimi">
+        <span class="hc-icon"><i data-lucide="layers"></i></span>
+        <span class="hc-text">
+          <span class="hc-title">Kategori</span>
+          <span class="hc-sub">Kelime havuzunu seç</span>
+        </span>
+        <select id="game-category" class="category-select" aria-label="Kategori" onchange="updateCategorySelection(this.value)">
+          <option value="genel_kultur">Hepsi</option>
+          <option value="iller">İller</option>
+          <option value="meshur">Neyi Meşhur?</option>
+          <option value="lezzet">Lezzetler</option>
+          <option value="cografya">Coğrafya</option>
+          <option value="tarih">Tarih</option>
+          <option value="doga">Doğa</option>
+          <option value="edebiyat">Edebiyat</option>
+          <option value="bilim">Bilim</option>
+          <option value="sanat">Sanat</option>
+        </select>
+      </div>
+      <button class="home-card" onclick="openFriendModal()" title="Davet kodu veya oyuncu adıyla arkadaşınla oyna">
         <span class="hc-icon"><i data-lucide="users"></i></span>
         <span class="hc-text">
           <span class="hc-title">Arkadaşla Oyna</span>
-          <span class="hc-sub">Davet koduyla gerçek zamanlı maç</span>
+          <span class="hc-sub">Davet kodu veya isimle maç</span>
         </span>
         <span class="hc-pill">DAVET ET</span>
+      </button>
+      <button class="home-card" onclick="autoMatch()" title="Bekleyen gerçek oyuncularla eşleş; yoksa bot ile oyna">
+        <span class="hc-icon"><i data-lucide="search"></i></span>
+        <span class="hc-text">
+          <span class="hc-title">Rastgele Rakip</span>
+          <span class="hc-sub">Gerçek oyuncu bul, yoksa bot</span>
+        </span>
+        <span class="hc-pill">EŞLEŞ</span>
       </button>
       <button class="home-card" onclick="openLeaderboard()" title="En iyi 5 skor">
         <span class="hc-icon"><i data-lucide="trophy"></i></span>
@@ -1864,7 +1926,7 @@
     <details class="source-credits">
       <summary>Veri kaynakları ve lisanslar</summary>
       <div>
-        İl/plaka/lezzet/komşuluk ve &ldquo;neyi meşhur&rdquo; verileri:
+        İl/plaka/lezzet/komşuluk, &ldquo;neyi meşhur&rdquo; ve birleşik sözlük verileri:
         <a href="https://pulmaca.com.tr/" target="_blank" rel="noopener">Pulmaca</a>,
         <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
         Türev ipuçları ve SVG&rsquo;ler aynı lisansla paylaşılır.
@@ -1997,6 +2059,8 @@
     <div class="modal-card" onclick="event.stopPropagation()">
       <h3 class="modal-title">Liderlik Tablosu</h3>
       <div class="lb-list" id="leaderboard-list"></div>
+      <div class="lb-empty" id="my-best-score" style="padding:6px 0 0;">Senin skorun yükleniyor…</div>
+      <div class="lb-empty" style="padding:0;">Misafir skorları database'e yazılır; sıralamaya girmek için Google ile giriş yap.</div>
       <button class="btn primary" onclick="document.getElementById('leaderboard-modal').classList.remove('open')">Kapat</button>
     </div>
   </div>
@@ -2046,29 +2110,56 @@
     </div>
   </div>
 
-  <!-- Arkadaş maçı: davet kodu oluştur / koda katıl -->
+  <!-- Arkadaş maçı: davet kodu / isimle davet / otomatik eşleşme -->
   <div class="modal-backdrop" id="friend-modal" onclick="this.classList.remove('open')">
     <div class="modal-card" onclick="event.stopPropagation()">
       <h3 class="modal-title">Arkadaşla Oyna</h3>
-      <div class="lb-empty" id="friend-status">Oda oluşturup kodu gönder veya arkadaşının kodunu gir.</div>
-      <div class="profile-row">
-        <button class="btn primary" id="friend-create-btn" onclick="createFriendMatch()">Oda Oluştur</button>
+      <div class="lb-empty" id="friend-status">Oda oluşturup kodu gönder, isimle davet et veya otomatik eşleş.</div>
+      <div class="friend-tabs">
+        <button type="button" class="active" onclick="switchFriendTab('code')">Davet Kodu</button>
+        <button type="button" onclick="switchFriendTab('name')">İsimle Davet</button>
+        <button type="button" onclick="switchFriendTab('auto')">Otomatik</button>
       </div>
-      <div id="friend-code-box" style="display:none;text-align:center;margin:12px 0;padding:12px;border:1.5px dashed rgba(255,210,87,.55);border-radius:14px;">
-        <div style="font:800 11px/1.4 'Nunito',sans-serif;letter-spacing:1px;color:#ffe082;">DAVET KODUN</div>
-        <div id="friend-code" style="font:800 30px/1.2 'Fredoka',sans-serif;letter-spacing:8px;color:#fff8e1;margin:4px 0 10px;">------</div>
-        <button class="btn" onclick="copyFriendCode()">Kodu Kopyala</button>
-        <div class="lb-empty" style="padding:8px 0 0;">Arkadaşın katıldığında maç otomatik başlar.</div>
+
+      <div class="friend-section active" id="friend-tab-code">
+        <div class="profile-row">
+          <button class="btn primary" id="friend-create-btn" onclick="createFriendMatch()">Oda Oluştur</button>
+        </div>
+        <div id="friend-code-box" style="display:none;text-align:center;margin:12px 0;padding:12px;border:1.5px dashed rgba(255,210,87,.55);border-radius:14px;">
+          <div style="font:800 11px/1.4 'Nunito',sans-serif;letter-spacing:1px;color:#ffe082;">DAVET KODUN</div>
+          <div id="friend-code" style="font:800 30px/1.2 'Fredoka',sans-serif;letter-spacing:8px;color:#fff8e1;margin:4px 0 10px;">------</div>
+          <button class="btn" onclick="copyFriendCode()">Kodu Kopyala</button>
+          <div class="lb-empty" style="padding:8px 0 0;">Arkadaşın katıldığında maç otomatik başlar.</div>
+        </div>
+        <div class="profile-row" style="margin-top:12px;">
+          <input type="text" id="friend-code-input" maxlength="6" placeholder="Davet kodu"
+                 autocomplete="off" autocapitalize="characters" spellcheck="false"
+                 style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:800;" />
+        </div>
+        <div class="profile-row">
+          <button class="btn" id="friend-join-btn" onclick="joinFriendMatch()">Koda Katıl</button>
+        </div>
       </div>
-      <div class="profile-row" style="margin-top:12px;">
-        <input type="text" id="friend-code-input" maxlength="6" placeholder="Davet kodu"
-               autocomplete="off" autocapitalize="characters" spellcheck="false"
-               style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:800;" />
+
+      <div class="friend-section" id="friend-tab-name">
+        <div class="lb-empty" style="padding:4px 0;">Oyuncu adını yaz; çevrimiçi oda açıp davet gönderelim.</div>
+        <div class="profile-row">
+          <input type="text" id="friend-name-input" maxlength="24" placeholder="Oyuncu adı (ör. Ayşe)"
+                 autocomplete="off" spellcheck="false" />
+          <button class="btn primary" id="friend-invite-btn" onclick="inviteFriendByName()">Davet Et</button>
+        </div>
+        <div id="friend-invite-status" class="lb-empty" style="padding:6px 0 0;"></div>
+        <div id="friend-invites" class="lb-empty" style="padding:6px 0 0;">Gelen davetler yükleniyor…</div>
       </div>
-      <div class="profile-row">
-        <button class="btn" id="friend-join-btn" onclick="joinFriendMatch()">Koda Katıl</button>
-        <button class="btn" onclick="closeFriendModal()">Kapat</button>
+
+      <div class="friend-section" id="friend-tab-auto">
+        <div class="lb-empty" style="padding:4px 0;">Bekleyen bir oda varsa hemen katılırız; yoksa uyarı gösterip botla oyun açılır.</div>
+        <div class="profile-row">
+          <button class="btn primary" id="friend-auto-btn" onclick="autoMatch()">Otomatik Eşleş</button>
+        </div>
       </div>
+
+      <div class="profile-row"><button class="btn" onclick="closeFriendModal()">Kapat</button></div>
     </div>
   </div>
 
@@ -2792,8 +2883,9 @@
       ).slice(0, 2));
       const preferCategory = slots.map((_, i) => categorySlots.has(i));
       // Kategori yuvaları alanı daralttığı için her denemeyi kısa tutarız;
-      // taze örneklemler daha hızlı üretilir.
-      const limit = categoryByLen.size ? Math.min(stepLimit, 1200) : stepLimit;
+      // 65 bin kayıtlık havuzda 1200 adım gereksiz yere yavaşlıyordu. Taze
+      // örneklemler 600 adımda bile 6 düzenin tamamını çözüyor.
+      const limit = categoryByLen.size ? Math.min(stepLimit, 600) : stepLimit;
 
       const assign = new Array(slots.length).fill(null);
       const assignItems = new Array(slots.length).fill(null);
@@ -4284,12 +4376,12 @@
         tileDiv.innerHTML = `${cell.placedChar}<span class="t-pts">${ptsLabel}</span>`;
         cell.el.appendChild(tileDiv);
       }
-      // Çarpan rozeti taş konulsa da görünür kalır; tüketildiyse soluklaşır.
-      if (cell.multiplier) {
-        const tagClass = cell.carpanKullanildiMi ? 'mult-tag used' : 'mult-tag';
-        const title = cell.carpanKullanildiMi ? 'Bu çarpan kullanıldı' : 'Aktif çarpan';
-        cell.el.insertAdjacentHTML('beforeend', `<span class="${tagClass}" title="${title}">${cell.multiplier}</span>`);
-      }
+      // Büyük K2/H3 etiketi CSS ::after ile zaten çiziliyor. Küçük tekrar
+      // kaldırıldı; yalnızca kullanılmış çarpanı soluklaştıran sınıfı yönetiyoruz.
+      cell.el.classList.toggle('mult-used', !!cell.multiplier && !!cell.carpanKullanildiMi);
+      if (cell.multiplier) cell.el.title = cell.carpanKullanildiMi
+        ? 'Bu çarpan kullanıldı' : `Aktif çarpan: ${cell.multiplier}`;
+      else cell.el.removeAttribute('title');
       const cBadge = getCrossingBadgeHtml(cell);
       if (cBadge) cell.el.insertAdjacentHTML('beforeend', cBadge);
       refreshCrossPanel();
@@ -5156,6 +5248,7 @@
       closeCrossPanel();
       closeHomeModals();
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       const welcome = document.getElementById('welcome-screen');
       if (welcome) welcome.classList.remove('active');
       document.getElementById('game-screen').classList.remove('active');
@@ -5217,6 +5310,7 @@
     function startGameFromHome(mode = 'ai', category = 'genel_kultur') {
       closeHomeModals();
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       gameMode = mode === 'friend' ? 'friend' : 'ai';
       // Seçilen kategori affiniteti puanlamaya ve kelime havuzuna yansıtır.
       CengoraProfile.data.selectedCategory = category;
@@ -5230,6 +5324,7 @@
     let friendSeat = null;        // 'host' | 'guest'
     let friendMatchCode = null;
     let friendUnsub = null;
+    let friendInviteUnsub = null;
     let friendLastVersion = 0;
 
     function otherSeat(seat) { return seat === 'host' ? 'guest' : 'host'; }
@@ -5253,6 +5348,135 @@
       if (el) el.classList.remove('open');
     }
 
+    function switchFriendTab(tab) {
+      document.querySelectorAll('.friend-tabs button').forEach(btn => {
+        btn.classList.toggle('active', btn.textContent.trim() ===
+          ({ code: 'Davet Kodu', name: 'İsimle Davet', auto: 'Otomatik' }[tab] || ''));
+      });
+      document.querySelectorAll('.friend-section').forEach(sec => {
+        sec.classList.toggle('active', sec.id === `friend-tab-${tab}`);
+      });
+      if (tab === 'name') refreshIncomingInvites();
+    }
+
+    function setInviteStatus(text) {
+      const el = document.getElementById('friend-invite-status');
+      if (el) el.textContent = text;
+    }
+
+    /* Gerçek oyuncularla oynama: bekleyen odaya katıl, yoksa uyarı verip
+       bilgisayara karşı oyun aç. Kategori seçimi korunur. */
+    function botFallback(message) {
+      setFriendStatus(message);
+      setInviteStatus(message);
+      showToast(message);
+      closeFriendModal();
+      selectGameMode('ai');
+    }
+
+    function autoMatch() {
+      const fb = window.CengoraFirebase;
+      const uid = fb && fb.status().uid;
+      if (!uid || !fb.listWaitingMatches || !window.CengoraMatch || !window.CengoraMatch.hazir()) {
+        botFallback('Gerçek oyuncu bulunamadı; uyarı: bot ile oyun açılıyor.');
+        return;
+      }
+      setFriendStatus('Gerçek oyuncular aranıyor…');
+      fb.listWaitingMatches().then(rows => {
+        const match = (rows || []).find(r => r.code && r.hostUid !== uid);
+        if (!match) {
+          botFallback('Şu anda bekleyen gerçek oyuncu yok; bot ile oyun açılıyor.');
+          return;
+        }
+        setFriendStatus(`${match.hostName || 'OYUNCU'} bulundu, odaya katılıyor…`);
+        return joinMatchByCode(match.code, match.hostName);
+      }).catch(() => {
+        botFallback('Eşleştirme başarısız; bot ile oyun açılıyor.');
+      });
+    }
+
+    /* İsimle davet: users/{uid} içinde adı arayıp oyuncuyu bulduktan sonra
+       oda açılır ve Firestore davet belgesi yazılır. Boş oda kalmaz; karşı
+       taraf daveti kabul edince aynı davet koduyla odaya katılır. */
+    function inviteFriendByName() {
+      const fb = window.CengoraFirebase;
+      const uid = fb && fb.status().uid;
+      const input = document.getElementById('friend-name-input');
+      const name = String(input && input.value || '').trim();
+      if (!name) { showToast('Oyuncu adını gir.'); return; }
+      if (!uid || !fb.sendInvite || !fb.findUserByName ||
+          !window.CengoraMatch || !window.CengoraMatch.hazir()) {
+        setInviteStatus('Firebase bağlantısı hazır değil.');
+        showToast('Firebase bağlantısı hazırlanıyor; birazdan tekrar dene.');
+        return;
+      }
+      const btn = document.getElementById('friend-invite-btn');
+      if (btn) btn.disabled = true;
+      setInviteStatus('Oyuncu aranıyor…');
+
+      fb.findUserByName(name).then(target => {
+        if (!target) throw new Error('Bu adla bir oyuncu bulunamadı.');
+        if (target.uid === uid) throw new Error('Kendini davet edemezsin.');
+        gameMode = 'friend';
+        friendSeat = 'host';
+        if (!startNewDynamicGame()) throw new Error('Bulmaca hazırlanamadı; tekrar dene.');
+        return CengoraMatch.create(friendSnapshot()).then(code => {
+          friendMatchCode = code;
+          friendLastVersion = 0;
+          watchFriendMatch(code);
+          return fb.sendInvite(name, code, target.uid).then(() => ({ code, to: target }));
+        });
+      }).then(result => {
+        if (btn) btn.disabled = false;
+        setInviteStatus(`${result.to.name} davet edildi. Kod: ${result.code}`);
+        showToast(`${result.to.name} davet edildi.`);
+      }).catch(err => {
+        if (btn) btn.disabled = false;
+        const msg = err && err.message ? err.message : 'Davet gönderilemedi.';
+        setInviteStatus(msg);
+        showToast(msg);
+      });
+    }
+
+    function refreshIncomingInvites() {
+      const box = document.getElementById('friend-invites');
+      const fb = window.CengoraFirebase;
+      if (!box) return;
+      if (!fb || !fb.status().uid || !fb.subscribeMyInvites) {
+        box.textContent = 'Gelen davetler alınamıyor.';
+        return;
+      }
+      if (friendInviteUnsub) friendInviteUnsub();
+      friendInviteUnsub = fb.subscribeMyInvites(rows => {
+        if (!rows || !rows.length) {
+          box.innerHTML = '<div class="lb-empty">Gelen davet yok.</div>';
+          return;
+        }
+        box.innerHTML = '';
+        rows.forEach(invite => {
+          const row = document.createElement('div');
+          row.className = 'invite-row';
+          const label = document.createElement('span');
+          label.textContent = `${invite.fromName || 'OYUNCU'} seni davet etti`;
+          const accept = document.createElement('button');
+          accept.className = 'btn primary';
+          accept.type = 'button';
+          accept.textContent = 'Katıl';
+          accept.onclick = () => acceptFriendInvite(invite);
+          row.append(label, accept);
+          box.appendChild(row);
+        });
+      });
+    }
+
+    function acceptFriendInvite(invite) {
+      const fb = window.CengoraFirebase;
+      if (!invite || !invite.code) return;
+      setInviteStatus('Davet kabul ediliyor…');
+      const done = fb && fb.acceptInvite ? fb.acceptInvite(invite.id).catch(() => {}) : Promise.resolve();
+      done.then(() => joinMatchByCode(invite.code, invite.fromName));
+    }
+
     function openFriendModal() {
       const fb = window.CengoraFirebase;
       if (!fb || !fb.status().uid) {
@@ -5264,9 +5488,11 @@
         return;
       }
       closeHomeModals();
-      setFriendStatus('Oda oluşturup kodu gönder veya arkadaşının kodunu gir.');
+      setFriendStatus('Oda oluşturup kodu gönder, isimle davet et veya otomatik eşleş.');
       const box = document.getElementById('friend-code-box');
       if (box) box.style.display = 'none';
+      switchFriendTab('code');
+      refreshIncomingInvites();
       document.getElementById('friend-modal').classList.add('open');
       lucide.createIcons();
     }
@@ -5310,20 +5536,25 @@
       const code = String(input && input.value || '')
         .toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
       if (code.length !== 6) { showToast('6 haneli davet kodu gir.'); return; }
-      setFriendStatus('Odaya katılıyor…');
+      if (input) input.value = code;
+      joinMatchByCode(code, 'Arkadaşın');
+    }
 
+    /* Davet kodu, isimle davet ve otomatik eşleşme aynı katılım akışını kullanır. */
+    function joinMatchByCode(code, opponentLabel) {
+      setFriendStatus('Odaya katılıyor…');
       CengoraMatch.join(code).then(match => {
         friendSeat = 'guest';
         friendMatchCode = code;
         gameMode = 'friend';
-        if (input) input.value = code;
         friendLastVersion = match.version || 0;
         watchFriendMatch(code);
         if (match.state) applyFriendSnapshot(match.state);
-        setFriendStatus('Maç hazır, sıra rakipte.');
+        const label = opponentLabel || 'Arkadaşın';
+        setFriendStatus(`${label} ile maç hazır, sıra rakipte.`);
         closeFriendModal();
         showGame();
-        showToast('Arkadaşınla maç hazır!');
+        showToast(`${label} ile maç hazır!`);
       }).catch(err => {
         const msg = err && err.message ? err.message : 'Katılım başarısız.';
         setFriendStatus(msg);
@@ -5496,6 +5727,7 @@
 
     function watchFriendMatch(code) {
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       friendMatchCode = code;
       friendUnsub = CengoraMatch.subscribe(code, (match, err) => {
         if (err) { showToast('Maç bağlantısı koptu.'); return; }
@@ -5528,8 +5760,30 @@
       if (!sub || !window.CengoraLeaderboard || typeof CengoraLeaderboard.fetchTop5 !== 'function') return;
       CengoraLeaderboard.fetchTop5().then(rows => {
         const top = rows && rows[0];
-        sub.textContent = top ? `1. ${top.playerName} • ${top.score} puan` : 'En iyi 5 skor';
+        const base = top ? `1. ${top.playerName} • ${top.score} puan` : 'En iyi 5 skor';
+        const fb = window.CengoraFirebase;
+        if (!fb || typeof fb.fetchMyBest !== 'function') { sub.textContent = base; return; }
+        fb.fetchMyBest().then(best => {
+          sub.textContent = best === null ? base : `${base} • Sen: ${best}`;
+        }).catch(() => { sub.textContent = base; });
       }).catch(() => { sub.textContent = 'En iyi 5 skor'; });
+    }
+
+    function refreshMyBestScore() {
+      const el = document.getElementById('my-best-score');
+      if (!el) return;
+      const fb = window.CengoraFirebase;
+      if (!fb || typeof fb.fetchMyBest !== 'function') {
+        el.textContent = 'Kişisel skor servisi kullanılamıyor.';
+        return;
+      }
+      el.textContent = 'Senin skorun yükleniyor…';
+      fb.fetchMyBest().then(best => {
+        const suffix = fb.status().isAnonymous ? ' (misafir)' : '';
+        el.textContent = best === null
+          ? 'Senin kayıtlı skorun yok.'
+          : `Senin en iyi skorun: ${best}${suffix}`;
+      }).catch(() => { el.textContent = 'Senin skorun okunamadı.'; });
     }
 
     function openLeaderboard() {
@@ -5537,6 +5791,7 @@
       const list = document.getElementById('leaderboard-list');
       list.innerHTML = '<div class="lb-empty">Yükleniyor…</div>';
       modal.classList.add('open');
+      refreshMyBestScore();
       if (!window.CengoraLeaderboard || typeof CengoraLeaderboard.fetchTop5 !== 'function') {
         list.innerHTML = '<div class="lb-empty">Liderlik servisi kullanılamıyor.</div>';
         return;

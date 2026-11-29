@@ -104,10 +104,22 @@
     var m = state.m;
     var ref = m.fs.doc(state.db, 'users', user.uid);
     return m.fs.getDoc(ref).then(function (snap) {
-      if (snap.exists()) return true;
+      if (snap.exists()) {
+        var data = snap.data() || {};
+        // Eski oturumlardan kalan belgelerde nameLower yok; isimle davet
+        // sorgusunun çalışması için sahipli oturumda sessizce eklenir.
+        if (typeof data.nameLower !== 'string' && typeof data.name === 'string') {
+          return m.fs.updateDoc(ref, {
+            nameLower: data.name.toLocaleLowerCase('tr-TR'),
+            updatedAt: m.fs.serverTimestamp()
+          }).then(function () { return true; }).catch(function () { return true; });
+        }
+        return true;
+      }
       return m.fs.setDoc(ref, {
         uid: user.uid,
         name: nameFromUser(user),
+        nameLower: nameFromUser(user).toLocaleLowerCase('tr-TR'),
         createdAt: m.fs.serverTimestamp(),
         updatedAt: m.fs.serverTimestamp()
       }).then(function () { return true; });
@@ -229,6 +241,7 @@
       if (cleanName((snap.data() || {}).name) === name) return false;
       return m.fs.setDoc(ref, {
         name: name,
+        nameLower: name.toLocaleLowerCase('tr-TR'),
         updatedAt: m.fs.serverTimestamp()
       }, { merge: true }).then(function () { return true; });
     }).then(function (changed) {
@@ -244,8 +257,10 @@
     if (!state.ready || !state.auth.currentUser) return Promise.resolve(false);
     var m = state.m;
     var ref = m.fs.doc(state.db, 'users', state.auth.currentUser.uid);
+    var displayName = cleanName(name);
     return m.fs.setDoc(ref, {
-      name: cleanName(name),
+      name: displayName,
+      nameLower: displayName.toLocaleLowerCase('tr-TR'),
       updatedAt: m.fs.serverTimestamp()
     }, { merge: true }).then(function () { return true; }).catch(function () { return false; });
   }
@@ -559,6 +574,146 @@
     };
   }
 
+  /* ---------- Kişisel sonuçlar, davetler ve gerçek oyuncu eşleştirme ----------
+     Spark planında Cloud Functions yok; tüm sorgular doğrudan Firestore
+     kurallarıyla sınırlandırılır. Oyuncu adı yalnızca users/{uid} içinde tutulur. */
+
+  function fetchMyBest() {
+    return init().then(function (ok) {
+      if (!ok || !state.auth || !state.auth.currentUser) return null;
+      var m = state.m;
+      var q = m.fs.query(
+        m.fs.collection(state.db, 'gameResults'),
+        m.fs.where('uid', '==', state.auth.currentUser.uid)
+      );
+      return m.fs.getDocs(q).then(function (snap) {
+        var best = null;
+        snap.forEach(function (d) {
+          var score = Number((d.data() || {}).score) || 0;
+          if (best === null || score > best) best = score;
+        });
+        return best;
+      }).catch(function () { return null; });
+    });
+  }
+
+  /* status == 'waiting' ve guestUid == null odaları okumak mevcut kurallarda
+     açıktır. Kendi odamızı ve dolu odaları ayıklarız; eşleşme istemcide yapılır. */
+  function listWaitingMatches() {
+    return init().then(function (ok) {
+      if (!ok || !state.auth || !state.auth.currentUser) return [];
+      var me = state.auth.currentUser.uid;
+      var m = state.m;
+      var q = m.fs.query(
+        m.fs.collection(state.db, 'matches'),
+        m.fs.where('status', '==', 'waiting'),
+        m.fs.where('guestUid', '==', null)
+      );
+      return m.fs.getDocs(q).then(function (snap) {
+        var rows = [];
+        snap.forEach(function (d) {
+          var data = d.data() || {};
+          if (data.guestUid || data.hostUid === me) return;
+          rows.push({ code: d.id, hostUid: data.hostUid || null, hostName: 'OYUNCU' });
+        });
+        return rows;
+      }).then(function (rows) {
+        return Promise.all(rows.map(function (r) {
+          if (!r.hostUid) return Promise.resolve(r);
+          return m.fs.getDoc(m.fs.doc(state.db, 'users', r.hostUid)).then(function (u) {
+            if (u.exists()) r.hostName = cleanName((u.data() || {}).name);
+            return r;
+          }).catch(function () { return r; });
+        }));
+      }).catch(function () { return []; });
+    });
+  }
+
+  function findUserByName(name) {
+    if (!state.ready) return Promise.resolve(null);
+    var m = state.m;
+    var needle = cleanName(name).toLocaleLowerCase('tr-TR');
+    var q = m.fs.query(
+      m.fs.collection(state.db, 'users'),
+      m.fs.where('nameLower', '==', needle)
+    );
+    return m.fs.getDocs(q).then(function (snap) {
+      if (snap.empty) return null;
+      var d = snap.docs[0];
+      var data = d.data() || {};
+      return { uid: d.id, name: cleanName(data.name) };
+    }).catch(function () { return null; });
+  }
+
+  function sendInvite(name, code, toUid) {
+    return init().then(function (ok) {
+      if (!ok) throw new Error('Firebase hazır değil.');
+      var from = state.auth && state.auth.currentUser;
+      if (!from) throw new Error('Oturum hazır değil.');
+      var m = state.m;
+      var normalizedCode = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      if (normalizedCode.length !== 6) throw new Error('Geçersiz davet kodu.');
+      var target = toUid
+        ? m.fs.getDoc(m.fs.doc(state.db, 'users', toUid)).then(function (u) {
+            return u.exists()
+              ? { uid: u.id, name: cleanName((u.data() || {}).name) } : null;
+          })
+        : findUserByName(name);
+      return target.then(function (to) {
+        if (!to) throw new Error('Bu adla bir oyuncu bulunamadı.');
+        if (to.uid === from.uid) throw new Error('Kendini davet edemezsin.');
+        var id = from.uid + '_' + Date.now().toString(36) + '_' +
+          Math.random().toString(36).slice(2, 7);
+        return m.fs.setDoc(m.fs.doc(state.db, 'invites', id), {
+          fromUid: from.uid,
+          fromName: nameFromUser(from),
+          toUid: to.uid,
+          toName: to.name,
+          code: normalizedCode,
+          status: 'pending',
+          createdAt: m.fs.serverTimestamp()
+        }).then(function () { return { id: id, to: to, code: normalizedCode }; });
+      });
+    });
+  }
+
+  function subscribeMyInvites(callback) {
+    if (typeof callback !== 'function') return function () {};
+    var stopped = false;
+    var unsubscribe = function () {};
+    init().then(function (ok) {
+      if (!ok || stopped || !state.auth || !state.auth.currentUser) return;
+      var m = state.m;
+      var q = m.fs.query(
+        m.fs.collection(state.db, 'invites'),
+        m.fs.where('toUid', '==', state.auth.currentUser.uid),
+        m.fs.where('status', '==', 'pending')
+      );
+      unsubscribe = m.fs.onSnapshot(q, function (snap) {
+        var rows = [];
+        snap.forEach(function (d) {
+          var data = d.data() || {};
+          rows.push({
+            id: d.id,
+            code: String(data.code || ''),
+            fromName: cleanName(data.fromName),
+            fromUid: data.fromUid || null
+          });
+        });
+        callback(rows);
+      }, function () { callback([]); });
+    });
+    return function () { stopped = true; unsubscribe(); };
+  }
+
+  function acceptInvite(id) {
+    return init().then(function (ok) {
+      if (!ok || !state.auth || !state.auth.currentUser) throw new Error('Oturum hazır değil.');
+      var m = state.m;
+      return m.fs.updateDoc(m.fs.doc(state.db, 'invites', id), { status: 'accepted' });
+    });
+  }
+
   function installAdapter() {
     var lb = global.CengoraLeaderboard;
     if (lb && typeof lb.setAdapter === 'function') {
@@ -589,6 +744,12 @@
     submitScore: submitScore,
     fetchTop5: fetchTop5,
     subscribeTop5: subscribeTop5,
+    fetchMyBest: fetchMyBest,
+    listWaitingMatches: listWaitingMatches,
+    findUserByName: findUserByName,
+    sendInvite: sendInvite,
+    subscribeMyInvites: subscribeMyInvites,
+    acceptInvite: acceptInvite,
     onGoogleName: null
   };
 
