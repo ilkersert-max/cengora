@@ -341,9 +341,9 @@
       color: #09132c;
       padding: 2px 4px;
       text-align: center;
-      font-size: clamp(7px, 1.9vw, 10px);
+      font-size: clamp(7px, 1.8vw, 9.4px);
       font-weight: 600;
-      line-height: 1.05;
+      line-height: 1.0;
       letter-spacing: -0.15px;
       /* Uzun ipuçları kutuya sığsın; aşırı uzun sözcüklerde son çare olarak
          otomatik hece/yerel bölme kullanılır. */
@@ -415,9 +415,9 @@
       justify-content: center;
       padding: 0 4px;
       text-align: center;
-      font-size: clamp(7px, 1.9vw, 10px);
+      font-size: clamp(7px, 1.8vw, 9.4px);
       font-weight: 600;
-      line-height: 1.0;
+      line-height: 0.98;
       letter-spacing: -0.15px;
       hyphens: auto;
       overflow-wrap: anywhere;
@@ -591,7 +591,8 @@
       padding: 0 2px;
       overflow: hidden;
       text-align: center;
-      font-size: clamp(6.8px, 1.8vw, 9.4px);
+      /* Excel punto değeri varsa bile duyarlı üst sınırı aşamaz. */
+      font-size: min(clamp(6.8px, 1.8vw, 9.4px), var(--seg-font, 100px));
       font-weight: 600;
       line-height: 0.98;
       letter-spacing: -0.2px;
@@ -1655,7 +1656,7 @@
       align-items: center;
       gap: 9px;
       min-width: 0;
-      min-height: 44px;
+      min-height: 48px;
       padding: 0 4px;
       border: 0;
       background: none;
@@ -1864,6 +1865,7 @@
 
     .home-tabs {
       flex: 0 0 auto;
+      margin-top: auto;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 2px;
@@ -4543,8 +4545,8 @@
       segs.forEach(s => {
         const seg = document.createElement('div');
         seg.className = 'clue-seg' + (s.clue.wordRef && s.clue.wordRef.solved ? ' solved-clue' : '');
-        if (s.font) seg.style.fontSize = `${s.font}px`;
         seg.title = s.text;
+        if (s.font) seg.style.setProperty('--seg-font', `${s.font}px`);
         seg.setAttribute('aria-label', s.text || 'İpucu');
         seg.textContent = clueForCell(s.text, 11);
         seg.appendChild(createArrow(s.arrow));
