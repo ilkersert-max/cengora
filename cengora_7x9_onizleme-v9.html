@@ -1610,6 +1610,17 @@
       letter-spacing: 0.3px;
     }
 
+    .source-credits {
+      flex: 0 0 auto;
+      margin-top: 6px;
+      text-align: center;
+      font-size: 0.58rem;
+      color: #7f96c0;
+      line-height: 1.45;
+    }
+    .source-credits summary { cursor: pointer; }
+    .source-credits a { color: inherit; text-decoration: underline; }
+
     .lb-list { display: flex; flex-direction: column; gap: 6px; }
 
     .lb-row {
@@ -1806,11 +1817,15 @@
       </button>
       <select id="game-category" class="home-card" onchange="updateCategorySelection(this.value)">
         <option value="genel_kultur">Hepsi</option>
-        <option value="edebiyat">Edebiyat</option>
+        <option value="iller">İller</option>
+        <option value="meshur">Neyi Meşhur?</option>
+        <option value="lezzet">Lezzetler</option>
+        <option value="cografya">Coğrafya</option>
         <option value="tarih">Tarih</option>
+        <option value="doga">Doğa</option>
+        <option value="edebiyat">Edebiyat</option>
         <option value="bilim">Bilim</option>
         <option value="sanat">Sanat</option>
-        <option value="cografya">Cografya</option>
       </select>
       <button class="home-card" onclick="openFriendModal()" title="Davet koduyla arkadaşınla oyna">
         <span class="hc-icon"><i data-lucide="users"></i></span>
@@ -1846,6 +1861,17 @@
       </button>
     </div>
     <div class="home-foot">ÇENGORA • HER KELİME BİR HAMLE</div>
+    <details class="source-credits">
+      <summary>Veri kaynakları ve lisanslar</summary>
+      <div>
+        İl/plaka/lezzet/komşuluk ve &ldquo;neyi meşhur&rdquo; verileri:
+        <a href="https://pulmaca.com.tr/" target="_blank" rel="noopener">Pulmaca</a>,
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
+        Türev ipuçları ve SVG&rsquo;ler aynı lisansla paylaşılır.
+        Kelime anlamları: TDK GTS; görsel simgeler: Material Design Icons (Apache 2.0),
+        Pixabay ve Vecteezy (kaynak dosyalarındaki atıflarla).
+      </div>
+    </details>
   </div>
 
   <div id="game-screen" class="screen">
@@ -2078,6 +2104,14 @@
     const ALLOWED_ANSWERS = new Set(CENGORA_ANSWERS.allowedAnswers);
     const DICT_BY_ANSWER = new Map(CENGORA_DICTIONARY.map(x => [x.answer, x]));
 
+    // Ana menüde seçilen kategori üreteçteki kelime havuzunu süzər.
+    // "Hepsi" varsayılandır; 1-2 harfli yapı taşları her kategoride kalır.
+    let selectedCategoryFilter = 'genel_kultur';
+    try {
+      const savedCategory = localStorage.getItem('cengoraSelectedCategory');
+      if (savedCategory) selectedCategoryFilter = savedCategory;
+    } catch (_) { /* depolama kapalı olabilir */ }
+
     let ACTIVE_QUESTION_POOL = [...CENGORA_ANSWERS.activePool];
 
     const EXPANDED_DICT_POOL = CENGORA_DICTIONARY
@@ -2085,6 +2119,8 @@
       .map(x => ({
         id: String(x.id), answer: x.answer,
         category: x.category || 'genel_kultur',
+        categories: x.categories && x.categories.length
+          ? x.categories : [x.category || 'genel_kultur'],
         type: 'clue', text: x.clue,
         difficulty: x.difficulty || 'orta'
       }));
@@ -2112,6 +2148,7 @@
         level: 1,
         solvedCount: 0,
         affinity: {
+          iller: 1, meshur: 1, lezzet: 1, doga: 1,
           cografya: 1,
           tarih: 1,
           bilim: 1,
@@ -2147,6 +2184,7 @@
           level: 1,
           solvedCount: 0,
           affinity: {
+            iller: 1, meshur: 1, lezzet: 1, doga: 1,
             cografya: 1, tarih: 1, bilim: 1,
             sanat: 1, edebiyat: 1, genel_kultur: 1
           },
@@ -2417,11 +2455,15 @@
     function buildCengoraItems() {
       const valid = /^[A-ZÇĞİÖŞÜ]+$/;
       const BAD2 = new Set(['DO', 'FA', 'LA', 'Mİ', 'RE', 'Sİ']);
-      return ACTIVE_QUESTION_POOL.map((q, idx) => ({
+      const selected = typeof selectedCategoryFilter === 'string'
+        ? selectedCategoryFilter : 'genel_kultur';
+      const validItems = ACTIVE_QUESTION_POOL.map((q, idx) => ({
         id: q.id || ('pool_' + idx),
         a: trUpper(q.answer),
         text: q.text || q.altText || '',
         category: q.category || 'genel_kultur',
+        categories: q.categories && q.categories.length
+          ? q.categories : [q.category || 'genel_kultur'],
         type: q.type || 'clue',
         imageUrl: q.imageUrl || null,
         altText: q.altText || q.text || ''
@@ -2429,6 +2471,14 @@
         w.a.length >= 1 && w.a.length <= 8 &&
         valid.test(w.a) && !BAD2.has(w.a) && !BANNED_ANSWERS.has(w.a)
       );
+      if (selected === 'genel_kultur') return validItems;
+
+      // Kategori sözlüğü 24 kesişimli yuva için tek başına yeterli değil;
+      // ilgili kayıtlar öne çıkarılır, genel havuz yedekte kalır. Böylece
+      // kategori ağırlığı korunurken her düzen çözülebilir.
+      const inCategory = w => w.categories.includes(selected) || w.category === selected;
+      validItems.forEach(w => { w.preferred = inCategory(w); });
+      return validItems;
     }
 
     const CENGORA_ROWS = 9;
@@ -2697,6 +2747,7 @@
       const SAMPLE_LIMIT = 100000;
       const byLen = new Map();
       const imageByLen = new Map();
+      const categoryByLen = new Map();
       items.forEach(w => {
         if (!w || !w.a || w.a.length < 1 || w.a.length > 8) return;
         if (!byLen.has(w.a.length)) byLen.set(w.a.length, []);
@@ -2705,15 +2756,23 @@
           if (!imageByLen.has(w.a.length)) imageByLen.set(w.a.length, []);
           imageByLen.get(w.a.length).push(w);
         }
+        if (w.preferred) {
+          if (!categoryByLen.has(w.a.length)) categoryByLen.set(w.a.length, []);
+          categoryByLen.get(w.a.length).push(w);
+        }
       });
       for (const [len, arr] of byLen) {
         shuffleArray(arr);
-        const featured = arr.filter(w => IMAGE_SOURCE_IDS.has(String(w.id)));
-        const rest = arr.filter(w => !IMAGE_SOURCE_IDS.has(String(w.id)));
-        byLen.set(len, featured.concat(
-          rest.slice(0, Math.max(0, SAMPLE_LIMIT - featured.length))));
+        const category = arr.filter(w => w.preferred);
+        const featured = arr.filter(w =>
+          IMAGE_SOURCE_IDS.has(String(w.id)) && !w.preferred);
+        const rest = arr.filter(w =>
+          !IMAGE_SOURCE_IDS.has(String(w.id)) && !w.preferred);
+        byLen.set(len, category.concat(featured,
+          rest.slice(0, Math.max(0, SAMPLE_LIMIT - category.length - featured.length))));
       }
       for (const arr of imageByLen.values()) shuffleArray(arr);
+      for (const arr of categoryByLen.values()) shuffleArray(arr);
 
       // Yaklaşık %40 yuva önce görsel sicilindeki kelimeleri dener; geri
       // kalanı örneklenmiş sözlükten gelir. İkonlar görünür, çeşitlilik korunur.
@@ -2724,6 +2783,17 @@
           slots[i].length > 1 && (imageByLen.get(slots[i].length) || []).length > 0)
       ).slice(0, 4));
       const preferImage = slots.map((_, i) => preferredSlots.has(i));
+      // Kategori seçiliyse dört yuva daha kategori kayıtlarına ayrılır;
+      // kalan yuvalar yine serbest havuzdan gelir (kesişim çözümü korunur).
+      const categorySlots = new Set(shuffleArray(
+        slots.map((_, i) => i).filter(i =>
+          !preferImage[i] && slots[i].length > 1 &&
+          (categoryByLen.get(slots[i].length) || []).length >= 8)
+      ).slice(0, 2));
+      const preferCategory = slots.map((_, i) => categorySlots.has(i));
+      // Kategori yuvaları alanı daralttığı için her denemeyi kısa tutarız;
+      // taze örneklemler daha hızlı üretilir.
+      const limit = categoryByLen.size ? Math.min(stepLimit, 1200) : stepLimit;
 
       const assign = new Array(slots.length).fill(null);
       const assignItems = new Array(slots.length).fill(null);
@@ -2747,10 +2817,15 @@
         const len = slots[i].length;
         const pool = byLen.get(len) || [];
         // Önce sicilli kelimeler denenir; çözüm yoksa örnekleme açılır.
-        const ordered = preferImage[i]
-          ? (imageByLen.get(len) || []).concat(
-              pool.filter(w => !IMAGE_SOURCE_IDS.has(String(w.id))))
-          : pool;
+        let ordered = pool;
+        if (preferImage[i]) {
+          ordered = (imageByLen.get(len) || []).concat(
+            pool.filter(w => !IMAGE_SOURCE_IDS.has(String(w.id))));
+        } else if (preferCategory[i]) {
+          // Bu yuvalar yalnızca seçilen kategoriden doldurulur; genel havuz
+          // diğer yuvalarda kesişim çözümünü güvence altına alır.
+          ordered = categoryByLen.get(len) || [];
+        }
         return ordered;
       }
 
@@ -2759,7 +2834,7 @@
       const domains = slots.map((_, i) => candidates(i));
 
       function solve(depth) {
-        if (steps > stepLimit) return false;
+        if (steps > limit) return false;
         if (!depth) return true;
         let best = -1;
         for (let i = 0; i < slots.length; i++) {
@@ -2789,7 +2864,7 @@
           used.delete(w.a);
           assign[best] = null;
           assignItems[best] = null;
-          if (steps > stepLimit) return false;
+          if (steps > limit) return false;
         }
         return false;
       }
@@ -5120,11 +5195,15 @@
 
     function updateCategorySelection(value) {
       const categoryMap = {
-        'edebiyat': 'edebiyat',
+        'iller': 'iller',
+        'meshur': 'meshur',
+        'lezzet': 'lezzet',
+        'cografya': 'cografya',
         'tarih': 'tarih',
+        'doga': 'doga',
+        'edebiyat': 'edebiyat',
         'bilim': 'bilim',
         'sanat': 'sanat',
-        'cografya': 'cografya',
         'genel_kultur': 'genel_kultur'
       };
       const cat = categoryMap[value] || 'genel_kultur';
@@ -5141,6 +5220,7 @@
       gameMode = mode === 'friend' ? 'friend' : 'ai';
       // Seçilen kategori affiniteti puanlamaya ve kelime havuzuna yansıtır.
       CengoraProfile.data.selectedCategory = category;
+      selectedCategoryFilter = category === 'genel_kultur' ? 'genel_kultur' : category;
       if (startNewDynamicGame()) showGame();
     }
 
@@ -5505,7 +5585,8 @@
       document.getElementById('level-modal-fill').style.width = `${((xp % 120) / 120) * 100}%`;
 
       const labels = {
-        cografya: 'Coğrafya', tarih: 'Tarih', bilim: 'Bilim',
+        iller: 'İller', meshur: 'Neyi Meşhur?', lezzet: 'Lezzetler',
+        doga: 'Doğa', cografya: 'Coğrafya', tarih: 'Tarih', bilim: 'Bilim',
         sanat: 'Sanat', edebiyat: 'Edebiyat', genel_kultur: 'Genel Kültür'
       };
       const grid = document.getElementById('level-affinity');
