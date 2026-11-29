@@ -169,9 +169,12 @@
 
     .p-score {
       display: inline-block;
+      min-width: 0;
       font-family: 'Fredoka', sans-serif;
       font-size: 0.98rem;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       color: #fff;
       transform-origin: center center;
     }
@@ -2452,8 +2455,9 @@
     /* =========================================================================
        1. HARF PUANLARI & SORU HAVUZU (2-9 HARF ARASI TAM DESTEK)
        ========================================================================= */
-    const LETTER_POINTS = {
-      'A':1,'E':1,'İ':1,'K':1,'L':1,'M':1,'N':1,'R':1,'T':1,
+    /* Puanlama sabitleri tek yerde toplanır (bkz. bölüm 8 / scoreMove). */
+    const LETTER_VALUES = Object.freeze({
+      'A':1,'E':1,'İ':1,'K':1,'L':1,'M':2,'N':1,'R':1,'T':1,
       'I':2,'O':2,'S':2,'U':2,
       'B':3,'D':3,'Ü':3,'Y':3,
       'C':4,'Ç':4,'Ş':4,'Z':4,
@@ -2461,7 +2465,14 @@
       'F':7,'Ö':7,'V':7,
       'Ğ':8,
       'J':10
-    };
+    });
+    const RACK_SIZE = 5;
+    const BINGO_BONUS = 0;
+    const WRONG_PENALTY_MODE = 'LETTER_VALUE';
+    const ALLOW_NEGATIVE_SCORE = true;
+    const BONUS_TYPES = Object.freeze({
+      H2: 'letter', H3: 'letter', K2: 'word', K3: 'word'
+    });
 
     /* Cevaplar HTML'de düz metin olarak durmaz; XOR+base64 dosyalardan
        çalışma anında çözülür. Bu bir view-source gizlemesidir, güvenlik değil. */
@@ -3357,7 +3368,7 @@
       return {
         meta: {
           title: 'Çengora Cross Up', rows: ROWS, cols: COLS,
-          language: 'tr-TR', rackSize: 5,
+          language: 'tr-TR', rackSize: RACK_SIZE,
           layout: layoutKey, template: layoutKey + (dynamic ? '_dynamic' : '_excel'),
           questionCount: words.length,
           quota,
@@ -3401,7 +3412,7 @@
 
             ghostEl = document.createElement('div');
             ghostEl.className = 'drag-ghost';
-            ghostEl.innerHTML = `${tileObj.char}<span class="pts">${LETTER_POINTS[tileObj.char] ?? 0}</span>`;
+            ghostEl.innerHTML = `${tileObj.char}<span class="pts">${LETTER_VALUES[tileObj.char] ?? 0}</span>`;
             document.body.appendChild(ghostEl);
           }
 
@@ -3492,8 +3503,6 @@
     let decoyBag = [];
     let turnPlacedTileIds = new Set();
     let swappedTileIds = new Set();
-    // Puanlanan yan koşuların kimlikleri; aynı koşu iki kez sayılmaz.
-    let scoredRuns = new Set();
     let selectedRackId = null;
 
     let playerScore = 0;
@@ -3796,7 +3805,6 @@
       aiRackTiles = [];
       turnPlacedTileIds.clear();
       swappedTileIds.clear();
-      scoredRuns = new Set();
       const aiName = document.getElementById('ai-name');
       if (aiName) aiName.textContent = gameMode === 'ai' ? 'BİLGİSAYAR' : 'OYUNCU 2';
       updateScoreDisplay();
@@ -4246,7 +4254,7 @@
       } else {
         aiRackTiles = aiRackTiles.filter(t => !t.used);
       }
-      const targetCount = Math.min(currentPuzzle.meta.rackSize || 5, pool.length + aiRackTiles.length);
+      const targetCount = Math.min(RACK_SIZE, pool.length + aiRackTiles.length);
       while (aiRackTiles.length < targetCount) {
         const idx = pool.length ? Math.floor(Math.random() * pool.length) : -1;
         const char = idx >= 0 ? pool.splice(idx, 1)[0] : 'A';
@@ -4284,7 +4292,7 @@
         if (idx !== -1) availableToDraw.splice(idx, 1);
       });
 
-      const targetCount = Math.min(currentPuzzle.meta.rackSize || 5, remainingPool.length);
+      const targetCount = Math.min(RACK_SIZE, remainingPool.length);
       while (rackTiles.length < targetCount && availableToDraw.length > 0) {
         const rIdx = Math.floor(Math.random() * availableToDraw.length);
         const char = availableToDraw.splice(rIdx, 1)[0];
@@ -4309,7 +4317,7 @@
         div.className = `rack-tile ${selectedRackId === tile.id ? 'selected' : ''} ${isSwapped ? 'swapped' : ''}`.trim();
         div.dataset.tileId = tile.id;
         if (isSwapped) div.title = 'Kör takasla rakipten geldi';
-        div.innerHTML = `${tile.char}<span class="pts">${LETTER_POINTS[tile.char] ?? 0}</span>`;
+        div.innerHTML = `${tile.char}<span class="pts">${LETTER_VALUES[tile.char] ?? 0}</span>`;
         initCustomPointerDrag(div, tile);
         rackEl.appendChild(div);
       });
@@ -4572,7 +4580,7 @@
         const i = Math.max(0, wordIndexAtCell(w, cell));
         return `${w.direction === 'across' ? '→' : '↓'} ${i + 1}. harf`;
       }).join(' • ');
-      const pts = LETTER_POINTS[cell.expected] ?? 0;
+      const pts = LETTER_VALUES[cell.expected] ?? 0;
       const factor = cell.multiplier ? getMultiplierFactor(cell.multiplier, 'letter') : 1;
       const wordFactor = cell.multiplier ? getMultiplierFactor(cell.multiplier, 'word') : 1;
       const multNote = cell.multiplier
@@ -4656,7 +4664,7 @@
         }
         tileDiv.className = `placed-tile ${lockClass} ${cell.wrong ? 'wrong' : ''}`;
         const basePts = harfPuani(cell.placedChar);
-        const letterFactor = hCarpani(cell);
+        const letterFactor = getMultiplierFactor(cell.multiplier, 'letter');
         const ptsLabel = letterFactor > 1 ? `${basePts}×${letterFactor}` : String(basePts);
         tileDiv.innerHTML = `${cell.placedChar}<span class="t-pts">${ptsLabel}</span>`;
         cell.el.appendChild(tileDiv);
@@ -4668,11 +4676,10 @@
         plus.textContent = '⊕';
         cell.el.appendChild(plus);
       }
-      // Büyük K2/H3 etiketi CSS ::after ile zaten çiziliyor. Küçük tekrar
-      // kaldırıldı; yalnızca kullanılmış çarpanı soluklaştıran sınıfı yönetiyoruz.
-      cell.el.classList.toggle('mult-used', !!cell.multiplier && !!cell.carpanKullanildiMi);
-      if (cell.multiplier) cell.el.title = cell.carpanKullanildiMi
-        ? 'Bu çarpan kullanıldı' : `Aktif çarpan: ${cell.multiplier}`;
+      // Büyük K2/H3 etiketi CSS ::after ile zaten çiziliyor. Çarpanlar
+      // tüketilmediği için "kullanıldı" durumu artık gösterilmiyor.
+      cell.el.classList.remove('mult-used');
+      if (cell.multiplier) cell.el.title = `Aktif çarpan: ${cell.multiplier}`;
       else cell.el.removeAttribute('title');
       const cBadge = getCrossingBadgeHtml(cell);
       if (cBadge) cell.el.insertAdjacentHTML('beforeend', cBadge);
@@ -4722,23 +4729,19 @@
        8. PUANLAMA, ÇARPANLAR, CEZALAR, İPUCU, DEĞİŞTİR & KÖR TAKAS
        ========================================================================= */
     function getMultiplierFactor(mult, kind) {
-      if (!mult) return 1;
-      if (kind === 'letter') {
-        if (mult === 'H2') return 2;
-        if (mult === 'H3') return 3;
-      }
-      if (kind === 'word') {
-        if (mult === 'K2') return 2;
-        if (mult === 'K3') return 3;
-      }
-      return 1;
+      if (!mult || BONUS_TYPES[mult] !== kind) return 1;
+      return mult.endsWith('3') ? 3 : 2;
     }
 
     const cellKey = (r, c) => `${r},${c}`;
 
+    function harfPuani(harf) {
+      return LETTER_VALUES[trUpper(harf)] ?? 0;
+    }
+
     /* Bu turda yeni koyulan taşlarla tamamlanan kelimeleri, puanlamadan önce
        topla. solved işareti bütün kelime puanları hesaplandıktan sonra konur;
-       böylece ortak bir kare iki kelimeye de ayrı ayrı puan verebilir. */
+       böylece ortak bir kare iki kelimeye de ayrı ayrı sayılır. */
     function collectCompletedWords() {
       const completed = [];
       currentPuzzle.words.forEach(w => {
@@ -4787,254 +4790,126 @@
       return String((w && w.clue && (w.clue.text || w.clue.altText)) || 'Kelime');
     }
 
-    function harfPuani(harf) {
-      return LETTER_POINTS[trUpper(harf)] ?? 0;
-    }
+    /* SAF PUANLAMA: DOM ve oyun state'ine dokunmaz.
+       board = { cells: {'r,c': hucre}, words: [kelime, ...] }
+       attemptedTiles = [{ cell: hucre | {r,c}, letter: harf }, ...]
+       Sonuç = { total, tiles: [{cell, letter, correct, points}],
+                 completedWords: [{word, clue, score}] }
+       A) doğru taş = harfPuani × H × kelimeSayisi
+       B) tamamlanan cevap = tüm harflerin normal puanı × tüm K çarpanları
+       C) yanlış taş = -harfPuani (bonus ve kesişim çarpanı yok) */
+    function scoreMove(board, attemptedTiles) {
+      const cells = (board && board.cells) || {};
+      const words = (board && board.words) || [];
+      const seen = new Set();
+      const attempts = [];
 
-    function hCarpani(hucre) {
-      if (!hucre || hucre.carpanKullanildiMi) return 1;
-      return getMultiplierFactor(hucre.multiplier, 'letter');
-    }
-
-    function kCarpani(hucre) {
-      if (!hucre || hucre.carpanKullanildiMi) return 1;
-      return getMultiplierFactor(hucre.multiplier, 'word');
-    }
-
-    /* Prompt kuralı: yalnızca bu hamlede en az bir YENİ taş içeren ve
-       daha önce puanlanmamış yatay/dikey kelimeler puanlanır. */
-    function collectScoredWords(newCells) {
-      const yeniKareler = new Set((newCells || []).map(c => cellKey(c.r, c.c)));
-      return currentPuzzle.words.filter(w => {
-        if (w.solved) return false;
-        return getPlayableCells(w).some(p => yeniKareler.has(cellKey(p.r, p.c)));
-      });
-    }
-
-    /* kelimePuani = (tüm harflerin tabanı + sadece yeni taşların H ekleri)
-                      × tamamlanan kelimede yeni taşların bastığı K çarpanları.
-       Kesişimde ortak yeni taş her kelimede ayrı ayrı hesaplanır.
-       K2/K3 yalnızca kelime BU hamlede tamamlanırsa devreye girer; yarım
-       kalan kelimede çarpan uygulanmaz ve kare tüketilmez. */
-    function kelimePuani(w, newCellSet, isPrimary = false, kelimeTamamlandi = false) {
-      const kareler = getPlayableCells(w).map(p => cellMap[cellKey(p.r, p.c)]).filter(Boolean);
-      const yeniSet = new Set(newCellSet || []);
-      let tabanToplami = 0;
-      let hEkleri = 0;
-      let wordMult = 1;
-      const kFaktorleri = [];
-      const hDetaylari = [];
-      const yeniDetaylari = [];
-
-      kareler.forEach(c => {
-        if (!c.placedChar) return;            // henüz konulmamış harf puanlanmaz
-        const harf = c.placedChar;
-        const puan = harfPuani(harf);
-        tabanToplami += puan;                 // tahtadaki yeni + eski harfler
-        const yeniTasMi = yeniSet.has(c);
-        if (!yeniTasMi) return;               // eski taşın çarpanı yok
-
-        const h = hCarpani(c);
-        if (h > 1) {
-          hEkleri += puan * (h - 1);          // taban zaten eklendi; fark eklenir
-          hDetaylari.push(`${harf}${puan}×H${h}`);
+      (attemptedTiles || []).forEach(item => {
+        if (!item) return;
+        const ref = item.cell;
+        let cell = null;
+        if (typeof ref === 'string') cell = cells[ref] || null;
+        else if (ref && Number.isInteger(ref.r) && Number.isInteger(ref.c)) {
+          cell = cells[cellKey(ref.r, ref.c)] || null;
         }
-        const k = kelimeTamamlandi ? kCarpani(c) : 1;
-        if (k > 1) {
-          wordMult *= k;
-          kFaktorleri.push(k);
-        }
-        yeniDetaylari.push({ harf, puan, h, k, hucre: c });
+        if (!cell) return;
+        const key = cellKey(cell.r, cell.c);
+        if (seen.has(key)) return;          // aynı yerleştirme iki kez puanlanmaz
+        seen.add(key);
+        const letter = trUpper(item.letter);
+        attempts.push({
+          cell, letter, key,
+          correct: !!cell.expected && letter === trUpper(cell.expected)
+        });
       });
 
-      return {
-        clue: clueLabelOf(w),
-        isPrimary,
-        tabanToplami,
-        hEkleri,
-        hDetaylari,
-        kFaktorleri,
-        wordMult,
-        yeniDetaylari,
-        score: (tabanToplami + hEkleri) * wordMult
-      };
-    }
+      const attemptByKey = new Map(attempts.map(a => [a.key, a]));
 
-    /* Yeni taşın oluşturduğu bitişik harf koşuları. Yalnızca kilitli harfler
-       sayılır; boş kare veya kenar koşuyu keser. Koşu sözlükte geçmediğinde
-       puanlanmaz. Kesişimde ortak taş iki ayrı koşuda ayrı hesaplanır. */
-    function runIsPlayable(c) {
-      return !!(c && c.locked && c.placedChar && (!c.type || c.type === 'letter'));
-    }
-
-    function runKey(direction, cells) {
-      const first = cells[0], last = cells[cells.length - 1];
-      return `${direction}:${first.r},${first.c}:${last.r},${last.c}`;
-    }
-
-    function collectContiguousRun(cell, direction) {
-      if (!runIsPlayable(cell)) return null;
-      const dr = direction === 'V' ? 1 : 0;
-      const dc = direction === 'H' ? 1 : 0;
-      let sr = cell.r, sc = cell.c;
-      while (true) {
-        const nr = sr - dr, nc = sc - dc;
-        if (nr < 0 || nc < 0 || nr >= CENGORA_ROWS || nc >= CENGORA_COLS) break;
-        const prev = cellMap[cellKey(nr, nc)];
-        if (!runIsPlayable(prev)) break;
-        sr = nr; sc = nc;
+      function wordCoords(w) {
+        const ans = trUpper(w.answer || '');
+        return ans.split('').map((_, i) => ({
+          r: w.startRow + (w.direction === 'down' ? i : 0),
+          c: w.startCol + (w.direction === 'across' ? i : 0),
+          i
+        }));
       }
-      const cells = [];
-      let r = sr, c = sc;
-      while (r >= 0 && c >= 0 && r < CENGORA_ROWS && c < CENGORA_COLS) {
-        const cur = cellMap[cellKey(r, c)];
-        if (!runIsPlayable(cur)) break;
-        cells.push(cur);
-        r += dr; c += dc;
-      }
-      if (cells.length < 2) return null;
-      const word = cells.map(x => trUpper(x.placedChar)).join('');
-      if (!ALLOWED_ANSWERS.has(word)) return null;
-      return { cells, word, direction, key: runKey(direction, cells) };
-    }
 
-    function plannedRunKeys(words) {
-      const keys = new Set();
+      function isFilled(p) {
+        const attempt = attemptByKey.get(cellKey(p.r, p.c));
+        if (attempt && attempt.correct) return true;
+        const cell = cells[cellKey(p.r, p.c)];
+        return !!(cell && cell.locked && cell.placedChar);
+      }
+
+      function wordCount(cell) {
+        if (Array.isArray(cell.words) && cell.words.length) {
+          return new Set(cell.words.filter(Boolean).map(w => w.id || w)).size || 1;
+        }
+        const key = cellKey(cell.r, cell.c);
+        return words.filter(w => wordCoords(w).some(p => cellKey(p.r, p.c) === key)).length || 1;
+      }
+
+      const tiles = attempts.map(a => {
+        if (!a.correct) {
+          const penalty = WRONG_PENALTY_MODE === 'LETTER_VALUE'
+            ? -harfPuani(a.letter) : 0;
+          return { cell: a.cell, letter: a.letter, correct: false, points: penalty };
+        }
+        const h = getMultiplierFactor(a.cell.multiplier, 'letter');
+        return {
+          cell: a.cell, letter: a.letter, correct: true,
+          points: harfPuani(a.letter) * h * wordCount(a.cell)
+        };
+      });
+
+      const completedWords = [];
       words.forEach(w => {
-        const cells = getPlayableCells(w)
-          .map(p => cellMap[cellKey(p.r, p.c)])
-          .filter(runIsPlayable);
-        if (cells.length < 2) return;
-        const direction = w.direction === 'down' ? 'V' : 'H';
-        keys.add(runKey(direction, cells));
-      });
-      return keys;
-    }
+        if (!w || w.solved) return;
+        const all = wordCoords(w);
+        if (!all.length) return;
+        const playable = Array.isArray(w.playable)
+          ? all.filter(p => w.playable.includes(p.i))
+          : all;
+        if (!playable.length) return;
+        if (!playable.every(isFilled)) return;
+        if (!playable.some(p => {
+          const a = attemptByKey.get(cellKey(p.r, p.c));
+          return a && a.correct;
+        })) return;
 
-    function scoreRunCells(cells, newCellSet, label) {
-      const yeniSet = new Set(newCellSet || []);
-      let tabanToplami = 0, hEkleri = 0, wordMult = 1;
-      const kFaktorleri = [], hDetaylari = [], yeniDetaylari = [];
-      cells.forEach(c => {
-        if (!c.placedChar) return;
-        const harf = c.placedChar;
-        const puan = harfPuani(harf);
-        tabanToplami += puan;
-        if (!yeniSet.has(c)) return;
-        const h = hCarpani(c);
-        if (h > 1) {
-          hEkleri += puan * (h - 1);
-          hDetaylari.push(`${harf}${puan}×H${h}`);
-        }
-        // Koşu bütünü sözlükte geçtiği için tamamlanmış sayılır; K yalnızca
-        // bu hamlede yeni konulan taşların bastığı karelere uygulanır.
-        const k = kCarpani(c);
-        if (k > 1) {
-          wordMult *= k;
-          kFaktorleri.push(k);
-        }
-        yeniDetaylari.push({ harf, puan, h, k, hucre: c });
-      });
-      return {
-        clue: label, isPrimary: false, yan: true,
-        tabanToplami, hEkleri, hDetaylari, kFaktorleri, wordMult,
-        yeniDetaylari, score: (tabanToplami + hEkleri) * wordMult
-      };
-    }
-
-    function scoreTurn(actor, newCells, usedAllTiles = false) {
-      const newCellSet = new Set(newCells || []);
-      const puanlanan = collectScoredWords(newCells);
-      const tamamlanan = collectCompletedWords();
-      const primaryId = activeWord && !activeWord.solved ? activeWord.id : null;
-      const tamamlananSet = new Set(tamamlanan);
-      const lines = puanlanan
-        .map(w => kelimePuani(w, newCellSet, w.id === primaryId, tamamlananSet.has(w)))
-        .filter(line => line.yeniDetaylari.length > 0);
-
-      // Planlanan kelimelerle birebir aynı koşu zaten puanlandı; yan koşu
-      // olarak tekrar eklenmez. Aynı koşu iki hamlede de bir kez sayılır.
-      const planli = plannedRunKeys(puanlanan);
-      const yanKosilari = [];
-      (newCells || []).forEach(c => {
-        ['H', 'V'].forEach(direction => {
-          const run = collectContiguousRun(c, direction);
-          if (!run || planli.has(run.key) || scoredRuns.has(run.key)) return;
-          const line = scoreRunCells(run.cells, newCellSet, 'YAN:' + run.word);
-          if (!line.yeniDetaylari.length) return;
-          scoredRuns.add(run.key);
-          yanKosilari.push(line);
-        });
-      });
-      const allLines = [...lines, ...yanKosilari];
-
-      // Yalnızca gerçekten puan üreten çarpanlar tüketilir. H, yeni taşla
-      // kapatıldığında; K, ancak kelime/koşu tamamlandığında devreye girer.
-      // Aynı hamlede iki kelimeye uygulanan ortak kare tek seferde işaretlenir.
-      const kullanilanKareler = new Set();
-      allLines.forEach(line => {
-        line.yeniDetaylari.forEach(d => {
-          if (d.h > 1 || d.k > 1) kullanilanKareler.add(d.hucre);
-        });
-      });
-      kullanilanKareler.forEach(c => { c.carpanKullanildiMi = true; });
-
-      markWordsSolved(tamamlanan, actor);
-
-      const wordTotal = allLines.reduce((sum, line) => sum + line.score, 0);
-      // Bingo: bütün taşlar tek hamlede hatasız kullanıldıysa, puanlanan
-      // kelime/koşu toplamı kadar bonus hamle başına bir kez eklenir.
-      const bingoBonus = usedAllTiles && allLines.length ? wordTotal : 0;
-      return {
-        actor, lines: allLines, wordTotal,
-        puanlananKelimeler: puanlanan,
-        yanKosilari,
-        scoredRuns: [...scoredRuns],
-        tamamlanan,
-        bingoBonus,
-        total: wordTotal + bingoBonus
-      };
-    }
-
-    /* Usta modunda yanlış taş: aynı sıra (H → toplam → K) negatif uygulanır.
-       Yanlış taş kilitlenmez, çarpanı tüketmez; hesap yalnızca ceza içindir. */
-    function scoreWrongTile(cell, newCells) {
-      const base = harfPuani(cell.placedChar);
-      const h = hCarpani(cell);
-      const hScore = base * h;
-      const completed = new Set(collectCompletedWords());
-      const relevantWords = cell.words.filter(w => !w.solved);
-      if (!relevantWords.length) {
-        return { total: hScore, char: cell.placedChar, base, h, hScore };
-      }
-      let total = 0;
-      relevantWords.forEach(w => {
-        const keys = new Set(getPlayableCells(w).map(p => cellKey(p.r, p.c)));
+        const base = trUpper(w.answer || '').split('')
+          .reduce((s, ch) => s + harfPuani(ch), 0);
         let wordMult = 1;
-        // K2/K3 yalnızca ilgili cevap bu hamlede tamamlanırsa devreye girer.
-        if (completed.has(w)) {
-          [...newCells, cell].forEach(c => {
-            if (keys.has(cellKey(c.r, c.c))) wordMult *= kCarpani(c);
-          });
-        }
-        total += hScore * wordMult;
+        all.forEach(p => {
+          const cell = cells[cellKey(p.r, p.c)];
+          if (cell) wordMult *= getMultiplierFactor(cell.multiplier, 'word');
+        });
+        completedWords.push({
+          word: w,
+          clue: String((w.clue && (w.clue.text || w.clue.altText)) || w.answer || 'Kelime'),
+          score: base * wordMult
+        });
       });
-      return { total, char: cell.placedChar, base, h, hScore };
-    }
 
-    function tileScoreLabel(char, base, factor) {
-      return factor > 1 ? `${char}${base}×${factor}` : `${char}${base}`;
+      const total = tiles.reduce((s, t) => s + t.points, 0)
+        + completedWords.reduce((s, x) => s + x.score, 0)
+        + BINGO_BONUS;
+      return { total, tiles, completedWords };
     }
 
     function scoreBreakdown(result) {
       if (!result) return '';
-      return (result.lines || []).map(line => {
-        const taban = line.tabanToplami;
-        const h = line.hEkleri ? `+H${line.hEkleri}` : '';
-        const k = line.kFaktorleri.length ? ` ×${line.kFaktorleri.join('×')}` : '';
-        const prefix = line.yan && line.clue ? line.clue + ' ' : '';
-        return `${prefix}${taban}${h}${k}=${line.score}`;
-      }).join(' • ');
+      const parcalar = [];
+      const arti = (result.tiles || []).filter(t => t.points > 0)
+        .map(t => `${t.letter}${t.points}`);
+      if (arti.length) parcalar.push('A:' + arti.join('+'));
+      (result.completedWords || []).forEach(x => {
+        parcalar.push(`B:${x.clue || 'kelime'}=${x.score}`);
+      });
+      const ceza = (result.tiles || []).reduce((s, t) => s + Math.min(0, t.points), 0);
+      if (ceza < 0) parcalar.push(`ceza ${ceza}`);
+      if (BINGO_BONUS > 0) parcalar.push(`bingo +${BINGO_BONUS}`);
+      return parcalar.join(' • ');
     }
 
     function showBoardScorePop(actor, delta, options = {}) {
@@ -5138,8 +5013,12 @@
         return;
       }
 
-      const rackSize = currentPuzzle.meta.rackSize || 5;
-      const newCells = [];
+      // Saf puanlama: tahtayı değiştirmeden ÖNCE hesaplanır, her taş bir kez sayılır.
+      const result = scoreMove(
+        { cells: cellMap, words: currentPuzzle.words },
+        placedCells.map(cell => ({ cell, letter: cell.placedChar }))
+      );
+
       const wrongCells = [];
 
       placedCells.forEach(cell => {
@@ -5147,7 +5026,6 @@
           cell.locked = true;
           cell.lockedBy = 'player';
           cell.wrong = false;
-          newCells.push(cell);
           renderLetterCell(cell);
         } else {
           cell.wrong = true;
@@ -5157,30 +5035,20 @@
         }
       });
 
-      const penaltyResult = CengoraProfile.isMasterMode()
-        ? wrongCells.map(c => scoreWrongTile(c, newCells))
-        : [];
-      const penaltyTotal = penaltyResult.reduce((sum, p) => sum + p.total, 0);
-
-      const usedAllThisTurn = turnPlacedTileIds.size === rackSize;
-      const result = scoreTurn('player', newCells,
-        wrongCells.length === 0 && usedAllThisTurn);
       turnPlacedTileIds.clear();
-      result.total -= penaltyTotal;
+      markWordsSolved(result.completedWords.map(x => x.word), 'player');
 
-      const detail = scoreBreakdown(result) + (penaltyTotal > 0 ? ` • ceza -${penaltyTotal}` : '');
+      const ceza = result.tiles.reduce((s, t) => s + Math.min(0, t.points), 0);
       applyScoreDelta('player', result.total, {
-        bingo: result.bingoBonus > 0,
-        breakdown: detail,
-        cell: newCells[newCells.length - 1] || wrongCells[0]
+        bingo: BINGO_BONUS > 0,
+        breakdown: scoreBreakdown(result),
+        cell: placedCells[placedCells.length - 1]
       });
       showMoveNotice('player', placedCells.length);
 
       if (wrongCells.length > 0) {
         playSound('wrong');
-        showToast(CengoraProfile.isMasterMode()
-          ? `${wrongCells.length} yanlış taş! Taşlar rafa dönüyor.`
-          : `${wrongCells.length} yanlış taş! Ceza yok, taşlar rafa dönüyor.`);
+        showToast(`${wrongCells.length} yanlış taş! ${ceza} puan, taşlar rafa dönüyor.`);
         setTimeout(() => {
           wrongCells.forEach(cell => {
             if (cell.tileId) {
@@ -5233,7 +5101,7 @@
       targetCell.wrong = false;
       targetCell.words.forEach(w => { w.hadMistakeOrHint = true; });
 
-      const hintCost = LETTER_POINTS[targetCell.expected] ?? 0;
+      const hintCost = LETTER_VALUES[targetCell.expected] ?? 0;
       applyScoreDelta('player', -hintCost, { cell: targetCell });
       renderLetterCell(targetCell);
       playSound('lock');
@@ -5432,6 +5300,12 @@
           return;
         }
 
+        // Aynı saf fonksiyon bot için de kullanılır; önce puan, sonra kilit.
+        const aiResult = scoreMove(
+          { cells: cellMap, words: currentPuzzle.words },
+          chosen.map(cell => ({ cell, letter: cell.expected }))
+        );
+
         chosen.forEach(cell => {
           cell.placedChar = cell.expected;
           cell.locked = true;
@@ -5440,11 +5314,10 @@
           renderLetterCell(cell);
         });
 
-        const usedAllAi = aiRackTiles.length > 0 && aiRackTiles.every(t => t.used);
-        const aiResult = scoreTurn('ai', chosen, usedAllAi);
+        markWordsSolved(aiResult.completedWords.map(x => x.word), 'ai');
         playSound('place');
         applyScoreDelta('ai', aiResult.total, {
-          bingo: aiResult.bingoBonus > 0,
+          bingo: BINGO_BONUS > 0,
           breakdown: scoreBreakdown(aiResult),
           cell: chosen[chosen.length - 1]
         });
@@ -5466,7 +5339,7 @@
 
       gameOver = true;
       const leftoverPts = CengoraProfile.isMasterMode()
-        ? rackTiles.filter(t => !t.used).reduce((acc, t) => acc + (LETTER_POINTS[t.char] ?? 0), 0)
+        ? rackTiles.filter(t => !t.used).reduce((acc, t) => acc + (LETTER_VALUES[t.char] ?? 0), 0)
         : 0;
       if (lastActor === 'player') {
         applyScoreDelta('player', 15 - leftoverPts);
@@ -5508,9 +5381,13 @@
       return true;
     }
 
+    function skorYazisi(deger) {
+      return deger < 0 ? '−' + Math.abs(deger) : String(deger);
+    }
+
     function updateScoreDisplay() {
-      document.getElementById('player-score').textContent = playerScore;
-      document.getElementById('ai-score').textContent = aiScore;
+      document.getElementById('player-score').textContent = skorYazisi(playerScore);
+      document.getElementById('ai-score').textContent = skorYazisi(aiScore);
     }
 
     document.addEventListener('keydown', e => {
@@ -5958,8 +5835,6 @@
         playerRack: tiles(rackTiles),
         opponentRack: tiles(aiRackTiles),
         decoyBag: decoyBag.slice(),
-        // Puanlanan yan koşular; aynı koşu iki istemcide de tekrar sayılmaz.
-        scoredRuns: [...scoredRuns],
         // Yazan Taraf: player* = yazanın kendisi, opponent* = rakibi.
         // Okuyan taraf bu alanları çapraz eşler (bkz. applyFriendSnapshot).
         playerScore: playerScore || 0,
@@ -6005,7 +5880,6 @@
         const w = currentPuzzle.words.find(w => w.id === x.id);
         if (w) { w.solved = !!x.solved; w.hadMistakeOrHint = !!x.hint; }
       });
-      scoredRuns = new Set(Array.isArray(s.scoredRuns) ? s.scoredRuns : []);
       // state'i yazan bizsek alanlar doğrudan, rakip yazdıysa çapraz eşlenir.
       const sameAuthor = !s.authorSeat || s.authorSeat === friendSeat;
       const toTiles = arr => (arr || []).map(t => ({
