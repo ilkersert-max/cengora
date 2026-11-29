@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Çengora - İskandinav Çengel Bulmaca Düellosu</title>
-  <!-- Harici Kütüphaneler: Google Fonts (Noto Sans Türkçe, Fredoka & Nunito), Lucide Icons, Tone.js, Canvas Confetti -->
+  <!-- Harici Kütüphaneler: Google Fonts (Noto Sans Türkçe + Fredoka), Lucide Icons, Tone.js, Canvas Confetti -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&family=Noto+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
@@ -20,15 +20,20 @@
       --clue-header-bg: #dce8f8;
       --clue-text: #09132c;
       --clue-border: #8aa3c9;
-      /* Bonus Çarpan Kareleri - pastel, şık & okunaklı */
-      --h2-bg: linear-gradient(180deg, #f8fffe 0%, #e0f7f5 100%);
-      --h2-border: #a7c9c2;
-      --h3-bg: linear-gradient(180deg, #fffdf0 0%, #faf0e6 100%);
-      --h3-border: #d4c4a8;
-      --k2-bg: linear-gradient(180deg, #fdf2f6 0%, #f3e8f5 100%);
-      --k2-border: #c4b5c8;
-      --k3-bg: #f0f9ff;
-      --k3-border: #88c0d0;
+      /* Bonus Çarpan Kareleri - doygun renkler, beyaz kalın etiket */
+      --h2: #3A7BFF;
+      --h3: #4CAF50;
+      --k2: #E63946;
+      --k3: #FF9F1C;
+      --opponent: #7C5CE0;
+      --h2-bg: linear-gradient(180deg, #5b92ff 0%, var(--h2) 100%);
+      --h2-border: #1e55c4;
+      --h3-bg: linear-gradient(180deg, #65c568 0%, var(--h3) 100%);
+      --h3-border: #2f7d33;
+      --k2-bg: linear-gradient(180deg, #f06470 0%, var(--k2) 100%);
+      --k2-border: #a01f2b;
+      --k3-bg: linear-gradient(180deg, #ffb347 0%, var(--k3) 100%);
+      --k3-border: #b96a00;
       /* Yazı rengi ve boyutu için */
       --mult-text-color: #0f1b38;
       --mult-text-size: 1rem;
@@ -42,8 +47,13 @@
       /* Boş cevap kareleri taşlardan ayrışır: açık mavi zemin, altın taş */
       --cell-bg: linear-gradient(180deg, #eaf1ff 0%, #cbd8f2 100%);
       --cell-border: rgba(255, 255, 255, 0.42);
-      /* Anasayfa başlıkları: Noto Sans ğ/ş/İ/ı dahil tüm Türkçe harfleri kapsar */
-      --home-font: 'Noto Sans', 'Nunito', system-ui, -apple-system, sans-serif;
+      /* Gövde ve ipucu metinleri: Noto Sans tüm Türkçe harfleri kapsar.
+         Fredoka yalnızca başlık/buton/rakam/taş harflerinde kullanılır. */
+      --body-font: 'Noto Sans', system-ui, -apple-system, sans-serif;
+      --home-font: var(--body-font);
+      /* Kapak görselinin tek referans noktası (kırpılmış hero + bulanık arka plan) */
+      --art-hero: url('cengora-hero.jpg');
+      --art-bg: url('cengora-bg.jpg');
       /* Oyuncu & Rakip Kilit Renkleri */
       --player-lock-bg: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
       --player-lock-border: #0284c7;
@@ -71,7 +81,7 @@
       width: 100%;
       height: var(--app-h, 100dvh);
       overflow: hidden;
-      font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+      font-family: var(--body-font);
       background: radial-gradient(circle at 50% 18%, #223d7a 0%, #0f1b38 78%);
       color: #ffffff;
       display: flex;
@@ -102,7 +112,7 @@
       background: rgba(15, 27, 56, 0.9);
       border: 1.5px solid rgba(245, 184, 28, 0.45);
       border-radius: 12px;
-      padding: 4px 8px;
+      padding: 3px 7px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
     }
 
@@ -111,7 +121,7 @@
       align-items: center;
       justify-content: space-between;
       min-width: 0;
-      padding: 3px 8px;
+      padding: 2px 6px;
       border-radius: 9px;
       background: rgba(255, 255, 255, 0.06);
       border: 1.5px solid transparent;
@@ -160,7 +170,7 @@
     .p-score {
       display: inline-block;
       font-family: 'Fredoka', sans-serif;
-      font-size: 1.05rem;
+      font-size: 0.98rem;
       font-weight: 700;
       color: #fff;
       transform-origin: center center;
@@ -331,12 +341,16 @@
       color: #09132c;
       padding: 2px 4px;
       text-align: center;
-      font-size: clamp(8px, 2vw, 10px);
+      font-size: clamp(7px, 1.9vw, 10px);
       font-weight: 600;
       line-height: 1.05;
       letter-spacing: -0.15px;
-      word-break: normal;
+      /* Uzun ipuçları kutuya sığsın; aşırı uzun sözcüklerde son çare olarak
+         otomatik hece/yerel bölme kullanılır. */
+      hyphens: auto;
       overflow-wrap: anywhere;
+      word-break: normal;
+      text-wrap: balance;
       cursor: pointer;
       border: 1.5px solid #8aa3c9;
       border-radius: 8px;
@@ -401,11 +415,14 @@
       justify-content: center;
       padding: 0 4px;
       text-align: center;
-      font-size: clamp(8px, 2vw, 10px);
+      font-size: clamp(7px, 1.9vw, 10px);
       font-weight: 600;
       line-height: 1.0;
       letter-spacing: -0.15px;
+      hyphens: auto;
+      overflow-wrap: anywhere;
       word-break: normal;
+      text-wrap: balance;
       cursor: pointer;
       overflow: hidden;
     }
@@ -446,63 +463,40 @@
       padding: 2px;
     }
 
-    /* Multiplier değerlerini Büyük, Keskin ve Ayırt Edici Yapar */
-    .cell.letter.mult-H2::after {
-      content: "H2";
-      position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      font-family: 'Fredoka', sans-serif;
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #d63353; /* Kırmızı - yüksek kontrast */
-      text-shadow: 0 2px 4px rgba(255,255,255,0.9);
-      pointer-events: none;
-      text-align: center;
-      width: 100%;
+    /* Bonus karolar: doygun zemin + beyaz kalın etiket. H2 artık mavi
+       (eskiden kırmızıydı); K2 kırmızı, H3 yeşil, K3 turuncu. */
+    .cell.letter.mult-H2,
+    .cell.letter.mult-H3,
+    .cell.letter.mult-K2,
+    .cell.letter.mult-K3 {
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 1px 3px rgba(0, 0, 0, 0.28);
     }
-    .cell.letter.mult-H3::after {
-      content: "H3";
-      position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      font-family: 'Fredoka', sans-serif;
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #65a31c; /* Yeşil - yüksek kontrast */
-      text-shadow: 0 2px 4px rgba(255,255,255,0.9);
-      pointer-events: none;
-      text-align: center;
-      width: 100%;
-    }
-    .cell.letter.mult-K2::after {
-      content: "K2";
-      position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      font-family: 'Fredoka', sans-serif;
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #d63353; /* Pembe - yüksek kontrast */
-      text-shadow: 0 2px 4px rgba(255,255,255,0.9);
-      pointer-events: none;
-      text-align: center;
-      width: 100%;
-    }
+    .cell.letter.mult-H2 { background: var(--h2-bg); border-color: var(--h2-border); }
+    .cell.letter.mult-H3 { background: var(--h3-bg); border-color: var(--h3-border); }
+    .cell.letter.mult-K2 { background: var(--k2-bg); border-color: var(--k2-border); }
+    .cell.letter.mult-K3 { background: var(--k3-bg); border-color: var(--k3-border); }
+
+    .cell.letter.mult-H2::after,
+    .cell.letter.mult-H3::after,
+    .cell.letter.mult-K2::after,
     .cell.letter.mult-K3::after {
-      content: "K3";
       position: absolute;
       top: 50%; left: 50%;
       transform: translate(-50%, -50%);
       font-family: 'Fredoka', sans-serif;
       font-size: 1.1rem;
-      font-weight: 800;
-      color: #e08206; /* Turuncu - yüksek kontrast */
-      text-shadow: 0 2px 4px rgba(255,255,255,0.9);
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
       pointer-events: none;
       text-align: center;
       width: 100%;
     }
+    .cell.letter.mult-H2::after { content: "H2"; }
+    .cell.letter.mult-H3::after { content: "H3"; }
+    .cell.letter.mult-K2::after { content: "K2"; }
+    .cell.letter.mult-K3::after { content: "K3"; }
 
     /* Tüketilen çarpan büyük etikette soluklaştırılır; sağ üstteki küçük
        tekrar kaldırıldı (K2/H3 yalnızca bir kez görünür). */
@@ -520,6 +514,21 @@
       pointer-events: none;
       z-index: 1;
     }
+
+    .plus-mark {
+      display: none;
+      position: absolute;
+      right: 1px;
+      bottom: 0;
+      z-index: 2;
+      font-family: var(--body-font);
+      font-size: clamp(7px, 1.6vw, 9px);
+      line-height: 1;
+      color: rgba(15, 27, 56, 0.42);
+      pointer-events: none;
+    }
+
+    .cell.letter.in-word:not(:has(.placed-tile)) .plus-mark { display: block; }
 
     .cell.letter.active {
       box-shadow: inset 0 0 0 2.5px var(--active-ring), 0 0 8px rgba(245, 184, 28, 0.7);
@@ -543,7 +552,7 @@
       position: absolute;
       top: 1px;
       left: 2px;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-size: 0.44rem;
       font-weight: 900;
       line-height: 1;
@@ -582,10 +591,14 @@
       padding: 0 2px;
       overflow: hidden;
       text-align: center;
-      font-size: clamp(7.2px, 1.95vw, 9.4px);
+      font-size: clamp(6.8px, 1.8vw, 9.4px);
       font-weight: 600;
       line-height: 0.98;
       letter-spacing: -0.2px;
+      hyphens: auto;
+      overflow-wrap: anywhere;
+      word-break: normal;
+      text-wrap: balance;
       cursor: pointer;
     }
 
@@ -772,7 +785,7 @@
       position: absolute;
       bottom: 3px;
       right: 4px;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-size: 0.64rem;
       font-weight: 900;
       line-height: 1;
@@ -782,23 +795,27 @@
       opacity: 0.95;
     }
 
-    .placed-tile.locked-player .t-pts { color: #075985; }
-    .placed-tile.locked-ai .t-pts { color: #4c1d95; }
+    /* Onaylanmış taşlar: oyuncu altın alt çizgi, rakip mor alt çizgi.
+       Mavi/turuncu bonus renkleriyle çakışmamak için dolgu krem/mor açık. */
+    .placed-tile.locked-player .t-pts { color: #8a5a00; }
+    .placed-tile.locked-ai .t-pts { color: #5b3fb0; }
     .placed-tile.wrong .t-pts { color: #991b1b; }
 
     .placed-tile.locked-player {
-      background: var(--player-lock-bg);
-      border-color: var(--player-lock-border);
-      box-shadow: 0 2px 0 var(--player-lock-shadow);
-      color: #0c4a6e;
+      background: linear-gradient(180deg, #fff5dc 0%, #fbd68b 100%);
+      border: 2px solid var(--tile-border);
+      border-bottom: 3px solid var(--board-gold);
+      box-shadow: 0 2px 0 var(--tile-shadow);
+      color: var(--tile-text);
       cursor: default;
     }
 
     .placed-tile.locked-ai {
-      background: var(--ai-lock-bg);
-      border-color: var(--ai-lock-border);
-      box-shadow: 0 2px 0 var(--ai-lock-shadow);
-      color: #4c1d95;
+      background: linear-gradient(180deg, #f5f0ff 0%, #e2d7ff 100%);
+      border: 2px solid var(--opponent);
+      border-bottom: 3px solid var(--opponent);
+      box-shadow: 0 2px 0 #5b3fb0;
+      color: #3b2a70;
       cursor: default;
     }
 
@@ -882,7 +899,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-size: 1.3rem;
       font-weight: 800;
       color: var(--tile-text);
@@ -956,7 +973,7 @@
       position: absolute;
       bottom: 4px;
       right: 6px;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-size: 0.56rem;
       font-weight: 900;
       color: #7c2d12;
@@ -989,7 +1006,7 @@
       position: absolute;
       bottom: 4px;
       right: 6px;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-size: 0.6rem;
       font-weight: 900;
       color: #7c2d12;
@@ -1015,7 +1032,7 @@
       padding: 6px 3px;
       border-radius: 10px;
       border: 1.5px solid transparent;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-weight: 900;
       font-size: 0.66rem;
       line-height: 1.05;
@@ -1079,6 +1096,9 @@
       color: #132245;
       font-size: 0.72rem;
     }
+
+    .btn.primary:not(:disabled) { box-shadow: 0 3px 0 #b87d00, 0 0 12px rgba(245, 184, 28, 0.45); }
+    .btn.primary:disabled { opacity: 0.55; filter: saturate(0.75); }
 
     .btn i { width: 14px; height: 14px; }
 
@@ -1287,7 +1307,7 @@
       overflow-wrap: anywhere;
       word-break: break-word;
       margin-top: 3px;
-      font-family: 'Nunito', sans-serif;
+      font-family: var(--body-font);
       font-size: 0.32em;
       font-weight: 800;
       line-height: 1.14;
@@ -1340,6 +1360,28 @@
     /* ---- Ana Ekran (Dashboard) ---- */
     .screen { display: none; width: 100%; }
     .screen.active { display: flex; }
+
+    /* Kapak görselinin bulanık kopyası yalnızca CSS değişkeninden okunur.
+       İçerik her zaman bu katmanın üstünde kalır. */
+    #home-screen,
+    #game-screen {
+      position: relative;
+      isolation: isolate;
+    }
+
+    #home-screen::before,
+    #game-screen::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--art-bg) center / cover no-repeat;
+      filter: blur(5px);
+      opacity: 0.36;
+      pointer-events: none;
+    }
+
+    #game-screen::before { opacity: 0.22; }
     /* Ekran kabı içerik kadar genişlemesin; aksi hâlde 390px telefon
        görünümünde tahta yatay taşar ve mobil tarayıcı yeniden ölçekler. */
     #game-screen { justify-content: center; width: 100%; }
@@ -1377,9 +1419,18 @@
       overflow: hidden;
       text-align: center;
       cursor: pointer;
-      background:
-        radial-gradient(circle at 50% 24%, rgba(245, 184, 28, 0.20), transparent 46%),
-        linear-gradient(180deg, #0f1b38 0%, #15254b 52%, #09132c 100%);
+      background: linear-gradient(180deg, #0f1b38 0%, #15254b 52%, #09132c 100%);
+    }
+
+    /* Bulanık kapak görseli yalnızca CSS değişkeninden okunur. */
+    #welcome-screen::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--art-bg) center / cover no-repeat;
+      filter: blur(5px);
+      opacity: 0.72;
+      pointer-events: none;
     }
 
     #welcome-screen::after {
@@ -1387,7 +1438,7 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background: linear-gradient(180deg, rgba(9, 19, 44, 0.05), rgba(9, 19, 44, 0.78));
+      background: linear-gradient(180deg, rgba(9, 19, 44, 0.60), rgba(9, 19, 44, 0.88));
     }
 
     .welcome-art {
@@ -1401,13 +1452,119 @@
       justify-content: center;
     }
 
-    .welcome-art img {
+    /* Kapak görselinin logo+slogan bölgesi; 3px altın çerçeveli kart. */
+    .welcome-art-frame {
       display: block;
       width: 100%;
+      aspect-ratio: 900 / 443;
+      max-height: 42vh;
+      border: 3px solid var(--board-gold);
+      border-radius: 18px;
+      background: var(--art-hero) center / cover no-repeat;
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .splash-progress {
+      position: relative;
+      z-index: 1;
+      width: min(260px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .splash-track {
+      width: 100%;
+      height: 8px;
+      border: 1.5px solid var(--board-gold);
+      border-radius: 999px;
+      background: rgba(9, 19, 44, 0.82);
+      overflow: hidden;
+    }
+
+    .splash-fill {
+      width: 0;
       height: 100%;
-      max-height: 46vh;
-      object-fit: contain;
-      filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.45));
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ffd257, #f5b81c);
+    }
+
+    #welcome-screen.splash-running .splash-fill {
+      animation: splashFill 2.2s linear forwards;
+    }
+
+    @keyframes splashFill { from { width: 0; } to { width: 100%; } }
+
+    .splash-progress span {
+      font: 700 11px/1.4 var(--body-font);
+      color: var(--mute);
+    }
+
+    .splash-foot {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      font: 700 11px/1.4 var(--body-font);
+      letter-spacing: 0.4px;
+      color: rgba(238, 244, 252, 0.7);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Şeffaf logo PNG'si olmadığı için "o" taşı ayrı katman yapılamıyor.
+       Basit alternatif: kırpılmış logo 0.9 → 1 ölçeklenerek belirir,
+       üstünden tek bir altın parıltı geçer. */
+    @media (prefers-reduced-motion: no-preference) {
+      #welcome-screen.splash-running .welcome-art-frame {
+        animation: splashLogo 2.2s ease-out both;
+      }
+
+      .welcome-art-frame::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(105deg, transparent 42%, rgba(255, 224, 130, 0.55) 50%, transparent 58%);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #welcome-screen.splash-running .welcome-art-frame::after {
+        animation: splashGlint 700ms 250ms ease-out both;
+      }
+
+      @keyframes splashLogo {
+        0%   { opacity: 0; transform: scale(0.9); }
+        16%  { opacity: 1; }
+        100% { opacity: 1; transform: scale(1); }
+      }
+
+      @keyframes splashGlint {
+        0%   { opacity: 0; transform: translateX(-18%); }
+        45%  { opacity: 1; }
+        100% { opacity: 0; transform: translateX(18%); }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #welcome-screen.splash-running .splash-fill { animation: none; width: 100%; }
+      #welcome-screen.splash-running .welcome-art-frame,
+      #welcome-screen.splash-running .welcome-art-frame::after { animation: none; }
+      /* Hareket azaltma tercihinde tüm süslemeler durur. */
+      .home-hero,
+      .play-now,
+      .placed-tile.wrong { animation: none !important; }
     }
 
     .welcome-copy {
@@ -1430,14 +1587,14 @@
 
     .welcome-slogan {
       margin: 0;
-      font: 700 clamp(16px, 4.5vw, 20px)/1.35 'Nunito', sans-serif;
+      font: 700 clamp(16px, 4.5vw, 20px)/1.35 var(--body-font);
       color: #ffe082;
     }
 
     .welcome-desc {
       margin: 0;
       max-width: 32ch;
-      font: 600 13px/1.5 'Nunito', sans-serif;
+      font: 600 13px/1.5 var(--body-font);
       color: rgba(238, 244, 252, 0.86);
     }
 
@@ -1467,7 +1624,7 @@
 
     .welcome-meta {
       margin: 0;
-      font: 700 11px/1.4 'Nunito', sans-serif;
+      font: 700 11px/1.4 var(--body-font);
       letter-spacing: 0.35px;
       color: rgba(238, 244, 252, 0.72);
     }
@@ -1477,177 +1634,274 @@
       .welcome-btn:active { transform: translateY(1px); filter: brightness(0.96); }
     }
 
+    /* Üst kapsül: avatar + XP halkası + seviye; sağda ayarlar dişlisi.
+       Seri/altın sayacı eklenmiyor — sistemde böyle bir veri yok. */
     .home-top {
       flex: 0 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      min-height: 56px;
+      padding: 5px 7px 5px 6px;
+      border-radius: 20px;
+      border: 2px solid rgba(255, 201, 60, 0.5);
+      background: rgba(20, 32, 79, 0.82);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.1);
     }
 
-    .home-logo {
+    .home-user {
       display: flex;
       align-items: center;
+      gap: 9px;
       min-width: 0;
+      min-height: 44px;
+      padding: 0 4px;
+      border: 0;
+      background: none;
+      color: #fff;
+      text-align: left;
+      cursor: pointer;
     }
 
-    .home-logo img {
-      display: block;
-      width: auto;
-      height: clamp(34px, 9vw, 52px);
-      max-width: 100%;
-      object-fit: contain;
-      border-radius: 10px;
-    }
-
-    .home-level-chip {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 3px;
-      min-width: 92px;
-      padding: 5px 9px;
-      border-radius: 10px;
-      background: rgba(245, 184, 28, 0.12);
-      border: 1.5px solid rgba(245, 184, 28, 0.55);
-    }
-
-    .home-level-chip b { font-family: var(--home-font); font-size: 0.95rem; color: #ffe082; }
-    .home-level-chip small { font-size: 0.6rem; color: #b9c9e8; letter-spacing: 0.4px; }
-
-    .xp-track {
+    .avatar-ring {
       flex: 0 0 auto;
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(#f5b81c var(--xp-pct, 8%), rgba(255, 255, 255, 0.14) 0);
+      box-shadow: 0 0 0 2px rgba(255, 224, 130, 0.6);
     }
 
-    .xp-fill {
-      height: 100%;
-      width: 0;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #f5b81c, #ffe082);
-      transition: width 0.35s ease;
+    .avatar-ring > span {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #14204f;
+      color: #ffe082;
+      font-family: var(--home-font);
+      font-size: 0.95rem;
+      font-weight: 700;
     }
 
+    .home-user-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+    .home-user-text b { font-family: var(--home-font); font-size: 0.9rem; color: #ffe082; white-space: nowrap; }
+    .home-user-text small { font-size: 0.62rem; color: #b9c9e8; white-space: nowrap; }
+
+    .home-settings {
+      flex: 0 0 auto;
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 201, 60, 0.55);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffe082;
+      cursor: pointer;
+    }
+
+    .home-settings svg { width: 20px; height: 20px; }
+
+    .xp-track { height: 7px; }
+    .xp-fill { background: linear-gradient(90deg, #f5b81c, #ffe082); }
+
+    /* Hero: kaynak görselin logo+slogan bölgesi, 3px altın çerçeve. */
     .home-hero {
       flex: 0 0 auto;
-      border-radius: 16px;
-      border: 1.5px solid rgba(245, 184, 28, 0.4);
-      background:
-        radial-gradient(circle at 82% 22%, rgba(245, 184, 28, 0.28), transparent 42%),
-        linear-gradient(150deg, #1e356d 0%, #101d3d 100%);
-      padding: clamp(10px, calc(var(--app-vh) * 2), 18px) 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      aspect-ratio: 900 / 443;
+      max-height: calc(var(--app-vh) * 20);
+      border-radius: 18px;
+      border: 3px solid var(--board-gold);
+      background: var(--art-hero) center / cover no-repeat;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 160ms ease;
     }
 
-    .home-hero h1 {
-      margin: 0;
-      font-family: var(--home-font);
-      font-size: clamp(1.05rem, 4.6vw, 1.45rem);
-      color: #fff;
-    }
-
-    .home-hero p { margin: 0; font-size: 0.72rem; color: #b9c9e8; line-height: 1.35; }
-
-    .home-menu {
-      flex: 1 1 auto;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      gap: clamp(6px, calc(var(--app-vh) * 1), 10px);
+    @media (prefers-reduced-motion: no-preference) {
+      .home-hero { animation: heroFloat 6s ease-in-out infinite; }
+      @keyframes heroFloat {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-3px); }
+      }
+      .play-now { animation: playGlow 2.4s ease-in-out infinite; }
+      @keyframes playGlow {
+        0%, 100% { box-shadow: inset 0 3px 0 rgba(255,255,255,.45), 0 6px 0 #8a5a00, 0 0 0 rgba(255,201,60,0); }
+        50% { box-shadow: inset 0 3px 0 rgba(255,255,255,.45), 0 6px 0 #8a5a00, 0 0 14px rgba(255,201,60,.45); }
+      }
     }
 
     .home-card {
-      flex: 1 1 0;
-      min-height: 0;
+      flex: 0 0 auto;
       width: 100%;
+      min-height: 54px;
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       text-align: left;
       padding: 8px 12px;
-      border-radius: 13px;
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
+      border-radius: 20px;
+      border: 2px solid rgba(255, 201, 60, 0.45);
+      background: rgba(20, 32, 79, 0.82);
+      box-shadow: 0 5px 0 rgba(9, 19, 44, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.09);
       color: #fff;
       cursor: pointer;
-      transition: transform 0.12s, border-color 0.12s, background 0.12s;
+      transition: transform 0.1s, filter 0.14s;
     }
 
-    .home-card:active { transform: scale(0.985); }
-    .home-card:hover { border-color: rgba(245, 184, 28, 0.6); }
+    .home-card:active { transform: translateY(3px); }
+    .home-card:hover { filter: brightness(1.08); }
 
-    .home-card.primary {
-      border-color: rgba(245, 184, 28, 0.75);
-      background: linear-gradient(135deg, #f5b81c 0%, #d98a06 100%);
+    .play-now {
+      min-height: 64px;
+      border: 3px solid #14204f;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffd257 0%, #ff9f1c 100%);
       color: #132245;
+      box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 6px 0 #8a5a00;
     }
+
+    .play-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #14204f;
+      color: #ffe082;
+    }
+
+    .home-secondary {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-tile {
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 4px;
+      border-radius: 18px;
+      border: 2px solid var(--tile-border);
+      background: var(--tile-bg);
+      box-shadow: 0 4px 0 var(--tile-shadow), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+      color: var(--tile-text);
+      cursor: pointer;
+    }
+
+    .mode-tile:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--tile-shadow); }
+    .mode-tile svg { width: 22px; height: 22px; stroke-width: 2.4; }
+    .mode-tile b { font-family: var(--home-font); font-size: 0.82rem; line-height: 1.1; }
+    .mode-tile small { font-size: 0.62rem; opacity: 0.82; }
 
     .hc-icon {
       flex: 0 0 auto;
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
       display: grid;
       place-items: center;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.12);
     }
 
-    .home-card.primary .hc-icon { background: rgba(19, 34, 69, 0.16); }
-
+    .play-now .hc-icon { background: rgba(19, 32, 79, 0.14); }
     .hc-text { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-
-    .hc-title {
-      font-family: var(--home-font);
-      font-size: clamp(0.9rem, 3.8vw, 1.05rem);
-      line-height: 1.1;
-    }
-
-    .hc-sub {
-      font-size: 0.64rem;
-      opacity: 0.82;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
+    .hc-title { font-family: var(--home-font); font-size: clamp(0.88rem, 3.6vw, 1rem); line-height: 1.1; }
+    .hc-sub { font-size: 0.64rem; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hc-pill {
       flex: 0 0 auto;
-      font-size: 0.55rem;
-      font-weight: 900;
+      font-family: var(--home-font);
+      font-size: 0.58rem;
+      font-weight: 700;
       letter-spacing: 0.4px;
-      padding: 3px 6px;
+      padding: 4px 8px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
       color: inherit;
     }
+    .play-now .hc-pill { background: rgba(19, 32, 79, 0.16); }
+    .soon-pill { background: rgba(245, 184, 28, 0.22); color: #ffe082; }
 
-    .home-card.primary .hc-pill { background: rgba(19, 34, 69, 0.16); }
+    /* Kategori çipleri: eski dropdown'ın yerine geçer, aynı state'i günceller. */
+    .category-chips {
+      flex: 0 0 auto;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      padding: 2px 0 4px;
+    }
+    .category-chips::-webkit-scrollbar { display: none; }
 
-    /* Kategori seçici: artık tek başına "Hepsi" yazan belirsiz bir kutu
-       değil; ikon + "Kategori" başlığı + açılır liste olarak görünür. */
-    .category-card { cursor: default; }
-    .category-card .hc-text { flex: 0 1 auto; }
-    .category-select {
-      flex: 1 1 auto;
-      min-width: 92px;
-      max-width: 154px;
-      padding: 5px 6px;
-      border-radius: 9px;
-      border: 1.5px solid rgba(245, 184, 28, 0.55);
-      background: rgba(9, 19, 44, 0.88);
-      color: #ffe082;
-      font: 800 0.72rem/1.2 var(--home-font);
-      text-align: right;
+    .cat-chip {
+      flex: 0 0 auto;
+      min-height: 48px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 201, 60, 0.35);
+      background: rgba(20, 32, 79, 0.82);
+      color: #dbe7ff;
+      font-family: var(--body-font);
+      font-size: 0.78rem;
+      font-weight: 700;
       cursor: pointer;
     }
-    .category-select option { background: #132245; color: #fff; }
+    .cat-chip[aria-pressed="true"] {
+      background: linear-gradient(180deg, #ffd257, #f5b81c);
+      border-color: #14204f;
+      color: #14204f;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .home-tabs {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2px;
+      padding: 4px;
+      border-radius: 20px;
+      border: 2px solid rgba(255, 201, 60, 0.5);
+      background: rgba(15, 27, 56, 0.96);
+      box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.28);
+    }
+
+    .home-tab {
+      min-height: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 0;
+      border-radius: 14px;
+      background: none;
+      color: #a9bbd9;
+      font-family: var(--body-font);
+      font-size: 0.62rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .home-tab svg { width: 19px; height: 19px; }
+    .home-tab.active { color: #ffe082; }
+    .home-tab.active svg {
+      filter: drop-shadow(0 0 6px rgba(255, 201, 60, 0.75));
+      background: var(--tile-bg);
+      border-radius: 7px;
+      padding: 2px;
+      width: 23px;
+      height: 23px;
+      stroke: #14204f;
+    }
 
     .home-foot {
       flex: 0 0 auto;
@@ -1659,7 +1913,6 @@
 
     .source-credits {
       flex: 0 0 auto;
-      margin-top: 6px;
       text-align: center;
       font-size: 0.58rem;
       color: #7f96c0;
@@ -1819,18 +2072,21 @@
   <div id="toast-msg"></div>
   <div id="score-pop-layer" aria-hidden="true"></div>
 
-  <!-- Karşılama Ekranı: her açılışta görünür, dokununca menüye geçer. -->
-  <div id="welcome-screen" class="screen active" role="button" tabindex="0"
-       aria-label="Çengora'ya girmek için dokunun">
+  <!-- Açılış: her açılışta görünür, kısa süre sonra menüye geçer; dokununca atlanır. -->
+  <div id="welcome-screen" class="screen active splash-running" role="button" tabindex="0"
+       aria-label="Çengora açılış ekranı; devam etmek için dokunun">
     <div class="welcome-art">
-      <img src="Cengora.jpeg" alt="Çengora" />
+      <div class="welcome-art-frame" role="img" aria-label="Çengora logosu ve sloganı"></div>
     </div>
+    <div class="splash-progress" aria-hidden="true">
+      <div class="splash-track"><div class="splash-fill"></div></div>
+      <span>Harfler yükleniyor…</span>
+    </div>
+    <p class="splash-foot">HER KELİME BİR HAMLE</p>
+    <span class="sr-only" role="status">Yükleniyor</span>
     <div class="welcome-copy">
-      <h1>Çengora</h1>
-      <p class="welcome-slogan">Harfler birleşir, zihinler yarışır.</p>
-      <p class="welcome-desc">Kelimeleri tamamla, rakibini geç, liderliğe yüksel.</p>
-      <button id="welcome-enter" class="welcome-btn" type="button" onclick="showHome()">
-        <span>Çengora’ya Gir</span>
+      <button id="welcome-enter" class="welcome-btn" type="button" onclick="finishSplash()">
+        <span>Atla</span>
         <i data-lucide="arrow-right"></i>
       </button>
       <p class="welcome-meta">ÜCRETSİZ · KAYIT GEREKMEZ · ANINDA BAŞLA</p>
@@ -1840,89 +2096,80 @@
   <!-- Ana Ekran / Dashboard -->
   <div id="home-screen" class="screen">
     <div class="home-top">
-      <div class="home-logo"><img src="Cengora.jpeg" alt="Çengora" title="Çengora" /></div>
-      <div class="home-level-chip">
-        <b id="home-level">Sv.1 • Çaylak</b>
-        <small id="home-xp">0 / 120 XP</small>
-      </div>
+      <button class="home-user" type="button" onclick="openProfile()" title="Profil ayarları">
+        <span class="avatar-ring" id="home-avatar-ring"><span>Ç</span></span>
+        <span class="home-user-text">
+          <b id="home-level">Sv.1 • Çaylak</b>
+          <small id="home-xp">0 / 120 XP</small>
+        </span>
+      </button>
+      <button class="home-settings" type="button" onclick="openProfile()" title="Profil ayarları" aria-label="Profil ayarları">
+        <i data-lucide="settings"></i>
+      </button>
     </div>
-    <div class="xp-track"><div class="xp-fill" id="home-xp-fill"></div></div>
+    <div class="xp-track sr-only"><div class="xp-fill" id="home-xp-fill"></div></div>
 
-    <div class="home-hero">
-      <h1>Çengora Düellosu</h1>
-      <p>Harf torbasından çek, kelimeleri tamamla, rakibini yen. Her doğru hamle puan kazandırır.</p>
+    <div class="home-hero" role="img" aria-label="Çengora"></div>
+
+    <button class="home-card play-now" type="button" onclick="autoMatch()" title="Rastgele rakip bul, yoksa bot ile oyna">
+      <span class="hc-icon play-icon"><i data-lucide="play"></i></span>
+      <span class="hc-text">
+        <span class="hc-title">HEMEN OYNA</span>
+        <span class="hc-sub">Rastgele rakip, bulunamazsa bot</span>
+      </span>
+      <span class="hc-pill">BAŞLA</span>
+    </button>
+
+    <div class="home-secondary">
+      <button class="mode-tile" type="button" onclick="selectGameMode('ai')" title="Bilgisayara karşı yeni oyun">
+        <i data-lucide="bot"></i>
+        <b>Bilgisayara Karşı</b>
+        <small>Yapay zekaya karşı</small>
+      </button>
+      <button class="mode-tile" type="button" onclick="openFriendModal()" title="Davet kodu veya oyuncu adıyla arkadaşınla oyna">
+        <i data-lucide="users"></i>
+        <b>Arkadaşla Oyna</b>
+        <small>Davet kodu / isimle</small>
+      </button>
     </div>
 
-    <div class="home-menu">
-      <button class="home-card primary" onclick="selectGameMode('ai')" title="Bilgisayara karşı yeni oyun">
-        <span class="hc-icon"><i data-lucide="bot"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Bilgisayara Karşı</span>
-          <span class="hc-sub">Yapay zeka rakibe karşı sırayla oyun</span>
-        </span>
-        <span class="hc-pill">BAŞLA</span>
-      </button>
-      <div class="home-card category-card" aria-label="Kategori seçimi">
-        <span class="hc-icon"><i data-lucide="layers"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Kategori</span>
-          <span class="hc-sub">Kelime havuzunu seç</span>
-        </span>
-        <select id="game-category" class="category-select" aria-label="Kategori" onchange="updateCategorySelection(this.value)">
-          <option value="genel_kultur">Hepsi</option>
-          <option value="iller">İller</option>
-          <option value="meshur">Neyi Meşhur?</option>
-          <option value="lezzet">Lezzetler</option>
-          <option value="cografya">Coğrafya</option>
-          <option value="tarih">Tarih</option>
-          <option value="doga">Doğa</option>
-          <option value="edebiyat">Edebiyat</option>
-          <option value="bilim">Bilim</option>
-          <option value="sanat">Sanat</option>
-        </select>
-      </div>
-      <button class="home-card" onclick="openFriendModal()" title="Davet kodu veya oyuncu adıyla arkadaşınla oyna">
-        <span class="hc-icon"><i data-lucide="users"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Arkadaşla Oyna</span>
-          <span class="hc-sub">Davet kodu veya isimle maç</span>
-        </span>
-        <span class="hc-pill">DAVET ET</span>
-      </button>
-      <button class="home-card" onclick="autoMatch()" title="Bekleyen gerçek oyuncularla eşleş; yoksa bot ile oyna">
-        <span class="hc-icon"><i data-lucide="search"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Rastgele Rakip</span>
-          <span class="hc-sub">Gerçek oyuncu bul, yoksa bot</span>
-        </span>
-        <span class="hc-pill">EŞLEŞ</span>
-      </button>
-      <button class="home-card" onclick="openLeaderboard()" title="En iyi 5 skor">
-        <span class="hc-icon"><i data-lucide="trophy"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Liderlik Tablosu</span>
-          <span class="hc-sub" id="home-lb-sub">En iyi 5 skor</span>
-        </span>
-        <span class="hc-pill">TOP 5</span>
-      </button>
-      <button class="home-card" onclick="openLevelInfo()" title="Seviye ve ilerleme">
-        <span class="hc-icon"><i data-lucide="award"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Seviye</span>
-          <span class="hc-sub">XP ve ilgi alanları</span>
-        </span>
-        <span class="hc-pill">İLERLEME</span>
-      </button>
-      <button class="home-card" onclick="openProfile()" title="Profil ayarları">
-        <span class="hc-icon"><i data-lucide="user-cog"></i></span>
-        <span class="hc-text">
-          <span class="hc-title">Profil Ayarları</span>
-          <span class="hc-sub">Ad, ses ve ilerleme</span>
-        </span>
-        <span class="hc-pill">AYARLAR</span>
-      </button>
+    <button class="home-card daily-card" type="button" onclick="showToast('Günün Bulmacası yakında yayında.')" title="Günün Bulmacası yakında">
+      <span class="hc-icon"><i data-lucide="book-open"></i></span>
+      <span class="hc-text">
+        <span class="hc-title">Günün Bulmacası</span>
+        <span class="hc-sub">Yeni bulmaca yakında</span>
+      </span>
+      <span class="hc-pill soon-pill">YAKINDA</span>
+    </button>
+
+    <div class="category-chips" role="group" aria-label="Kategori seçimi">
+      <button class="cat-chip" type="button" data-cat="genel_kultur" aria-pressed="true" onclick="updateCategorySelection('genel_kultur')">Hepsi</button>
+      <button class="cat-chip" type="button" data-cat="iller" aria-pressed="false" onclick="updateCategorySelection('iller')">İller</button>
+      <button class="cat-chip" type="button" data-cat="meshur" aria-pressed="false" onclick="updateCategorySelection('meshur')">Meşhur</button>
+      <button class="cat-chip" type="button" data-cat="lezzet" aria-pressed="false" onclick="updateCategorySelection('lezzet')">Lezzet</button>
+      <button class="cat-chip" type="button" data-cat="cografya" aria-pressed="false" onclick="updateCategorySelection('cografya')">Coğrafya</button>
+      <button class="cat-chip" type="button" data-cat="tarih" aria-pressed="false" onclick="updateCategorySelection('tarih')">Tarih</button>
+      <button class="cat-chip" type="button" data-cat="doga" aria-pressed="false" onclick="updateCategorySelection('doga')">Doğa</button>
+      <button class="cat-chip" type="button" data-cat="edebiyat" aria-pressed="false" onclick="updateCategorySelection('edebiyat')">Edebiyat</button>
+      <button class="cat-chip" type="button" data-cat="bilim" aria-pressed="false" onclick="updateCategorySelection('bilim')">Bilim</button>
+      <button class="cat-chip" type="button" data-cat="sanat" aria-pressed="false" onclick="updateCategorySelection('sanat')">Sanat</button>
     </div>
-    <div class="home-foot">ÇENGORA • HER KELİME BİR HAMLE</div>
+    <!-- Oyun mantığı kategoriyi bu select'ten okur; çipler onu senkronize eder. -->
+    <select id="game-category" class="sr-only" tabindex="-1" aria-hidden="true"
+            onchange="updateCategorySelection(this.value)">
+      <option value="genel_kultur">Hepsi</option>
+      <option value="iller">İller</option>
+      <option value="meshur">Neyi Meşhur?</option>
+      <option value="lezzet">Lezzetler</option>
+      <option value="cografya">Coğrafya</option>
+      <option value="tarih">Tarih</option>
+      <option value="doga">Doğa</option>
+      <option value="edebiyat">Edebiyat</option>
+      <option value="bilim">Bilim</option>
+      <option value="sanat">Sanat</option>
+    </select>
+    <span id="home-lb-sub" class="sr-only">En iyi 5 skor</span>
+
     <details class="source-credits">
       <summary>Veri kaynakları ve lisanslar</summary>
       <div>
@@ -1934,6 +2181,21 @@
         Pixabay ve Vecteezy (kaynak dosyalarındaki atıflarla).
       </div>
     </details>
+
+    <nav class="home-tabs" aria-label="Ana menü sekmeleri">
+      <button class="home-tab active" type="button" data-tab="home" onclick="showHome()" aria-current="page">
+        <i data-lucide="home"></i><span>Ana Sayfa</span>
+      </button>
+      <button class="home-tab" type="button" data-tab="leaderboard" onclick="openLeaderboard()">
+        <i data-lucide="trophy"></i><span>Liderlik</span>
+      </button>
+      <button class="home-tab" type="button" data-tab="level" onclick="openLevelInfo()">
+        <i data-lucide="award"></i><span>Seviye</span>
+      </button>
+      <button class="home-tab" type="button" data-tab="profile" onclick="openProfile()">
+        <i data-lucide="user-cog"></i><span>Profil</span>
+      </button>
+    </nav>
   </div>
 
   <div id="game-screen" class="screen">
@@ -1953,7 +2215,7 @@
         <div class="brand-logo">ÇENGORA</div>
         <div class="mini-controls">
           <span class="top-bag-count" title="Torbada kalan harf sayısı">Kalan: <b id="bag-count">0</b></span>
-          <button class="mini-btn home-icon-btn" onclick="showHome()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
+          <button class="mini-btn home-icon-btn" onclick="askExitGame()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
             <i data-lucide="home" style="width:11px;height:11px;"></i>
           </button>
         </div>
@@ -1980,7 +2242,7 @@
     <!-- Tam Dolu Sıfır Boşluklu Dinamik Grid -->
     <div class="board-stage">
       <div id="grid-wrapper">
-        <div id="grid-container"></div>
+        <div id="grid-container" role="grid" aria-label="Bulmaca ızgarası"></div>
         <svg id="arrow-overlay" aria-hidden="true"></svg>
       </div>
     </div>
@@ -1995,12 +2257,12 @@
       <button class="btn swap" id="btn-swap" onclick="executeBagSwap()" title="Torbadan Harf Değiştir">
         <span class="badge-cnt" id="badge-swap">2</span>
         <i data-lucide="refresh-cw"></i>
-        <span>Değiştir</span>
+        <span>Yenile</span>
       </button>
       <button class="btn trade" id="btn-trade" onclick="maybeOfferBlindTrade()" title="Kör Takas Teklifi (2şer taş)">
         <span class="badge-cnt" id="badge-trade">1</span>
         <i data-lucide="shuffle"></i>
-        <span>Takas</span>
+        <span>Karıştır</span>
       </button>
       <button class="btn pass" id="btn-pass" onclick="executeSimplePass()" title="Pas Geç">
         <i data-lucide="skip-forward"></i>
@@ -2030,6 +2292,18 @@
     <div class="cross-foot">
       <span id="cross-points"></span>
       <button type="button" class="cross-hint-btn" id="cross-hint-btn" onclick="crossHint()">İpucu</button>
+    </div>
+  </div>
+
+  <!-- Oyundan çıkış onayı -->
+  <div class="modal-backdrop" id="exit-modal" onclick="this.classList.remove('open')">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()">
+      <h3 class="modal-title">Oyundan çıkılsın mı?</h3>
+      <p>Bu maçtan ayrılıp ana ekrana döneceksin.</p>
+      <div class="trade-actions">
+        <button class="btn primary" type="button" onclick="document.getElementById('exit-modal').classList.remove('open'); showHome();">Çık</button>
+        <button class="btn" type="button" onclick="document.getElementById('exit-modal').classList.remove('open')">Vazgeç</button>
+      </div>
     </div>
   </div>
 
@@ -2126,7 +2400,7 @@
           <button class="btn primary" id="friend-create-btn" onclick="createFriendMatch()">Oda Oluştur</button>
         </div>
         <div id="friend-code-box" style="display:none;text-align:center;margin:12px 0;padding:12px;border:1.5px dashed rgba(255,210,87,.55);border-radius:14px;">
-          <div style="font:800 11px/1.4 'Nunito',sans-serif;letter-spacing:1px;color:#ffe082;">DAVET KODUN</div>
+          <div style="font:800 11px/1.4 var(--body-font);letter-spacing:1px;color:#ffe082;">DAVET KODUN</div>
           <div id="friend-code" style="font:800 30px/1.2 'Fredoka',sans-serif;letter-spacing:8px;color:#fff8e1;margin:4px 0 10px;">------</div>
           <button class="btn" onclick="copyFriendCode()">Kodu Kopyala</button>
           <div class="lb-empty" style="padding:8px 0 0;">Arkadaşın katıldığında maç otomatik başlar.</div>
@@ -3314,6 +3588,11 @@
       if (homeXp) homeXp.textContent = `${inLevel} / 120 XP`;
       const fill = document.getElementById('home-xp-fill');
       if (fill) fill.style.width = `${(inLevel / 120) * 100}%`;
+      const ring = document.getElementById('home-avatar-ring');
+      if (ring) {
+        // 0 XP'de de halka boş görünmesin: en az %8 dolu gösterilir.
+        ring.style.setProperty('--xp-pct', `${Math.max(8, (inLevel / 120) * 100)}%`);
+      }
       const pLevel = document.getElementById('profile-level');
       if (pLevel) pLevel.textContent = String(lvl);
       const pXp = document.getElementById('profile-xp');
@@ -3639,6 +3918,7 @@
           div.className = `cell ${cell.type} ${isFillBlank ? 'fill-blank-clue' : ''} ${isHeader && cell.type !== 'corner' ? 'header-clue' : ''} ${cell.type === 'letter' && cell.clues.length ? 'has-clue' : ''} ${cell.multiplier ? 'mult-' + cell.multiplier : ''}`;
           div.dataset.r = r;
           div.dataset.c = c;
+          div.setAttribute('role', 'gridcell');
           cell.el = div;
 
           if (cell.type === 'corner') {
@@ -3669,7 +3949,7 @@
     /* Yön okları: hedef her zaman kelimenin ilk harf karesidir. İki ipuculu
        kutuda üst/alt bölme en yakın cevaba atandığı için yön ya düz sağa ya
        da düz aşağıdır; kırık rota ve yanıltıcı kanca kullanılmaz. */
-    const ARROW_COLOR = '#334155';
+    const ARROW_COLOR = '#14204F';
     const SVG_NS = 'http://www.w3.org/2000/svg';
 
     function createArrow(dir) {
@@ -3680,8 +3960,8 @@
     }
 
     function appendArrowHead(svg, x, y, head, color) {
-      const len = 4.6;
-      const half = 2.4;
+      const len = 5.6;
+      const half = 3;
       let pts;
       if (head === 'right') pts = `${x},${y} ${x - len},${y - half} ${x - len},${y + half}`;
       else if (head === 'left') pts = `${x},${y} ${x + len},${y - half} ${x + len},${y + half}`;
@@ -3759,7 +4039,7 @@
         path.setAttribute('d', d);
         path.setAttribute('fill', 'none');
         path.setAttribute('stroke', color);
-        path.setAttribute('stroke-width', '1.25');
+        path.setAttribute('stroke-width', '1.8');
         path.setAttribute('stroke-linecap', 'butt');
         path.setAttribute('stroke-linejoin', 'miter');
         path.setAttribute('vector-effect', 'non-scaling-stroke');
@@ -3839,6 +4119,7 @@
           td.className = 'split-half top';
           if (hasFillBlank(topC.text)) td.classList.add('fill-blank-clue');
           td.title = topC.text || topC.altText || 'İpucu';
+          td.setAttribute('aria-label', td.title);
           td.textContent = clueForCell(topC.text || topC.altText || '', 12);
           td.appendChild(createArrow(topC.arrow));
           td._clue = topC;
@@ -3854,6 +4135,7 @@
           bd.className = 'split-half bottom';
           if (hasFillBlank(botC.text)) bd.classList.add('fill-blank-clue');
           bd.title = botC.text || botC.altText || 'İpucu';
+          bd.setAttribute('aria-label', bd.title);
           bd.textContent = clueForCell(botC.text || botC.altText || '', 12);
           bd.appendChild(createArrow(botC.arrow));
           bd._clue = botC;
@@ -4263,6 +4545,7 @@
         seg.className = 'clue-seg' + (s.clue.wordRef && s.clue.wordRef.solved ? ' solved-clue' : '');
         if (s.font) seg.style.fontSize = `${s.font}px`;
         seg.title = s.text;
+        seg.setAttribute('aria-label', s.text || 'İpucu');
         seg.textContent = clueForCell(s.text, 11);
         seg.appendChild(createArrow(s.arrow));
         seg._clue = s.clue;
@@ -4375,6 +4658,13 @@
         const ptsLabel = letterFactor > 1 ? `${basePts}×${letterFactor}` : String(basePts);
         tileDiv.innerHTML = `${cell.placedChar}<span class="t-pts">${ptsLabel}</span>`;
         cell.el.appendChild(tileDiv);
+      } else {
+        // Yalnızca aktif kelimedeki boş karelerde görünen küçük doluluk işareti.
+        const plus = document.createElement('span');
+        plus.className = 'plus-mark';
+        plus.setAttribute('aria-hidden', 'true');
+        plus.textContent = '⊕';
+        cell.el.appendChild(plus);
       }
       // Büyük K2/H3 etiketi CSS ::after ile zaten çiziliyor. Küçük tekrar
       // kaldırıldı; yalnızca kullanılmış çarpanı soluklaştıran sınıfı yönetiyoruz.
@@ -4389,7 +4679,10 @@
 
     function updateHighlights() {
       Object.values(cellMap).forEach(c => {
-        if (c.el) c.el.classList.remove('active', 'in-word');
+        if (c.el) {
+          c.el.classList.remove('active', 'in-word');
+          c.el.removeAttribute('aria-selected');
+        }
       });
       const crossBtn = document.getElementById('cross-open-btn');
       if (!activeWord || activeWord.solved) {
@@ -4419,6 +4712,7 @@
       }
       if (activeCell && activeCell.el && !activeCell.locked) {
         activeCell.el.classList.add('active');
+        activeCell.el.setAttribute('aria-selected', 'true');
       }
     }
 
@@ -5238,15 +5532,36 @@
        ANA EKRAN / DASHBOARD
        ========================================================================= */
     function closeHomeModals() {
-      ['leaderboard-modal', 'profile-modal', 'level-modal', 'friend-modal'].forEach(id => {
+      ['leaderboard-modal', 'profile-modal', 'level-modal', 'friend-modal', 'exit-modal'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
+      });
+    }
+
+    function setActiveHomeTab(name) {
+      document.querySelectorAll('.home-tab').forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('active', active);
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+    }
+
+    function syncCategoryChips(value) {
+      const cat = value || 'genel_kultur';
+      const sel = document.getElementById('game-category');
+      if (sel && sel.value !== cat) sel.value = cat;
+      document.querySelectorAll('.cat-chip').forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('active', active);
       });
     }
 
     function showHome() {
       closeCrossPanel();
       closeHomeModals();
+      setActiveHomeTab('home');
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       const welcome = document.getElementById('welcome-screen');
@@ -5267,15 +5582,38 @@
       lucide.createIcons();
     }
 
-    /* Karşılama ekranı: tıklama, Enter veya Boşluk ile menüye geçilir. */
+    function askExitGame() {
+      const modal = document.getElementById('exit-modal');
+      if (modal) modal.classList.add('open');
+    }
+
+    /* Açılış ekranı: ~2.2 sn (azaltılmış harekette 1 sn) sonra otomatik geçer;
+       tıklama, Enter, Boşluk veya "Atla" düğmesi animasyonu atlar. */
+    let splashFinished = false;
+    let splashTimer = null;
+
+    function finishSplash() {
+      if (splashFinished) return;
+      splashFinished = true;
+      if (splashTimer) {
+        clearTimeout(splashTimer);
+        splashTimer = null;
+      }
+      showHome();
+    }
+
     function initWelcome() {
       const welcome = document.getElementById('welcome-screen');
       if (!welcome) return;
-      welcome.addEventListener('click', () => showHome());
+      welcome.classList.add('splash-running');
+      const reduced = window.matchMedia
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      splashTimer = setTimeout(finishSplash, reduced ? 1000 : 2200);
+      welcome.addEventListener('click', finishSplash);
       welcome.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
           e.preventDefault();
-          showHome();
+          finishSplash();
         }
       });
     }
@@ -5301,10 +5639,11 @@
       };
       const cat = categoryMap[value] || 'genel_kultur';
       localStorage.setItem('cengoraSelectedCategory', cat);
-      // Dropdown görünümünü güncelle
-      const sel = document.getElementById('game-category');
-      if (sel) sel.value = value;
-      // Yeni oyuna geçmeden önce uyarı verilebilir; şu anlık kaydetme.
+      // Çipler, gizli select ve üreteç filtresi aynı anda güncellenir;
+      // böylece BAŞLA'ya basmadan önce de seçim geçerli olur.
+      selectedCategoryFilter = cat;
+      syncCategoryChips(cat);
+      showToast(`Kategori: ${cat === 'genel_kultur' ? 'Hepsi' : document.querySelector(`.cat-chip[data-cat="${cat}"]`)?.textContent || cat}`);
     }
 
     function startGameFromHome(mode = 'ai', category = 'genel_kultur') {
@@ -5787,6 +6126,7 @@
     }
 
     function openLeaderboard() {
+      setActiveHomeTab('leaderboard');
       const modal = document.getElementById('leaderboard-modal');
       const list = document.getElementById('leaderboard-list');
       list.innerHTML = '<div class="lb-empty">Yükleniyor…</div>';
@@ -5824,6 +6164,7 @@
     }
 
     function openProfile() {
+      setActiveHomeTab('profile');
       document.getElementById('profile-name').value = CengoraProfile.data.name || 'SEN';
       document.getElementById('profile-sound-btn').textContent = soundEnabled ? 'Açık' : 'Kapalı';
       syncThematicCluesUI();
@@ -5832,6 +6173,7 @@
     }
 
     function openLevelInfo() {
+      setActiveHomeTab('level');
       const lvl = CengoraProfile.data.level || 1;
       const xp = CengoraProfile.data.xp || 0;
       const title = lvl >= 5 ? 'Usta' : (lvl >= 3 ? 'Uzman' : 'Çaylak');
@@ -5906,6 +6248,7 @@
     syncThematicCluesUI();
     document.getElementById('player-name').textContent = CengoraProfile.data.name || 'SEN';
     refreshHomeLeaderboardPreview();
+    syncCategoryChips(selectedCategoryFilter);
     initWelcome();
     lucide.createIcons();
   </script>
