@@ -5,7 +5,7 @@
  *   B) tamamlanan cevap = harf puanları toplamı × tüm K çarpanları
  *   C) yanlış taş = -harfPuani
  *   İpucu: bedel -harfPuani, A puanı yok; kelime tamamlanırsa B verilir.
- * Negatif skora izin verilir; ayrı bir ALLOW_NEGATIVE_SCORE sabiti yoktur.
+ * Negatif skora izin verilir; bu kural için ayrı bir sabit kullanılmaz.
  */
 (function (root, factory) {
   'use strict';
