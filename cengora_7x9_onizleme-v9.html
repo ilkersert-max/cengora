@@ -1230,7 +1230,7 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
     }
 
-    /* ---- Hamle puanı: bulmaca tablası üzerinde belirgin, efektli bildirim ---- */
+    /* ---- Hamle puanı: skor göstergesinin yanında kısa, sakin bildirim ---- */
     #score-pop-layer {
       position: fixed;
       inset: 0;
@@ -1242,92 +1242,21 @@
       contain: layout paint size;
     }
 
-    .score-pop {
+    .score-float {
       position: absolute;
-      box-sizing: border-box;
-      width: max-content;
-      max-width: min(90vw, 340px);
-      transform: translate(-50%, -50%);
-      padding: 5px 14px 7px;
-      background: rgba(7, 13, 28, 0.88);
-      border: 2px solid currentColor;
-      border-radius: 18px;
       font-family: 'Fredoka', sans-serif;
-      font-size: clamp(1.35rem, 6.5vw, 2.4rem);
-      font-weight: 900;
-      line-height: 1;
-      text-align: center;
-      white-space: normal;
-      color: #ffe082;
-      box-shadow: 0 0 0 4px rgba(7, 13, 28, 0.55), 0 0 18px rgba(245, 184, 28, 0.75), 0 8px 20px rgba(0, 0, 0, 0.7);
-      will-change: transform, opacity;
-    }
-
-    .score-pop-num {
-      display: block;
-      white-space: nowrap;
-    }
-
-    .score-pop.negative {
-      color: #ff9a9a;
-      box-shadow: 0 0 0 4px rgba(7, 13, 28, 0.55), 0 0 18px rgba(239, 68, 68, 0.8), 0 8px 20px rgba(0, 0, 0, 0.7);
-    }
-
-    .score-pop.ai {
-      color: #c4b5fd;
-      box-shadow: 0 0 0 4px rgba(7, 13, 28, 0.55), 0 0 18px rgba(167, 139, 250, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7);
-    }
-
-    .score-pop::before,
-    .score-pop::after {
-      content: '✦';
-      position: absolute;
-      font-size: 0.42em;
-      color: currentColor;
-      animation: scoreSparkle 1400ms ease-out 120ms forwards;
-    }
-
-    .score-pop::before { left: -10px; top: 0; }
-    .score-pop::after { right: -10px; bottom: 0; animation-delay: 250ms; }
-
-    .score-pop .bingo-badge {
-      display: block;
-      margin-top: 3px;
-      font-size: 0.38em;
-      letter-spacing: 1px;
-      color: #fff3c4;
-    }
-
-    .score-pop.has-detail {
-      padding: 5px 12px 7px;
-    }
-
-    .score-pop-detail {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      margin-top: 3px;
-      font-family: var(--body-font);
-      font-size: 0.32em;
+      font-size: clamp(1rem, 4.5vw, 1.4rem);
       font-weight: 800;
-      line-height: 1.14;
-      color: #fff;
-      opacity: 0.92;
-      white-space: normal;
+      line-height: 1;
+      white-space: nowrap;
+      color: #ffe082;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      will-change: transform, opacity;
+      /* Hareket Web Animations API ile sürülür; süre ve iptal JS'te yönetilir. */
     }
 
-    /* Puan bildiriminde ölçek/transform kullanılmaz; büyüyüp küçülen
-       öğe olmadığı için ekran da oynamış gibi görünmez. Yalnızca opaklık
-       ve parlaklık değişir. */
-    @keyframes scoreSparkle {
-      0%   { opacity: 0; }
-      35%  { opacity: 0.9; }
-      100% { opacity: 0; }
-    }
+    .score-float.negative { color: #ff9a9a; }
+    .score-float.ai { color: #c4b5fd; }
 
     @keyframes scorePulse {
       0%, 100% { opacity: 1; filter: brightness(1); text-shadow: none; }
@@ -1336,9 +1265,20 @@
 
     .p-score.score-pulse { animation: scorePulse 620ms ease-out; }
 
+    /* Hamle dökümü yalnızca ekran okuyucuya gider; görsel balonda yer yok. */
+    .score-live {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .score-pop::before,
-      .score-pop::after { display: none; }
       .p-score.score-pulse { animation: none; }
     }
 
@@ -2077,6 +2017,8 @@
 <body>
   <div id="toast-msg"></div>
   <div id="score-pop-layer" aria-hidden="true"></div>
+  <!-- Hamle dökümü görsel balondan çıkarıldı; yalnızca ekran okuyucuya gider. -->
+  <div id="score-live" class="score-live" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Açılış: her açılışta görünür, kısa süre sonra menüye geçer; dokununca atlanır. -->
   <div id="welcome-screen" class="screen active splash-running" role="button" tabindex="0"
@@ -3793,6 +3735,7 @@
       currentPuzzle = data;
       currentMatchId = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       closeCrossPanel();
+      clearScorePops();
       playerScore = 0;
       aiScore = 0;
       turn = 'player';
@@ -4913,9 +4856,16 @@
       return parcalar.join(' • ');
     }
 
-    function showBoardScorePop(actor, delta, options = {}) {
-      if (!Number.isFinite(delta) || delta === 0) return;
+    /* F1 — Sakin skor bildirimi:
+       - aynı oyuncu için en fazla 1 balon; yeni delta eski tutara eklenir
+       - aynı tick'te gelen deltalar microtask ile tek balonda birleşir
+       - balon ilgili skor göstergesinin yanında durur, tahtayı örtmez
+       - döküm metni yalnızca aria-live alanına gider */
+    const scoreFloatTimers = new WeakMap();
+    const pendingScoreDeltas = new Map();
+    let scoreFlushScheduled = false;
 
+    function ensureScoreLayer() {
       let layer = document.getElementById('score-pop-layer');
       if (!layer) {
         layer = document.createElement('div');
@@ -4923,80 +4873,108 @@
         layer.setAttribute('aria-hidden', 'true');
         document.body.appendChild(layer);
       }
+      return layer;
+    }
 
-      const board = document.getElementById('grid-wrapper');
-      const boardRect = board ? board.getBoundingClientRect() : null;
-      if (!boardRect || !boardRect.width || !boardRect.height) return;
+    function clearScorePops() {
+      const layer = document.getElementById('score-pop-layer');
+      if (layer) {
+        Array.from(layer.children).forEach(el => {
+          const timer = scoreFloatTimers.get(el);
+          if (timer) clearTimeout(timer);
+          if (el.getAnimations) el.getAnimations().forEach(a => a.cancel());
+          el.remove();
+        });
+      }
+      pendingScoreDeltas.clear();
+      scoreFlushScheduled = false;
+    }
+
+    function announceScore(breakdown) {
+      if (!breakdown) return;
+      const live = document.getElementById('score-live');
+      if (live) live.textContent = String(breakdown);
+    }
+
+    function renderScoreFloat(actor, delta) {
+      const scoreEl = document.getElementById(actor === 'ai' ? 'ai-score' : 'player-score');
+      if (!scoreEl) return;
+      const box = scoreEl.getBoundingClientRect();
+      if (!box.width && !box.height) return;
+
+      const layer = ensureScoreLayer();
+      // Tek balon kuralı: eski balon iptal edilir, tutarı yeni delta'ya eklenir.
+      const old = layer.querySelector(actor === 'ai' ? '.score-float.ai' : '.score-float:not(.ai)');
+      let amount = delta;
+      if (old) {
+        amount += Number(old.dataset.amount || 0) || 0;
+        const timer = scoreFloatTimers.get(old);
+        if (timer) clearTimeout(timer);
+        if (old.getAnimations) old.getAnimations().forEach(a => a.cancel());
+        old.remove();
+      }
+
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const duration = reduced ? 700 : 1200;
 
       const pop = document.createElement('div');
-      const classes = ['score-pop'];
-      if (actor === 'ai') classes.push('ai');
-      if (delta < 0) classes.push('negative');
-      pop.className = classes.join(' ');
-      const sign = delta > 0 ? '+' : '-';
-
-      const num = document.createElement('span');
-      num.className = 'score-pop-num';
-      // Puan gecikmeden okunsun: sayaç animasyonu yerine nihai değer yazılır.
-      num.textContent = sign + Math.abs(delta);
-      pop.appendChild(num);
-      if (options.breakdown) {
-        const detail = document.createElement('span');
-        detail.className = 'score-pop-detail';
-        const text = String(options.breakdown);
-        // Uzun döküm balonu ekranı taşırıp mobil görünümü küçültmesin;
-        // iki satır CSS ile kırpılır, metin yine bu öğede saklanır.
-        detail.textContent = text.length > 140 ? text.slice(0, 139).trimEnd() + '…' : text;
-        pop.appendChild(detail);
-        pop.classList.add('has-detail');
-      }
-      if (options.bingo) {
-        const badge = document.createElement('span');
-        badge.className = 'bingo-badge';
-        badge.textContent = 'BİNGO!';
-        pop.appendChild(badge);
-      }
-
-      // Balon her zaman tahtanın içinde ve parmağın üstünde kalır;
-      // oyuncu ile rakip balonu üst üste binmesin diye farklı hizalarda durur.
-      const centerX = boardRect.left + boardRect.width / 2;
-      const centerY = boardRect.top + boardRect.height * (actor === 'ai' ? 0.62 : 0.4);
+      pop.className = 'score-float' + (actor === 'ai' ? ' ai' : '') + (amount < 0 ? ' negative' : '');
+      pop.dataset.amount = String(amount);
+      pop.textContent = (amount > 0 ? '+' : '−') + Math.abs(amount);
       layer.appendChild(pop);
-      // Gerçek ölçüye göre sınırla: balon ne kadar uzun olursa olsun
-      // görünüm alanını taşmaz, dolayısıyla sayfa küçülmez.
-      const halfW = Math.min(pop.offsetWidth / 2, window.innerWidth / 2 - 8);
-      const halfH = Math.min(pop.offsetHeight / 2, window.innerHeight / 2 - 8);
-      const x = Math.min(Math.max(centerX, halfW + 8), window.innerWidth - halfW - 8);
-      const y = Math.min(Math.max(centerY, halfH + 8), window.innerHeight - halfH - 8);
+
+      const w = pop.offsetWidth || 44;
+      const h = pop.offsetHeight || 20;
+      const grid = document.getElementById('grid-wrapper');
+      const gridTop = grid && grid.getBoundingClientRect().top > 0 ? grid.getBoundingClientRect().top : window.innerHeight;
+      const anchorX = actor === 'ai' ? box.left - 4 : box.right + 4;
+      const x = Math.min(Math.max(anchorX, w / 2 + 8), window.innerWidth - w / 2 - 8);
+      // Skorun hemen yanında, tahtanın üst sınırının üstünde kalır.
+      const minY = h * 1.1 + 4;
+      const maxY = Math.max(minY, gridTop - h * 0.7 - 4);
+      const y = Math.min(Math.max(box.bottom + 2, minY), maxY);
       pop.style.left = `${x}px`;
       pop.style.top = `${y}px`;
 
-      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const duration = reduced ? 2000 : 3200;
       if (pop.animate) {
-        // Ölçek animasyonu yok: balonun boyutu sabit kalır, sadece konumu
-        // ve opaklığı değişir. Böylece "ekran küçülüp büyüyor" hissi olmaz.
-        pop.animate([
-          { opacity: 0, transform: 'translate(-50%, -15%)' },
-          { opacity: 1, transform: 'translate(-50%, -50%)', offset: 0.06 },
-          { opacity: 1, transform: 'translate(-50%, -54%)', offset: 0.14 },
-          { opacity: 1, transform: 'translate(-50%, -58%)', offset: 0.74 },
-          { opacity: 0, transform: 'translate(-50%, -92%)', offset: 1 }
-        ], { duration, easing: 'cubic-bezier(0.16, 0.84, 0.3, 1)' });
+        const frames = reduced
+          ? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }]
+          : [
+              { opacity: 0, transform: 'translate(-50%, 20%)' },
+              { opacity: 1, transform: 'translate(-50%, 0%)', offset: 0.12 },
+              { opacity: 1, transform: 'translate(-50%, -10%)', offset: 0.7 },
+              { opacity: 0, transform: 'translate(-50%, -60%)' }
+            ];
+        pop.animate(frames, { duration, easing: 'ease-out', fill: 'forwards' });
       }
-      setTimeout(() => pop.remove(), duration + 150);
+      scoreFloatTimers.set(pop, setTimeout(() => pop.remove(), duration + 120));
 
-      const scoreEl = document.getElementById(actor === 'ai' ? 'ai-score' : 'player-score');
-      if (scoreEl) {
-        scoreEl.classList.remove('score-pulse');
-        void scoreEl.offsetWidth;
-        scoreEl.classList.add('score-pulse');
-        setTimeout(() => scoreEl.classList.remove('score-pulse'), 620);
+      scoreEl.classList.remove('score-pulse');
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add('score-pulse');
+      setTimeout(() => scoreEl.classList.remove('score-pulse'), 620);
+    }
+
+    function flushScoreFloats() {
+      scoreFlushScheduled = false;
+      pendingScoreDeltas.forEach((delta, actor) => {
+        if (delta !== 0) renderScoreFloat(actor, delta);
+      });
+      pendingScoreDeltas.clear();
+    }
+
+    function showBoardScorePop(actor, delta, options = {}) {
+      if (!Number.isFinite(delta) || delta === 0) return;
+      announceScore(options.breakdown);
+      pendingScoreDeltas.set(actor, (pendingScoreDeltas.get(actor) || 0) + delta);
+      if (!scoreFlushScheduled) {
+        scoreFlushScheduled = true;
+        queueMicrotask(flushScoreFloats);
       }
     }
 
-    // Skoru değiştiren her yol tek noktadan geçer; böylece ipucu, ceza,
-    // bingo ve oyun sonu bonusu da aynı kısa balonla gösterilir.
+    // Skoru değiştiren her yol tek noktadan geçer; puan hesabı anında yapılır,
+    // yalnızca görsel bildirim birleştirilir.
     function applyScoreDelta(actor, delta, options = {}) {
       if (!Number.isFinite(delta) || delta === 0) return;
       if (actor === 'ai') aiScore += delta;
@@ -5441,6 +5419,7 @@
     function showHome() {
       closeCrossPanel();
       closeHomeModals();
+      clearScorePops();
       setActiveHomeTab('home');
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
