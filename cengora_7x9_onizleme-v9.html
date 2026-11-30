@@ -2394,28 +2394,18 @@
   <script src="cengora-dictionary.js"></script>
   <script src="cengora-answers.js"></script>
   <script src="cengora-images.js"></script>
+  <!-- Saf puanlama: tarayıcı ve Node aynı modülü kullanır (F2). -->
+  <script src="scoring.js"></script>
   <script>
     /* =========================================================================
        1. HARF PUANLARI & SORU HAVUZU (2-9 HARF ARASI TAM DESTEK)
        ========================================================================= */
-    /* Puanlama sabitleri tek yerde toplanır (bkz. bölüm 8 / scoreMove). */
-    const LETTER_VALUES = Object.freeze({
-      'A':1,'E':1,'İ':1,'K':1,'L':1,'M':2,'N':1,'R':1,'T':1,
-      'I':2,'O':2,'S':2,'U':2,
-      'B':3,'D':3,'Ü':3,'Y':3,
-      'C':4,'Ç':4,'Ş':4,'Z':4,
-      'G':5,'H':5,'P':5,
-      'F':7,'Ö':7,'V':7,
-      'Ğ':8,
-      'J':10
-    });
-    const RACK_SIZE = 5;
-    const BINGO_BONUS = 0;
-    const WRONG_PENALTY_MODE = 'LETTER_VALUE';
-    const ALLOW_NEGATIVE_SCORE = true;
-    const BONUS_TYPES = Object.freeze({
-      H2: 'letter', H3: 'letter', K2: 'word', K3: 'word'
-    });
+    /* Puanlama kuralları cengora/scoring.js içinde; tarayıcı ve Node aynı kaynağı okur.
+       Negatif skor serbesttir; ölü ALLOW_NEGATIVE_SCORE sabiti kaldırıldı. */
+    const {
+      LETTER_VALUES, RACK_SIZE, BINGO_BONUS, WRONG_PENALTY_MODE, BONUS_TYPES,
+      trUpper, cellKey, harfPuani, getMultiplierFactor, scoreMove, scoreBreakdown
+    } = window.CengoraScoring;
 
     /* Cevaplar HTML'de düz metin olarak durmaz; XOR+base64 dosyalardan
        çalışma anında çözülür. Bu bir view-source gizlemesidir, güvenlik değil. */
@@ -2562,9 +2552,6 @@
         tamamen ipucudur. Her bitişik harf dizisi sözlükte olmalı; kesişimler
         eşleşmeli, kullanılmayan kareler kilitli farklı renkte gösterilmelidir.
        ========================================================================= */
-    function trUpper(s) {
-      return (s || '').toLocaleUpperCase('tr-TR');
-    }
 
     // Tarafsız karıştırma: sort(() => Math.random() - 0.5) tutarsız
     // karşılaştırıcı üretir ve kümelenmeye yol açar.
@@ -4671,18 +4658,8 @@
 
     /* =========================================================================
        8. PUANLAMA, ÇARPANLAR, CEZALAR, İPUCU, DEĞİŞTİR & KÖR TAKAS
+       Puanlama cengora/scoring.js'den gelir; bu bölüm yalnızca oyun akışını yönetir.
        ========================================================================= */
-    function getMultiplierFactor(mult, kind) {
-      if (!mult || BONUS_TYPES[mult] !== kind) return 1;
-      return mult.endsWith('3') ? 3 : 2;
-    }
-
-    const cellKey = (r, c) => `${r},${c}`;
-
-    function harfPuani(harf) {
-      return LETTER_VALUES[trUpper(harf)] ?? 0;
-    }
-
     /* Bu turda yeni koyulan taşlarla tamamlanan kelimeleri, puanlamadan önce
        topla. solved işareti bütün kelime puanları hesaplandıktan sonra konur;
        böylece ortak bir kare iki kelimeye de ayrı ayrı sayılır. */
@@ -4734,127 +4711,8 @@
       return String((w && w.clue && (w.clue.text || w.clue.altText)) || 'Kelime');
     }
 
-    /* SAF PUANLAMA: DOM ve oyun state'ine dokunmaz.
-       board = { cells: {'r,c': hucre}, words: [kelime, ...] }
-       attemptedTiles = [{ cell: hucre | {r,c}, letter: harf }, ...]
-       Sonuç = { total, tiles: [{cell, letter, correct, points}],
-                 completedWords: [{word, clue, score}] }
-       A) doğru taş = harfPuani × H × kelimeSayisi
-       B) tamamlanan cevap = tüm harflerin normal puanı × tüm K çarpanları
-       C) yanlış taş = -harfPuani (bonus ve kesişim çarpanı yok) */
-    function scoreMove(board, attemptedTiles) {
-      const cells = (board && board.cells) || {};
-      const words = (board && board.words) || [];
-      const seen = new Set();
-      const attempts = [];
-
-      (attemptedTiles || []).forEach(item => {
-        if (!item) return;
-        const ref = item.cell;
-        let cell = null;
-        if (typeof ref === 'string') cell = cells[ref] || null;
-        else if (ref && Number.isInteger(ref.r) && Number.isInteger(ref.c)) {
-          cell = cells[cellKey(ref.r, ref.c)] || null;
-        }
-        if (!cell) return;
-        const key = cellKey(cell.r, cell.c);
-        if (seen.has(key)) return;          // aynı yerleştirme iki kez puanlanmaz
-        seen.add(key);
-        const letter = trUpper(item.letter);
-        attempts.push({
-          cell, letter, key,
-          correct: !!cell.expected && letter === trUpper(cell.expected)
-        });
-      });
-
-      const attemptByKey = new Map(attempts.map(a => [a.key, a]));
-
-      function wordCoords(w) {
-        const ans = trUpper(w.answer || '');
-        return ans.split('').map((_, i) => ({
-          r: w.startRow + (w.direction === 'down' ? i : 0),
-          c: w.startCol + (w.direction === 'across' ? i : 0),
-          i
-        }));
-      }
-
-      function isFilled(p) {
-        const attempt = attemptByKey.get(cellKey(p.r, p.c));
-        if (attempt && attempt.correct) return true;
-        const cell = cells[cellKey(p.r, p.c)];
-        return !!(cell && cell.locked && cell.placedChar);
-      }
-
-      function wordCount(cell) {
-        if (Array.isArray(cell.words) && cell.words.length) {
-          return new Set(cell.words.filter(Boolean).map(w => w.id || w)).size || 1;
-        }
-        const key = cellKey(cell.r, cell.c);
-        return words.filter(w => wordCoords(w).some(p => cellKey(p.r, p.c) === key)).length || 1;
-      }
-
-      const tiles = attempts.map(a => {
-        if (!a.correct) {
-          const penalty = WRONG_PENALTY_MODE === 'LETTER_VALUE'
-            ? -harfPuani(a.letter) : 0;
-          return { cell: a.cell, letter: a.letter, correct: false, points: penalty };
-        }
-        const h = getMultiplierFactor(a.cell.multiplier, 'letter');
-        return {
-          cell: a.cell, letter: a.letter, correct: true,
-          points: harfPuani(a.letter) * h * wordCount(a.cell)
-        };
-      });
-
-      const completedWords = [];
-      words.forEach(w => {
-        if (!w || w.solved) return;
-        const all = wordCoords(w);
-        if (!all.length) return;
-        const playable = Array.isArray(w.playable)
-          ? all.filter(p => w.playable.includes(p.i))
-          : all;
-        if (!playable.length) return;
-        if (!playable.every(isFilled)) return;
-        if (!playable.some(p => {
-          const a = attemptByKey.get(cellKey(p.r, p.c));
-          return a && a.correct;
-        })) return;
-
-        const base = trUpper(w.answer || '').split('')
-          .reduce((s, ch) => s + harfPuani(ch), 0);
-        let wordMult = 1;
-        all.forEach(p => {
-          const cell = cells[cellKey(p.r, p.c)];
-          if (cell) wordMult *= getMultiplierFactor(cell.multiplier, 'word');
-        });
-        completedWords.push({
-          word: w,
-          clue: String((w.clue && (w.clue.text || w.clue.altText)) || w.answer || 'Kelime'),
-          score: base * wordMult
-        });
-      });
-
-      const total = tiles.reduce((s, t) => s + t.points, 0)
-        + completedWords.reduce((s, x) => s + x.score, 0)
-        + BINGO_BONUS;
-      return { total, tiles, completedWords };
-    }
-
-    function scoreBreakdown(result) {
-      if (!result) return '';
-      const parcalar = [];
-      const arti = (result.tiles || []).filter(t => t.points > 0)
-        .map(t => `${t.letter}${t.points}`);
-      if (arti.length) parcalar.push('A:' + arti.join('+'));
-      (result.completedWords || []).forEach(x => {
-        parcalar.push(`B:${x.clue || 'kelime'}=${x.score}`);
-      });
-      const ceza = (result.tiles || []).reduce((s, t) => s + Math.min(0, t.points), 0);
-      if (ceza < 0) parcalar.push(`ceza ${ceza}`);
-      if (BINGO_BONUS > 0) parcalar.push(`bingo +${BINGO_BONUS}`);
-      return parcalar.join(' • ');
-    }
+    /* scoreMove / scoreBreakdown yalnızca cengora/scoring.js içinde tanımlı;
+       oyun akışı üstteki modül importundan gelen aynı saf fonksiyonları çağırır. */
 
     /* F1 — Sakin skor bildirimi:
        - aynı oyuncu için en fazla 1 balon; yeni delta eski tutara eklenir
@@ -4965,7 +4823,6 @@
 
     function showBoardScorePop(actor, delta, options = {}) {
       if (!Number.isFinite(delta) || delta === 0) return;
-      announceScore(options.breakdown);
       pendingScoreDeltas.set(actor, (pendingScoreDeltas.get(actor) || 0) + delta);
       if (!scoreFlushScheduled) {
         scoreFlushScheduled = true;
@@ -4974,9 +4831,12 @@
     }
 
     // Skoru değiştiren her yol tek noktadan geçer; puan hesabı anında yapılır,
-    // yalnızca görsel bildirim birleştirilir.
+    // yalnızca görsel bildirim birleştirilir. Net delta 0 olsa bile döküm
+    // ekran okuyucuya iletilir (ipucu bedeli = tamamlanan B puanı durumu).
     function applyScoreDelta(actor, delta, options = {}) {
-      if (!Number.isFinite(delta) || delta === 0) return;
+      if (!Number.isFinite(delta)) return;
+      announceScore(options.breakdown);
+      if (delta === 0) return;
       if (actor === 'ai') aiScore += delta;
       else playerScore += delta;
       updateScoreDisplay();
@@ -5080,11 +4940,22 @@
       targetCell.wrong = false;
       targetCell.words.forEach(w => { w.hadMistakeOrHint = true; });
 
-      const hintCost = LETTER_VALUES[targetCell.expected] ?? 0;
-      applyScoreDelta('player', -hintCost, { cell: targetCell });
+      // Puanlama solved işareti konmadan önce yapılır; ipucu bedeli ve
+      // tamamlanan kelimelerin B puanı TEK çağrıda netleştirilir (F1 tek balon).
+      const hintedKey = cellKey(targetCell.r, targetCell.c);
+      const result = scoreMove(
+        { cells: cellMap, words: currentPuzzle.words },
+        [{ cell: hintedKey, letter: targetCell.expected }],
+        { hinted: [hintedKey] }
+      );
+      const hintCost = Math.abs((result.tiles.find(t => t.hinted) || { points: 0 }).points);
+      const kelimePuani = result.completedWords.reduce((s, x) => s + x.score, 0);
+      applyScoreDelta('player', result.total, { breakdown: scoreBreakdown(result) });
       renderLetterCell(targetCell);
       playSound('lock');
-      showToast(`İpucu: "${targetCell.expected}" açıldı (-${hintCost} puan)`);
+      showToast(kelimePuani > 0
+        ? `İpucu: "${targetCell.expected}" • bedel -${hintCost}, kelime +${kelimePuani}`
+        : `İpucu: "${targetCell.expected}" açıldı (-${hintCost} puan)`);
 
       markWordsSolved(collectCompletedWords(), 'player');
       refillRack(false);
@@ -5333,6 +5204,9 @@
       updateScoreDisplay();
       updateTurnUI();
 
+      const matchResult = playerScore > aiScore ? 'win'
+        : playerScore < aiScore ? 'loss' : 'draw';
+
       /* Liderlik alt yapısı: şu an oturum içi mock adapter kullanılır.
          Firebase adapter takıldığında bu çağrı aynen çalışır; liderlik
          arayüzü yalnızca ana ekranda, bulmaca sayfasında değil. */
@@ -5342,7 +5216,7 @@
           playerName: CengoraProfile.data.name || 'SEN',
           score: playerScore,
           opponentScore: aiScore,
-          result: playerScore >= aiScore ? 'win' : 'loss',
+          result: matchResult,
           level: CengoraProfile.data.level,
           puzzleCount: (CengoraProfile.data.solvedCount || 0),
           createdAt: new Date().toISOString()
@@ -5352,9 +5226,11 @@
       playSound('win');
       confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
 
-      const resultText = playerScore >= aiScore
+      const resultText = matchResult === 'win'
         ? `🏆 Tebrikler! Kazandın (${playerScore} - ${aiScore})`
-        : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
+        : matchResult === 'draw'
+          ? `Berabere (${playerScore} - ${aiScore})`
+          : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
       document.getElementById('clue-len').textContent = 'Bitti';
       return true;
