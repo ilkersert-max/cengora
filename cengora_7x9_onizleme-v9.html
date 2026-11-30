@@ -1714,15 +1714,16 @@
     .xp-track { height: 7px; }
     .xp-fill { background: linear-gradient(90deg, #f5b81c, #ffe082); }
 
-    /* Hero: kaynak görselin logo+slogan bölgesi, 3px altın çerçeve. */
+    /* Hero: görsel tamamen görünür (contain), yan boşlukları bulanık zemin doldurur. */
     .home-hero {
       flex: 0 0 auto;
       width: 100%;
-      aspect-ratio: 900 / 443;
-      max-height: calc(var(--app-vh) * 20);
+      height: clamp(120px, calc(var(--app-vh) * 20), 200px);
       border-radius: 18px;
       border: 3px solid var(--board-gold);
-      background: var(--art-hero) center / cover no-repeat;
+      background:
+        var(--art-hero) center / contain no-repeat,
+        var(--art-bg) center / cover no-repeat;
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.25);
       transition: transform 160ms ease;
     }
