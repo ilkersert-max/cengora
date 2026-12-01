@@ -1806,6 +1806,16 @@
       color: #14204f;
       box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
     }
+    .cat-chip .chip-label,
+    .cat-chip .chip-soon { display: block; white-space: nowrap; }
+    .cat-chip .chip-label { line-height: 1.1; }
+    .cat-chip .chip-soon {
+      margin-top: 1px;
+      font-size: 0.56rem;
+      font-weight: 600;
+      color: #ffe082;
+    }
+    .cat-chip[aria-pressed="true"] .chip-soon { color: #14204f; }
 
     .home-tabs {
       flex: 0 0 auto;
@@ -2091,21 +2101,21 @@
     </button>
 
     <div class="category-chips" role="group" aria-label="Kategori seçimi">
-      <button class="cat-chip" type="button" data-cat="genel_kultur" aria-pressed="true" onclick="updateCategorySelection('genel_kultur')">Hepsi</button>
-      <button class="cat-chip" type="button" data-cat="iller" aria-pressed="false" onclick="updateCategorySelection('iller')">İller</button>
-      <button class="cat-chip" type="button" data-cat="meshur" aria-pressed="false" onclick="updateCategorySelection('meshur')">Meşhur</button>
-      <button class="cat-chip" type="button" data-cat="lezzet" aria-pressed="false" onclick="updateCategorySelection('lezzet')">Lezzet</button>
-      <button class="cat-chip" type="button" data-cat="cografya" aria-pressed="false" onclick="updateCategorySelection('cografya')">Coğrafya</button>
-      <button class="cat-chip" type="button" data-cat="tarih" aria-pressed="false" onclick="updateCategorySelection('tarih')">Tarih</button>
-      <button class="cat-chip" type="button" data-cat="doga" aria-pressed="false" onclick="updateCategorySelection('doga')">Doğa</button>
-      <button class="cat-chip" type="button" data-cat="edebiyat" aria-pressed="false" onclick="updateCategorySelection('edebiyat')">Edebiyat</button>
-      <button class="cat-chip" type="button" data-cat="bilim" aria-pressed="false" onclick="updateCategorySelection('bilim')">Bilim</button>
-      <button class="cat-chip" type="button" data-cat="sanat" aria-pressed="false" onclick="updateCategorySelection('sanat')">Sanat</button>
+      <button class="cat-chip" type="button" data-cat="hepsi" aria-pressed="true" onclick="updateCategorySelection('hepsi')"><span class="chip-label">Hepsi</span></button>
+      <button class="cat-chip" type="button" data-cat="iller" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('iller')"><span class="chip-label">İller</span><span class="chip-soon">Devamı yakında...</span></button>
+      <button class="cat-chip" type="button" data-cat="meshur" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('meshur')"><span class="chip-label">Meşhur</span><span class="chip-soon">Devamı yakında...</span></button>
+      <button class="cat-chip" type="button" data-cat="lezzet" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('lezzet')"><span class="chip-label">Lezzet</span><span class="chip-soon">Devamı yakında...</span></button>
+      <button class="cat-chip" type="button" data-cat="cografya" aria-pressed="false" onclick="updateCategorySelection('cografya')"><span class="chip-label">Coğrafya</span></button>
+      <button class="cat-chip" type="button" data-cat="tarih" aria-pressed="false" onclick="updateCategorySelection('tarih')"><span class="chip-label">Tarih</span></button>
+      <button class="cat-chip" type="button" data-cat="doga" aria-pressed="false" onclick="updateCategorySelection('doga')"><span class="chip-label">Doğa</span></button>
+      <button class="cat-chip" type="button" data-cat="edebiyat" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('edebiyat')"><span class="chip-label">Edebiyat</span><span class="chip-soon">Devamı yakında...</span></button>
+      <button class="cat-chip" type="button" data-cat="bilim" aria-pressed="false" onclick="updateCategorySelection('bilim')"><span class="chip-label">Bilim</span></button>
+      <button class="cat-chip" type="button" data-cat="sanat" aria-pressed="false" onclick="updateCategorySelection('sanat')"><span class="chip-label">Sanat</span></button>
     </div>
     <!-- Oyun mantığı kategoriyi bu select'ten okur; çipler onu senkronize eder. -->
     <select id="game-category" class="sr-only" tabindex="-1" aria-hidden="true"
             onchange="updateCategorySelection(this.value)">
-      <option value="genel_kultur">Hepsi</option>
+      <option value="hepsi">Hepsi</option>
       <option value="iller">İller</option>
       <option value="meshur">Neyi Meşhur?</option>
       <option value="lezzet">Lezzetler</option>
@@ -2415,12 +2425,27 @@
     const ALLOWED_ANSWERS = new Set(CENGORA_ANSWERS.allowedAnswers);
     const DICT_BY_ANSWER = new Map(CENGORA_DICTIONARY.map(x => [x.answer, x]));
 
-    // Ana menüde seçilen kategori üreteçteki kelime havuzunu süzər.
-    // "Hepsi" varsayılandır; 1-2 harfli yapı taşları her kategoride kalır.
-    let selectedCategoryFilter = 'genel_kultur';
+    // Kategori durumu tek kaynaktan yönetilir: selectedCategory.
+    // "Hepsi" kimliği 'hepsi'; eski 'genel_kultur' kaydı okunurken göç eder.
+    // 1-2 harfli yapı taşları her kategoride kalır.
+    const CATEGORY_IDS = new Set([
+      'hepsi', 'iller', 'meshur', 'lezzet', 'cografya',
+      'tarih', 'doga', 'edebiyat', 'bilim', 'sanat'
+    ]);
+    const LIMITED_CATEGORIES = new Set(['iller', 'meshur', 'lezzet', 'edebiyat']);
+    function normalizeCategory(value) {
+      const cat = value === 'genel_kultur' ? 'hepsi' : value;
+      return CATEGORY_IDS.has(cat) ? cat : 'hepsi';
+    }
+    let selectedCategory = 'hepsi';
     try {
       const savedCategory = localStorage.getItem('cengoraSelectedCategory');
-      if (savedCategory) selectedCategoryFilter = savedCategory;
+      if (savedCategory) {
+        selectedCategory = normalizeCategory(savedCategory);
+        if (savedCategory !== selectedCategory) {
+          localStorage.setItem('cengoraSelectedCategory', selectedCategory);
+        }
+      }
     } catch (_) { /* depolama kapalı olabilir */ }
 
     let ACTIVE_QUESTION_POOL = [...CENGORA_ANSWERS.activePool];
@@ -2763,8 +2788,8 @@
     function buildCengoraItems() {
       const valid = /^[A-ZÇĞİÖŞÜ]+$/;
       const BAD2 = new Set(['DO', 'FA', 'LA', 'Mİ', 'RE', 'Sİ']);
-      const selected = typeof selectedCategoryFilter === 'string'
-        ? selectedCategoryFilter : 'genel_kultur';
+      const selected = selectedCategory === 'genel_kultur'
+        ? 'hepsi' : selectedCategory;
       const validItems = ACTIVE_QUESTION_POOL.map((q, idx) => ({
         id: q.id || ('pool_' + idx),
         a: trUpper(q.answer),
@@ -2779,7 +2804,7 @@
         w.a.length >= 1 && w.a.length <= 8 &&
         valid.test(w.a) && !BAD2.has(w.a) && !BANNED_ANSWERS.has(w.a)
       );
-      if (selected === 'genel_kultur') return validItems;
+      if (!selected || selected === 'hepsi') return validItems;
 
       // Kategori sözlüğü 24 kesişimli yuva için tek başına yeterli değil;
       // ilgili kayıtlar öne çıkarılır, genel havuz yedekte kalır. Böylece
@@ -3025,7 +3050,12 @@
       return arr;
     }
 
-    function solveDynamicSlots(slots, items, stepLimit = 3000) {
+    // F4: kategori bulmacasında hedef 15/24, alt sınır 12/24 yuva.
+    // Pulmaca'ya bağlı sınırlı kategorilerde bu hedef 8'e çekilir (rapora bak).
+    const CATEGORY_SLOT_TARGET = 15;
+    const CATEGORY_SLOT_MIN = 12;
+
+    function solveDynamicSlots(slots, items, stepLimit = 3000, options = {}) {
       const K = (r, c) => `${r},${c}`;
       const cellsOf = slots.map(s => Array.from({ length: s.length }, (_, i) => [
         s.startRow + (s.direction === 'down' ? i : 0),
@@ -3091,94 +3121,133 @@
           slots[i].length > 1 && (imageByLen.get(slots[i].length) || []).length > 0)
       ).slice(0, 4));
       const preferImage = slots.map((_, i) => preferredSlots.has(i));
-      // Kategori seçiliyse dört yuva daha kategori kayıtlarına ayrılır;
-      // kalan yuvalar yine serbest havuzdan gelir (kesişim çözümü korunur).
-      const categorySlots = new Set(shuffleArray(
-        slots.map((_, i) => i).filter(i =>
-          !preferImage[i] && slots[i].length > 1 &&
-          (categoryByLen.get(slots[i].length) || []).length >= 8)
-      ).slice(0, 2));
-      const preferCategory = slots.map((_, i) => categorySlots.has(i));
-      // Kategori yuvaları alanı daralttığı için her denemeyi kısa tutarız;
-      // 65 bin kayıtlık havuzda 1200 adım gereksiz yere yavaşlıyordu. Taze
-      // örneklemler 600 adımda bile 6 düzenin tamamını çözüyor.
-      const limit = categoryByLen.size ? Math.min(stepLimit, 600) : stepLimit;
 
-      const assign = new Array(slots.length).fill(null);
-      const assignItems = new Array(slots.length).fill(null);
-      // Doğrulayıcı yinelenen cevabı (tek harfler dahil) reddediyor.
-      const used = new Set();
-      let steps = 0;
+      const askedTarget = Number(options.categoryTarget) || 0;
+      const askedMin = Number(options.categoryMin) || 0;
+      const categoryWanted = askedTarget > 0 || askedMin > 0 || options.categoryMode === true;
+      const target = categoryWanted ? (askedTarget || CATEGORY_SLOT_TARGET) : 0;
+      const floor = categoryWanted
+        ? Math.max(1, Math.min(target, askedMin || CATEGORY_SLOT_MIN)) : 0;
+      // Kademeli gevşetme yalnızca hedef ile alt sınır arasında yapılır;
+      // alt sınırın altına inmek kategori bulmacası sayılmaz.
+      const counts = [];
+      for (let n = target; n >= floor; n--) counts.push(n);
+      if (!categoryWanted) counts.push(0);
+      const eligible = slots.map((_, i) => i).filter(i =>
+        slots[i].length > 1 &&
+        (categoryByLen.get(slots[i].length) || []).length >= 3);
+      // Kesişim derecesi yüksek ve adayı az olan yuvalar çözümü tıkar.
+      // Aday yoğunluğu yüksek, komşusu az yuvalar önce seçilir; eşitlikte
+      // rastgele sıra çeşitliliği korur.
+      const rank = eligible.map(i => ({
+        i,
+        density: (categoryByLen.get(slots[i].length) || []).length / (1 + neighbors[i].length),
+        tie: Math.random()
+      })).sort((a, b) => b.density - a.density || a.tie - b.tie).map(x => x.i);
+      const limit = categoryWanted ? Math.min(stepLimit, 900) : stepLimit;
 
-      function compatible(i, wordAnswer) {
-        for (const j of neighbors[i]) {
-          const other = assign[j]; // çözülmüş kelimenin cevap metni
-          if (!other) continue;
-          for (const [k, p] of posMaps[i]) {
-            const q = posMaps[j].get(k);
-            if (q !== undefined && other[q] !== wordAnswer[p]) return false;
+      for (const count of counts) {
+        // Görsel yuvaları sonraya bırakılır; içinde yoğunluk sırası korunur.
+        const order = rank.slice().sort((a, b) =>
+          Number(preferImage[a]) - Number(preferImage[b]));
+        // Önce birbirini kesmeyen yuvalar seçilir: kategori havuzu küçükken
+        // kesişimler çözümü tıkar. Yetmezse yoğunluk sırasıyla devam edilir.
+        const chosen = [];
+        for (const i of order) {
+          if (chosen.length >= count) break;
+          if (!chosen.some(j => neighbors[j].includes(i))) chosen.push(i);
+        }
+        if (chosen.length < count) {
+          for (const i of order) {
+            if (chosen.length >= count) break;
+            if (!chosen.includes(i)) chosen.push(i);
           }
         }
-        return true;
-      }
+        if (chosen.length < count) continue;
+        const preferCategory = slots.map((_, i) => chosen.includes(i));
+        const assign = new Array(slots.length).fill(null);
+        const assignItems = new Array(slots.length).fill(null);
+        // Doğrulayıcı yinelenen cevabı (tek harfler dahil) reddediyor.
+        const used = new Set();
+        let steps = 0;
 
-      function candidates(i) {
-        const len = slots[i].length;
-        const pool = byLen.get(len) || [];
-        // Önce sicilli kelimeler denenir; çözüm yoksa örnekleme açılır.
-        let ordered = pool;
-        if (preferImage[i]) {
-          ordered = (imageByLen.get(len) || []).concat(
-            pool.filter(w => !IMAGE_SOURCE_IDS.has(String(w.id))));
-        } else if (preferCategory[i]) {
-          // Bu yuvalar yalnızca seçilen kategoriden doldurulur; genel havuz
-          // diğer yuvalarda kesişim çözümünü güvence altına alır.
-          ordered = categoryByLen.get(len) || [];
-        }
-        return ordered;
-      }
-
-      // Alanlar (domain) yalnızca komşu yuvalar güncellenerek daraltılır;
-      // her adımda 40 bin kelimeyi yeniden taramak gerekmez.
-      const domains = slots.map((_, i) => candidates(i));
-
-      function solve(depth) {
-        if (steps > limit) return false;
-        if (!depth) return true;
-        let best = -1;
-        for (let i = 0; i < slots.length; i++) {
-          if (assign[i] !== null) continue;
-          const arr = domains[i];
-          if (!arr.length) return false;
-          if (best < 0 || arr.length < domains[best].length) {
-            best = i;
-            if (arr.length === 1) break;
+        function compatible(i, wordAnswer) {
+          for (const j of neighbors[i]) {
+            const other = assign[j]; // çözülmüş kelimenin cevap metni
+            if (!other) continue;
+            for (const [k, p] of posMaps[i]) {
+              const q = posMaps[j].get(k);
+              if (q !== undefined && other[q] !== wordAnswer[p]) return false;
+            }
           }
+          return true;
         }
-        if (best < 0) return true;
-        for (const w of domains[best]) {
-          if (used.has(w.a)) continue;
-          steps++;
-          assign[best] = w.a;
-          assignItems[best] = w;
-          used.add(w.a);
-          const affected = neighbors[best].filter(j => assign[j] === null);
-          const saved = affected.map(j => [j, domains[j]]);
-          affected.forEach(j => {
-            domains[j] = domains[j].filter(x =>
-              !used.has(x.a) && compatible(j, x.a));
-          });
-          if (solve(depth - 1)) return true;
-          saved.forEach(([j, arr]) => { domains[j] = arr; });
-          used.delete(w.a);
-          assign[best] = null;
-          assignItems[best] = null;
+
+        function candidates(i) {
+          const len = slots[i].length;
+          const pool = byLen.get(len) || [];
+          // Önce sicilli kelimeler denenir; çözüm yoksa örnekleme açılır.
+          let ordered = pool;
+          if (preferImage[i]) {
+            ordered = (imageByLen.get(len) || []).concat(
+              pool.filter(w => !IMAGE_SOURCE_IDS.has(String(w.id))));
+          } else if (preferCategory[i]) {
+            // Bu yuvalar yalnızca seçilen kategoriden doldurulur; genel havuz
+            // diğer yuvalarda kesişim çözümünü güvence altına alır.
+            ordered = categoryByLen.get(len) || [];
+          }
+          return ordered;
+        }
+
+        // Alanlar (domain) yalnızca komşu yuvalar güncellenerek daraltılır;
+        // her adımda 40 bin kelimeyi yeniden taramak gerekmez.
+        const domains = slots.map((_, i) => candidates(i));
+
+        function solve(depth) {
           if (steps > limit) return false;
+          if (!depth) return true;
+          let best = -1;
+          for (let i = 0; i < slots.length; i++) {
+            if (assign[i] !== null) continue;
+            const arr = domains[i];
+            if (!arr.length) return false;
+            if (best < 0 || arr.length < domains[best].length) {
+              best = i;
+              if (arr.length === 1) break;
+            }
+          }
+          if (best < 0) return true;
+          for (const w of domains[best]) {
+            if (used.has(w.a)) continue;
+            steps++;
+            assign[best] = w.a;
+            assignItems[best] = w;
+            used.add(w.a);
+            const affected = neighbors[best].filter(j => assign[j] === null);
+            const saved = affected.map(j => [j, domains[j]]);
+            affected.forEach(j => {
+              domains[j] = domains[j].filter(x =>
+                !used.has(x.a) && compatible(j, x.a));
+            });
+            if (solve(depth - 1)) return true;
+            saved.forEach(([j, arr]) => { domains[j] = arr; });
+            used.delete(w.a);
+            assign[best] = null;
+            assignItems[best] = null;
+            if (steps > limit) return false;
+          }
+          return false;
         }
-        return false;
-      }
 
-      return solve(slots.length) ? assignItems : null;
+        if (solve(slots.length)) {
+          const result = assignItems.slice();
+          // categoryShare: çözülen 24 yuvanın kaçı seçilen kategoriden.
+          result.categoryShare = result.filter(w => w && w.preferred).length;
+          result.categorySlotTarget = count;
+          return result;
+        }
+      }
+      return null;
     }
 
     let _lastCengoraLayout = null;
@@ -3201,7 +3270,16 @@
       const slots = cengoraSlotsForLayout(layoutKey);
       if (slots.length !== template.a.length) return null;
 
+      const selected = selectedCategory === 'genel_kultur' ? 'hepsi' : selectedCategory;
+      const categoryWanted = !!selected && selected !== 'hepsi';
+      const categoryOptions = !categoryWanted ? null
+        : ['iller', 'meshur', 'lezzet', 'edebiyat'].includes(selected)
+          ? { categoryTarget: 8, categoryMin: 8 }
+          : { categoryTarget: CATEGORY_SLOT_TARGET, categoryMin: CATEGORY_SLOT_MIN };
       const items = buildCengoraItems();
+      // Kategori seçiliyse sessiz genel bulmaca yok: hiç kategori kaydı yoksa
+      // statik şablona düşmek yerine üretimi başarısız say.
+      if (categoryWanted && !items.some(w => w.preferred && w.a.length > 1)) return null;
       const byAnswer = new Map();
       items.forEach(w => {
         if (!byAnswer.has(w.a)) byAnswer.set(w.a, []);
@@ -3211,13 +3289,15 @@
       slots.forEach(s => { quota[s.length] = (quota[s.length] || 0) + 1; });
 
       // Aynı 6 düzen/24 yuva korunur; kelimeler sözlükten çözülür. Çözüm
-      // bulunamazsa aşağıdaki statik şablo yolu değişmeden devam eder.
+      // bulunamazsa "Hepsi" modunda statik şablona döner; kategori modunda
+      // başka tohum denenir (aşağıda null döner).
       let dynamic = null;
       // Örnekleme rastgele olduğu için ilk deneme bazı düzenlerde tıkanabilir;
-      // taze örneklemlerle birkaç kez dener, sonra statik şablona döner.
+      // taze örneklemlerle birkaç kez dener, sonra üretimi sonlandırır.
       for (let attempt = 0; attempt < 8 && !dynamic; attempt++) {
-        dynamic = solveDynamicSlots(slots, items);
+        dynamic = solveDynamicSlots(slots, items, 3000, categoryOptions || {});
       }
+      if (categoryWanted && !dynamic) return null;
       const dynamicByIndex = dynamic ? new Map(dynamic.map((w, i) => [i, w])) : null;
 
       /* Boşluk doldurma kuralı: kutuya yalnızca eksik harfler yazılır.
@@ -3302,7 +3382,11 @@
           layout: layoutKey, template: layoutKey + (dynamic ? '_dynamic' : '_excel'),
           questionCount: words.length,
           quota,
-          theme
+          theme,
+          category: categoryWanted ? selected : 'hepsi',
+          // categoryShare: 24 yuvanın kaçı seçilen kategoriden geldi.
+          categoryShare: categoryWanted && dynamic ? dynamic.categoryShare : 0,
+          categoryTotal: words.length
         },
         words,
         board,
@@ -5282,7 +5366,7 @@
     }
 
     function syncCategoryChips(value) {
-      const cat = value || 'genel_kultur';
+      const cat = normalizeCategory(value);
       const sel = document.getElementById('game-category');
       if (sel && sel.value !== cat) sel.value = cat;
       document.querySelectorAll('.cat-chip').forEach(btn => {
@@ -5354,41 +5438,35 @@
     }
 
     function selectGameMode(mode = 'ai') {
-      const category = document.getElementById('game-category')?.value || 'genel_kultur';
-      localStorage.setItem('cengoraSelectedCategory', category);
-      startGameFromHome(mode, category);
+      // Gizli select yalnızca görünüm; tek kaynak selectedCategory'dir.
+      const cat = normalizeCategory(document.getElementById('game-category')?.value);
+      try { localStorage.setItem('cengoraSelectedCategory', cat); } catch (_) {}
+      selectedCategory = cat;
+      startGameFromHome(mode, cat);
     }
 
     function updateCategorySelection(value) {
-      const categoryMap = {
-        'iller': 'iller',
-        'meshur': 'meshur',
-        'lezzet': 'lezzet',
-        'cografya': 'cografya',
-        'tarih': 'tarih',
-        'doga': 'doga',
-        'edebiyat': 'edebiyat',
-        'bilim': 'bilim',
-        'sanat': 'sanat',
-        'genel_kultur': 'genel_kultur'
-      };
-      const cat = categoryMap[value] || 'genel_kultur';
-      localStorage.setItem('cengoraSelectedCategory', cat);
+      const cat = normalizeCategory(value); // eski 'genel_kultur' → 'hepsi'
+      try { localStorage.setItem('cengoraSelectedCategory', cat); } catch (_) {}
       // Çipler, gizli select ve üreteç filtresi aynı anda güncellenir;
       // böylece BAŞLA'ya basmadan önce de seçim geçerli olur.
-      selectedCategoryFilter = cat;
+      selectedCategory = cat;
       syncCategoryChips(cat);
-      showToast(`Kategori: ${cat === 'genel_kultur' ? 'Hepsi' : document.querySelector(`.cat-chip[data-cat="${cat}"]`)?.textContent || cat}`);
+      const label = cat === 'hepsi' ? 'Hepsi'
+        : document.querySelector(`.cat-chip[data-cat="${cat}"] .chip-label`)?.textContent || cat;
+      showToast(`Kategori: ${label}`);
     }
 
-    function startGameFromHome(mode = 'ai', category = 'genel_kultur') {
+    function startGameFromHome(mode = 'ai', category = 'hepsi') {
       closeHomeModals();
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       gameMode = mode === 'friend' ? 'friend' : 'ai';
       // Seçilen kategori affiniteti puanlamaya ve kelime havuzuna yansıtır.
-      CengoraProfile.data.selectedCategory = category;
-      selectedCategoryFilter = category === 'genel_kultur' ? 'genel_kultur' : category;
+      const cat = normalizeCategory(category);
+      CengoraProfile.data.selectedCategory = cat;
+      selectedCategory = cat;
+      syncCategoryChips(cat);
       if (startNewDynamicGame()) showGame();
     }
 
@@ -5980,7 +6058,7 @@
     syncThematicCluesUI();
     document.getElementById('player-name').textContent = CengoraProfile.data.name || 'SEN';
     refreshHomeLeaderboardPreview();
-    syncCategoryChips(selectedCategoryFilter);
+    syncCategoryChips(selectedCategory);
     initWelcome();
     lucide.createIcons();
   </script>
