@@ -1301,6 +1301,22 @@
 
     .trade-actions .btn { flex: 1; }
 
+    .gameover-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .gameover-actions .btn { min-height: 48px; }
+    .gameover-actions .wide { grid-column: 1 / -1; }
+
+    .gameover-score {
+      font-family: 'Fredoka', sans-serif;
+      font-size: clamp(20px, 5vw, 30px);
+      color: var(--gold);
+      margin: 4px 0 10px !important;
+    }
+
     /* ---- Ana Ekran (Dashboard) ---- */
     .screen { display: none; width: 100%; }
     .screen.active { display: flex; }
@@ -2058,7 +2074,7 @@
         <span class="avatar-ring" id="home-avatar-ring"><span>Ç</span></span>
         <span class="home-user-text">
           <b id="home-level">Sv.1 • Çaylak</b>
-          <small id="home-xp">0 / 120 XP</small>
+          <small id="home-xp">0 / 700 XP</small>
         </span>
       </button>
       <button class="home-settings" type="button" onclick="openProfile()" title="Profil ayarları" aria-label="Profil ayarları">
@@ -2217,10 +2233,10 @@
         <i data-lucide="refresh-cw"></i>
         <span>Yenile</span>
       </button>
-      <button class="btn trade" id="btn-trade" onclick="maybeOfferBlindTrade()" title="Kör Takas Teklifi (2şer taş)">
+      <button class="btn trade" id="btn-trade" onclick="maybeOfferBlindTrade()" title="Rakiple 2şer taş kör takas">
         <span class="badge-cnt" id="badge-trade">1</span>
-        <i data-lucide="shuffle"></i>
-        <span>Karıştır</span>
+        <i data-lucide="arrow-left-right"></i>
+        <span>Kör Takas</span>
       </button>
       <button class="btn pass" id="btn-pass" onclick="executeSimplePass()" title="Pas Geç">
         <i data-lucide="skip-forward"></i>
@@ -2265,6 +2281,21 @@
     </div>
   </div>
 
+  <!-- Oyun sonu aksiyonları -->
+  <div class="modal-backdrop" id="gameover-modal" onclick="this.classList.remove('open')">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()">
+      <h3 class="modal-title" id="gameover-title">Maç Bitti</h3>
+      <p class="gameover-score" id="gameover-score">0 - 0</p>
+      <div class="gameover-actions">
+        <button class="btn primary" type="button" id="gameover-new" onclick="gameOverNewPuzzle()">Yeni Bulmaca</button>
+        <button class="btn" type="button" id="gameover-home" onclick="gameOverHome()">Ana Menü</button>
+        <button class="btn" type="button" id="gameover-leaderboard" onclick="gameOverLeaderboard()">Liderlik</button>
+        <button class="btn" type="button" id="gameover-stats" onclick="gameOverStats()">İstatistik</button>
+        <button class="btn wide" type="button" id="gameover-rematch" onclick="gameOverRematch()">Rövanş</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Kör Takas Teklifi -->
   <div class="modal-backdrop" id="trade-modal" onclick="this.classList.remove('open')">
     <div class="modal-card trade-card" onclick="event.stopPropagation()">
@@ -2292,7 +2323,7 @@
       <h3 class="modal-title">Liderlik Tablosu</h3>
       <div class="lb-list" id="leaderboard-list"></div>
       <div class="lb-empty" id="my-best-score" style="padding:6px 0 0;">Senin skorun yükleniyor…</div>
-      <div class="lb-empty" style="padding:0;">Misafir skorları database'e yazılır; sıralamaya girmek için Google ile giriş yap.</div>
+      <div class="lb-empty" style="padding:0;">Misafir skorları kaydedilir; sıralamaya girmek için Gmail ile bağlan. Bağlanırken tarayıcı bir güvenlik penceresi açar.</div>
       <button class="btn primary" onclick="document.getElementById('leaderboard-modal').classList.remove('open')">Kapat</button>
     </div>
   </div>
@@ -2333,7 +2364,7 @@
       <h3 class="modal-title">Seviye</h3>
       <div class="level-hero">
         <b id="level-modal-title">Sv.1 • Çaylak</b>
-        <span id="level-modal-xp">0 / 120 XP</span>
+        <span id="level-modal-xp">0 / 700 XP</span>
       </div>
       <div class="xp-track"><div class="xp-fill" id="level-modal-fill"></div></div>
       <div class="level-grid" id="level-affinity"></div>
@@ -2476,6 +2507,32 @@
     /* =========================================================================
        2. ARKA PLAN İLGİ ALANI PROFİLLEME & SEVİYE ALTYAPISI
        ========================================================================= */
+    // Kademeli eşikler: normal bir bulmacada ~280 XP, temiz çözümde ~640 XP.
+    // Uzman 3. seviye (~7 bulmaca), Usta 5. seviye (~20 bulmaca).
+    const LEVEL_XP = [0, 700, 1900, 3600, 5600, 8200, 11500, 15500, 20500, 27000];
+    function levelFromXp(xp) {
+      const value = Math.max(0, Number(xp) || 0);
+      let level = 1;
+      for (let i = 1; i < LEVEL_XP.length; i++) {
+        if (value >= LEVEL_XP[i]) level = i + 1;
+        else break;
+      }
+      return level;
+    }
+    function levelTitle(level) {
+      return level >= 5 ? 'Usta' : level >= 3 ? 'Uzman' : 'Çaylak';
+    }
+    function levelProgress(xp) {
+      const level = levelFromXp(xp);
+      const start = LEVEL_XP[level - 1] || 0;
+      const end = LEVEL_XP[level];
+      // Son seviyede çubuk dolu görünür; yeni eşik eklenince aynı fonksiyon
+      // otomatik olarak yeni aralığı kullanır.
+      const need = end ? end - start : 1;
+      const inLevel = end ? Math.min(need, Math.max(0, xp - start)) : need;
+      return { level, start, end: end || start, need, inLevel, pct: inLevel / need };
+    }
+
     const CengoraProfile = {
       STORAGE_KEY: 'cengora_player_profile_v1',
       data: {
@@ -2538,7 +2595,7 @@
       },
       addXp(amount) {
         this.data.xp += amount;
-        this.data.level = Math.max(1, Math.floor(this.data.xp / 120) + 1);
+        this.data.level = levelFromXp(this.data.xp);
         this.save();
         updateLevelBadge();
       },
@@ -2676,6 +2733,26 @@
     const recentClueKeys = [];
     const RECENT_CLUE_LIMIT = 96;
 
+    /* R11: kodlu verideki kısa varyant, uzun ipucunun düz öneğiyse yarım
+       sorudur. "ÇOCUKLARIN", "İSVİÇREDE", "BUDUN ÖN" gibi metinler kutuya
+       sığsa bile gösterilmez; uzun_ipucu veya elle sabit ipucu kullanılır.
+       Sonu "-IP" ile biten eylemsiz parçalar da yarım sayılır. Genel tek
+       kelime eki taraması yapılmaz; "KADIN" gibi geçerli ipuçları korunur.
+       fragmentStarts listesi tools/quality-rules.json ile aynıdır. */
+    const FRAGMENT_STARTS = ['ÇOCUKLARIN', 'ROMA MİMARLIĞINDA'];
+    // F4 il-referans override'larında kullanılan il adları geçerli ipucudur.
+    const FRAGMENT_ALLOW = ['BALIKESİR', 'ÇANAKKALE', 'DİYARBAKIR', 'ESKİŞEHİR', 'KIRKLARELİ', 'ŞANLIURFA'];
+    function isClueFragment(text, longerTexts) {
+      const t = String(text || '').trim();
+      if (!t) return true;
+      if (FRAGMENT_ALLOW.includes(t)) return false;
+      if (longerTexts.some(x => x && x !== t && x.startsWith(t))) return true;
+      if (FRAGMENT_STARTS.some(s => t.startsWith(s))) return true;
+      // Yalnızca "-ip/-ıp/-up/-üp" eylemsiz parçaları yarım sayılır; genel
+      // tek kelime eki taraması "KADIN", "İSPANYA" gibi ipuçlarını elerdi.
+      return /(?:IP|İP|UP|ÜP)$/u.test(t);
+    }
+
     function pickClueText(full, answer, matches, usedKeys, theme, slot) {
       const isSplit = !!(slot && slot.isSplit);
       const themedEntries = theme
@@ -2709,23 +2786,45 @@
       // aynı havuz içinde kare kapasitesine uygun metni öne çıkarır.
       const variants = CENGORA_ANSWERS.clueVariants || {};
       const variantTexts = [];
+      const variantPool = [];
       for (const key of [full, answer]) {
         const v = variants[key];
         if (!v) continue;
+        const longs = (v.long || []).map(t => String(t || '').trim()).filter(Boolean);
+        const fixed = (FIXED_ANSWER_CLUES[key] || []).map(t => String(t || '').trim());
+        // R11 onarımı: "X ELEMENTİNİN SİMGESİ" → "X SİMGESİ" (quality-rules.json).
+        const repairs = [];
+        for (const text of longs.concat(fixed)) {
+          const m = text.match(/^(.+) ELEMENTİNİN SİMGESİ$/u);
+          if (!m) continue;
+          const derived = `${m[1]} SİMGESİ`.toLocaleUpperCase('tr-TR');
+          if (derived && !repairs.includes(derived)) repairs.push(derived);
+        }
+        const longer = longs.concat(fixed, repairs, ...(v.short || []).map(String));
+        const shorts = (v.short || []).map(t => String(t || '').trim())
+          .filter(t => !isClueFragment(t, longer));
+        variantPool.push(...longs, ...fixed, ...repairs, ...shorts);
+        const complete = longs.concat(repairs)
+          .filter(t => !isClueFragment(t, longer));
         if (isSplit) {
-          variantTexts.push(...(v.short || []));
-          variantTexts.push(...(v.long || []).filter(t => t.length <= 12));
+          variantTexts.push(...shorts);
+          variantTexts.push(...complete.filter(t => t.length <= 12));
         } else {
-          variantTexts.push(...(v.long || []));
-          variantTexts.push(...(v.short || []));
+          variantTexts.push(...complete);
+          variantTexts.push(...shorts);
         }
       }
 
+      const rawMatchTexts = matches.map(w => String(w.text || w.altText || '').trim())
+        .filter(Boolean);
+      const matchTexts = rawMatchTexts
+        // Kodlu sözlükten gelen yarım ipuçları da kutuya yazılmasın.
+        .filter(t => !isClueFragment(t, rawMatchTexts.concat(variantPool)));
       const all = [
         ...themed,
         ...(FIXED_ANSWER_CLUES[full] || []),
         ...(FIXED_ANSWER_CLUES[answer] || []),
-        ...matches.map(w => w.text || w.altText || ''),
+        ...matchTexts,
         ...variantTexts
       ].map(t => String(t || '').trim()).filter(Boolean);
 
@@ -3601,22 +3700,22 @@
     }
 
     function updateLevelBadge() {
-      const lvl = CengoraProfile.data.level;
-      const title = lvl >= 5 ? 'Usta' : (lvl >= 3 ? 'Uzman' : 'Çaylak');
+      const xp = CengoraProfile.data.xp || 0;
+      const prog = levelProgress(xp);
+      const lvl = prog.level;
+      const title = levelTitle(lvl);
       const badge = document.getElementById('player-level-badge');
       if (badge) badge.textContent = `Sv.${lvl} • ${title}`;
       const home = document.getElementById('home-level');
       if (home) home.textContent = `Sv.${lvl} • ${title}`;
-      const xp = CengoraProfile.data.xp || 0;
-      const inLevel = xp % 120;
       const homeXp = document.getElementById('home-xp');
-      if (homeXp) homeXp.textContent = `${inLevel} / 120 XP`;
+      if (homeXp) homeXp.textContent = `${prog.inLevel} / ${prog.need} XP`;
       const fill = document.getElementById('home-xp-fill');
-      if (fill) fill.style.width = `${(inLevel / 120) * 100}%`;
+      if (fill) fill.style.width = `${prog.pct * 100}%`;
       const ring = document.getElementById('home-avatar-ring');
       if (ring) {
         // 0 XP'de de halka boş görünmesin: en az %8 dolu gösterilir.
-        ring.style.setProperty('--xp-pct', `${Math.max(8, (inLevel / 120) * 100)}%`);
+        ring.style.setProperty('--xp-pct', `${Math.max(8, prog.pct * 100)}%`);
       }
       const pLevel = document.getElementById('profile-level');
       if (pLevel) pLevel.textContent = String(lvl);
@@ -5317,6 +5416,7 @@
           : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
       document.getElementById('clue-len').textContent = 'Bitti';
+      showGameOver(resultText);
       return true;
     }
 
@@ -5330,7 +5430,7 @@
     }
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeCrossPanel(); closeFriendModal(); return; }
+      if (e.key === 'Escape') { closeCrossPanel(); closeFriendModal(); closeGameOver(); return; }
       // Davet kodu/input odaktayken harf ve Enter kısayolları oyuna gitmesin.
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -5350,7 +5450,7 @@
        ANA EKRAN / DASHBOARD
        ========================================================================= */
     function closeHomeModals() {
-      ['leaderboard-modal', 'profile-modal', 'level-modal', 'friend-modal', 'exit-modal'].forEach(id => {
+      ['leaderboard-modal', 'profile-modal', 'level-modal', 'friend-modal', 'exit-modal', 'gameover-modal'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -5404,6 +5504,52 @@
     function askExitGame() {
       const modal = document.getElementById('exit-modal');
       if (modal) modal.classList.add('open');
+    }
+
+    function showGameOver(resultText) {
+      const modal = document.getElementById('gameover-modal');
+      if (!modal) return;
+      const title = document.getElementById('gameover-title');
+      if (title) title.textContent = resultText || 'Maç Bitti';
+      const score = document.getElementById('gameover-score');
+      if (score) score.textContent = `${skorYazisi(playerScore)} - ${skorYazisi(aiScore)}`;
+      const rematch = document.getElementById('gameover-rematch');
+      if (rematch) rematch.style.display = gameMode === 'friend' ? '' : 'none';
+      modal.classList.add('open');
+    }
+
+    function closeGameOver() {
+      const modal = document.getElementById('gameover-modal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function gameOverNewPuzzle() {
+      closeGameOver();
+      // Rövanş arkadaş modunda ayrı; "Yeni Bulmaca" her zaman yeni solo bulmaca açar.
+      startGameFromHome('ai', selectedCategory);
+    }
+
+    function gameOverHome() {
+      closeGameOver();
+      showHome();
+    }
+
+    function gameOverLeaderboard() {
+      closeGameOver();
+      showHome();
+      openLeaderboard();
+    }
+
+    function gameOverStats() {
+      closeGameOver();
+      showHome();
+      openLevelInfo();
+    }
+
+    function gameOverRematch() {
+      closeGameOver();
+      showHome();
+      openFriendModal();
     }
 
     /* Açılış ekranı: ~2.2 sn (azaltılmış harekette 1 sn) sonra otomatik geçer;
@@ -5844,12 +5990,15 @@
 
       // Bitiriş hamlesi rakipten geldiyse sonuç metni/kutlama burada da görünür.
       if (gameOver && !wasOver) {
-        const resultText = playerScore >= aiScore
+        const resultText = playerScore > aiScore
           ? `🏆 Tebrikler! Kazandın (${playerScore} - ${aiScore})`
-          : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
+          : playerScore < aiScore
+            ? `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`
+            : `Berabere (${playerScore} - ${aiScore})`;
         document.getElementById('clue-label').textContent = resultText;
         document.getElementById('clue-len').textContent = 'Bitti';
         confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+        showGameOver(resultText);
       }
     }
 
@@ -5984,12 +6133,14 @@
 
     function openLevelInfo() {
       setActiveHomeTab('level');
-      const lvl = CengoraProfile.data.level || 1;
       const xp = CengoraProfile.data.xp || 0;
-      const title = lvl >= 5 ? 'Usta' : (lvl >= 3 ? 'Uzman' : 'Çaylak');
+      const prog = levelProgress(xp);
+      const lvl = prog.level;
+      const title = levelTitle(lvl);
       document.getElementById('level-modal-title').textContent = `Sv.${lvl} • ${title}`;
-      document.getElementById('level-modal-xp').textContent = `${xp % 120} / 120 XP (toplam ${xp})`;
-      document.getElementById('level-modal-fill').style.width = `${((xp % 120) / 120) * 100}%`;
+      document.getElementById('level-modal-xp').textContent =
+        `${prog.inLevel} / ${prog.need} XP (toplam ${xp})`;
+      document.getElementById('level-modal-fill').style.width = `${prog.pct * 100}%`;
 
       const labels = {
         iller: 'İller', meshur: 'Neyi Meşhur?', lezzet: 'Lezzetler',
@@ -6086,12 +6237,13 @@
           return;
         }
         btn.disabled = false;
+        btn.title = 'Gmail ile bağlanırken tarayıcı bir güvenlik penceresi açar; izin verip geri dön.';
         if (!s.uid) {
           btn.textContent = 'Misafir girişi';
           note.textContent = 'Misafir olarak oyna; skorlar kaydedilir.';
         } else if (!s.emailVerified) {
-          btn.textContent = 'Google ile bağlan';
-          note.textContent = 'Misafir oyuncu • skorlar bağlanınca sıralamaya girer.';
+          btn.textContent = 'Gmail ile bağlan';
+          note.textContent = 'Misafir oyuncu • bağlanmak için açılan pencerede izin ver, sonra geri dön.';
         } else {
           btn.textContent = 'Çıkış yap';
           note.textContent = 'Google hesabı bağlı' + (s.name ? ' • ' + s.name : '') + '.';
