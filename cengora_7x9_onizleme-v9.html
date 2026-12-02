@@ -2715,6 +2715,35 @@
       };
     }
 
+    /* Günün Bulmacası — F5 hazırlığı.
+       Gün anahtarı her cihazda aynı olması için Europe/Istanbul saat diliminden
+       alınır; havuz tamamlanınca DAILY_POOL_SIZE gerük havuz uzunluğu olur.
+       Bayrak kapalıyken kart "YAKINDA" kalır, fonksiyonlar test edilebilir. */
+    const FEATURE_DAILY = true;
+    const DAILY_POOL_SIZE = 400;
+    function dailyKey(date = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Istanbul',
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(date);
+      const part = type => parts.find(p => p.type === type).value;
+      return `${part('year')}-${part('month')}-${part('day')}`;
+    }
+    function dailyHash(text) {
+      let h = 2166136261;
+      for (let i = 0; i < String(text).length; i++) {
+        h ^= String(text).charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+    function dailySeed(date = new Date()) {
+      return dailyHash('cengora-daily-' + dailyKey(date));
+    }
+    function dailyIndex(date = new Date()) {
+      return dailySeed(date) % DAILY_POOL_SIZE;
+    }
+
     const SEASONAL_CLUES = CENGORA_ANSWERS.seasonalClues;
 
     /* Tek metin standardı: tüm ipuçları Türkçe büyük harfle gösterilir.
