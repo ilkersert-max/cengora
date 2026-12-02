@@ -2107,13 +2107,13 @@
       </button>
     </div>
 
-    <button class="home-card daily-card" type="button" onclick="showToast('Günün Bulmacası yakında yayında.')" title="Günün Bulmacası yakında">
-      <span class="hc-icon"><i data-lucide="book-open"></i></span>
+    <button class="home-card daily-card" id="daily-card" type="button" onclick="startDailyGame()" title="Günün Bulmacası">
+      <span class="hc-icon"><i data-lucide="calendar-days"></i></span>
       <span class="hc-text">
         <span class="hc-title">Günün Bulmacası</span>
-        <span class="hc-sub">Yeni bulmaca yakında</span>
+        <span class="hc-sub" id="daily-card-sub">Bugünün bulmacası seni bekliyor</span>
       </span>
-      <span class="hc-pill soon-pill">YAKINDA</span>
+      <span class="hc-pill" id="daily-card-pill">OYNA</span>
     </button>
 
     <div class="category-chips" role="group" aria-label="Kategori seçimi">
@@ -2717,10 +2717,10 @@
 
     /* Günün Bulmacası — F5 hazırlığı.
        Gün anahtarı her cihazda aynı olması için Europe/Istanbul saat diliminden
-       alınır; havuz tamamlanınca DAILY_POOL_SIZE gerük havuz uzunluğu olur.
-       Bayrak kapalıyken kart "YAKINDA" kalır, fonksiyonlar test edilebilir. */
+       alınır. Aynı gün aynı seed ile aynı bulmaca üretilir. */
     const FEATURE_DAILY = true;
     const DAILY_POOL_SIZE = 400;
+    let isDailyGame = false;
     function dailyKey(date = new Date()) {
       const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'Europe/Istanbul',
@@ -2742,6 +2742,66 @@
     }
     function dailyIndex(date = new Date()) {
       return dailySeed(date) % DAILY_POOL_SIZE;
+    }
+    function makeSeededRng(seed) {
+      let s = (seed >>> 0) || 1;
+      return function seededRandom() {
+        s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+    function withSeededRandom(seed, fn) {
+      const orig = Math.random;
+      Math.random = makeSeededRng(seed);
+      try { return fn(); }
+      finally { Math.random = orig; }
+    }
+    function dailyPlayedKey(date = new Date()) {
+      return 'cengoraDailyPlayed_' + dailyKey(date);
+    }
+    function hasPlayedDaily(date = new Date()) {
+      try { return localStorage.getItem(dailyPlayedKey(date)) === '1'; } catch (_) { return false; }
+    }
+    function markDailyPlayed(date = new Date()) {
+      try { localStorage.setItem(dailyPlayedKey(date), '1'); } catch (_) {}
+    }
+    function updateDailyCard() {
+      const card = document.getElementById('daily-card');
+      const sub = document.getElementById('daily-card-sub');
+      const pill = document.getElementById('daily-card-pill');
+      if (!card) return;
+      if (!FEATURE_DAILY) {
+        card.onclick = () => showToast('Günün Bulmacası yakında yayında.');
+        card.title = 'Günün Bulmacası yakında';
+        if (sub) sub.textContent = 'Yeni bulmaca yakında';
+        if (pill) { pill.textContent = 'YAKINDA'; pill.classList.add('soon-pill'); }
+        return;
+      }
+      const played = hasPlayedDaily();
+      if (sub) sub.textContent = played ? 'Bugünün bulmacasını oynadın, tekrar deneyebilirsin' : 'Herkes için aynı bulmaca';
+      if (pill) { pill.textContent = played ? 'TEKRAR' : 'OYNA'; pill.classList.remove('soon-pill'); }
+      card.title = played ? 'Günün Bulmacasını tekrar oyna' : 'Günün Bulmacasını oyna';
+    }
+    function startDailyGame() {
+      if (!FEATURE_DAILY) { showToast('Günün Bulmacası yakında yayında.'); return; }
+      closeHomeModals();
+      if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
+      gameMode = 'ai';
+      isDailyGame = true;
+      const cat = 'hepsi';
+      CengoraProfile.data.selectedCategory = cat;
+      selectedCategory = cat;
+      syncCategoryChips(cat);
+      const seed = dailySeed();
+      const ok = withSeededRandom(seed, () => startNewDynamicGame());
+      if (ok) {
+        markDailyPlayed();
+        updateDailyCard();
+        showToast('Günün Bulmacası hazır! Herkes için aynı bulmaca.');
+      } else {
+        isDailyGame = false;
+      }
     }
 
     const SEASONAL_CLUES = CENGORA_ANSWERS.seasonalClues;
@@ -5516,6 +5576,8 @@
       if (welcome) welcome.classList.remove('active');
       document.getElementById('game-screen').classList.remove('active');
       document.getElementById('home-screen').classList.add('active');
+      isDailyGame = false;
+      updateDailyCard();
       updateLevelBadge();
       refreshHomeLeaderboardPreview();
       lucide.createIcons();
@@ -5637,6 +5699,7 @@
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       gameMode = mode === 'friend' ? 'friend' : 'ai';
+      isDailyGame = false;
       // Seçilen kategori affiniteti puanlamaya ve kelime havuzuna yansıtır.
       const cat = normalizeCategory(category);
       CengoraProfile.data.selectedCategory = cat;
@@ -5746,6 +5809,7 @@
         if (target.uid === uid) throw new Error('Kendini davet edemezsin.');
         gameMode = 'friend';
         friendSeat = 'host';
+        isDailyGame = false;
         if (!startNewDynamicGame()) throw new Error('Bulmaca hazırlanamadı; tekrar dene.');
         return CengoraMatch.create(friendSnapshot()).then(code => {
           friendMatchCode = code;
@@ -5834,6 +5898,7 @@
 
       gameMode = 'friend';
       friendSeat = 'host';
+      isDailyGame = false;
       if (!startNewDynamicGame()) {
         if (btn) btn.disabled = false;
         showToast('Bulmaca hazırlanamadı; tekrar dene.');
@@ -6239,6 +6304,7 @@
     document.getElementById('player-name').textContent = CengoraProfile.data.name || 'SEN';
     refreshHomeLeaderboardPreview();
     syncCategoryChips(selectedCategory);
+    updateDailyCard();
     initWelcome();
     lucide.createIcons();
   </script>
@@ -6266,16 +6332,16 @@
           return;
         }
         btn.disabled = false;
-        btn.title = 'Gmail ile bağlanırken tarayıcı bir güvenlik penceresi açar; izin verip geri dön.';
+        btn.title = 'Gmail: tarayıcıda açılan pencerede izin verin.';
         if (!s.uid) {
           btn.textContent = 'Misafir girişi';
           note.textContent = 'Misafir olarak oyna; skorlar kaydedilir.';
         } else if (!s.emailVerified) {
           btn.textContent = 'Gmail ile bağlan';
-          note.textContent = 'Misafir oyuncu • bağlanmak için açılan pencerede izin ver, sonra geri dön.';
+          note.textContent = 'Misafir • açılan pencerede izin verin, sonra geri dönün.';
         } else {
           btn.textContent = 'Çıkış yap';
-          note.textContent = 'Google hesabı bağlı' + (s.name ? ' • ' + s.name : '') + '.';
+          note.textContent = 'Google bağlı' + (s.name ? ' • ' + s.name : '') + '.';
         }
       }
 
