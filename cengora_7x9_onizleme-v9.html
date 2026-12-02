@@ -5637,18 +5637,27 @@
       openLevelInfo();
     }
 
+    function resetFriendSession() {
+      if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
+      friendSeat = null;
+      friendMatchCode = null;
+      friendLastVersion = 0;
+    }
+
     function gameOverRematch() {
       closeGameOver();
-      if (gameMode === 'friend') {
-        if (friendUnsub) { friendUnsub(); friendUnsub = null; }
-        if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
-        friendSeat = null;
-        friendMatchCode = null;
-        friendLastVersion = 0;
-        gameMode = 'ai';
-      }
+      const opp = friendOpponent && friendOpponent.uid ? { ...friendOpponent } : null;
+      resetFriendSession();
+      gameMode = 'ai';
       showHome();
       openFriendModal();
+      if (opp) {
+        setInviteStatus(`${opp.name || 'Rakip'} için rövanş odası hazırlanıyor…`);
+        createRematchInvite(opp);
+      } else {
+        showToast('Rövanş için arkadaşını yeniden davet et.');
+      }
     }
 
     /* Açılış ekranı: ~2.2 sn (azaltılmış harekette 1 sn) sonra otomatik geçer;
@@ -5724,6 +5733,7 @@
     let friendUnsub = null;
     let friendInviteUnsub = null;
     let friendLastVersion = 0;
+    let friendOpponent = null;    // { uid, name } - rövanş/davet akışı için
 
     function otherSeat(seat) { return seat === 'host' ? 'guest' : 'host'; }
 
@@ -5815,23 +5825,52 @@
       fb.findUserByName(name).then(target => {
         if (!target) throw new Error('Bu adla bir oyuncu bulunamadı.');
         if (target.uid === uid) throw new Error('Kendini davet edemezsin.');
-        gameMode = 'friend';
-        friendSeat = 'host';
-        isDailyGame = false;
-        if (!startNewDynamicGame()) throw new Error('Bulmaca hazırlanamadı; tekrar dene.');
-        return CengoraMatch.create(friendSnapshot()).then(code => {
-          friendMatchCode = code;
-          friendLastVersion = 0;
-          watchFriendMatch(code);
-          return fb.sendInvite(name, code, target.uid).then(() => ({ code, to: target }));
-        });
+        return createFriendInviteForTarget(target, btn);
+      }).catch(err => {
+        if (btn) btn.disabled = false;
+        const msg = err && err.message ? err.message : 'Davet gönderilemedi.';
+        setInviteStatus(msg);
+        showToast(msg);
+      });
+    }
+
+    function createFriendInviteForTarget(target, btn) {
+      const fb = window.CengoraFirebase;
+      gameMode = 'friend';
+      friendSeat = 'host';
+      isDailyGame = false;
+      if (!startNewDynamicGame()) throw new Error('Bulmaca hazırlanamadı; tekrar dene.');
+      return CengoraMatch.create(friendSnapshot()).then(code => {
+        friendMatchCode = code;
+        friendLastVersion = 0;
+        friendOpponent = { uid: target.uid, name: target.name || 'OYUNCU' };
+        watchFriendMatch(code);
+        return fb.sendInvite(target.name, code, target.uid).then(() => ({ code, to: target }));
       }).then(result => {
         if (btn) btn.disabled = false;
         setInviteStatus(`${result.to.name} davet edildi. Kod: ${result.code}`);
         showToast(`${result.to.name} davet edildi.`);
+        return result;
       }).catch(err => {
         if (btn) btn.disabled = false;
-        const msg = err && err.message ? err.message : 'Davet gönderilemedi.';
+        throw err;
+      });
+    }
+
+    function createRematchInvite(opponent) {
+      const fb = window.CengoraFirebase;
+      const uid = fb && fb.status().uid;
+      if (!opponent || !opponent.uid) { showToast('Rövanş için rakip bilgisi yok.'); return; }
+      if (!uid || !fb.sendInvite || !window.CengoraMatch || !window.CengoraMatch.hazir()) {
+        showToast('Firebase bağlantısı hazırlanıyor; birazdan tekrar dene.');
+        return;
+      }
+      createFriendInviteForTarget(opponent, null).then(result => {
+        switchFriendTab('name');
+        setInviteStatus(`${result.to.name} için rövanş daveti gönderildi. Kod: ${result.code}`);
+        showToast(`${result.to.name} rövanş daveti gönderildi.`);
+      }).catch(err => {
+        const msg = err && err.message ? err.message : 'Rövanş daveti gönderilemedi.';
         setInviteStatus(msg);
         showToast(msg);
       });
@@ -5872,6 +5911,9 @@
       const fb = window.CengoraFirebase;
       if (!invite || !invite.code) return;
       setInviteStatus('Davet kabul ediliyor…');
+      if (invite.fromUid || invite.fromName) {
+        friendOpponent = { uid: invite.fromUid || null, name: invite.fromName || 'OYUNCU' };
+      }
       const done = fb && fb.acceptInvite ? fb.acceptInvite(invite.id).catch(() => {}) : Promise.resolve();
       done.then(() => joinMatchByCode(invite.code, invite.fromName));
     }
@@ -6134,6 +6176,11 @@
         if (err) { showToast('Maç bağlantısı koptu.'); return; }
         if (!match) { showToast('Maç bulunamadı.'); return; }
         const uid = window.CengoraFirebase ? CengoraFirebase.status().uid : null;
+        const oppUid = friendSeat === 'host' ? match.guestUid : match.hostUid;
+        if (oppUid && (!friendOpponent || friendOpponent.uid !== oppUid)) {
+          if (!friendOpponent) friendOpponent = { uid: oppUid, name: 'ARKADAŞ' };
+          else friendOpponent.uid = oppUid;
+        }
         if (match.lastWriter && match.lastWriter === uid) return;   // kendi yankımız
         if (match.version <= friendLastVersion) return;
         friendLastVersion = match.version;
@@ -6151,7 +6198,7 @@
           showGame();
           showToast('Arkadaşın katıldı, maç başladı!');
         } else if (!match.state.gameOver) {
-          showToast('Arkadaşının hamlesi geldi, sıra sende.');
+          showToast(turn === 'player' ? 'Arkadaşının hamlesi geldi, sıra sende.' : 'Maç durumu güncellendi.');
         }
       });
     }
