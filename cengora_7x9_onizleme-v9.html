@@ -5639,6 +5639,14 @@
 
     function gameOverRematch() {
       closeGameOver();
+      if (gameMode === 'friend') {
+        if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+        if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
+        friendSeat = null;
+        friendMatchCode = null;
+        friendLastVersion = 0;
+        gameMode = 'ai';
+      }
       showHome();
       openFriendModal();
     }
@@ -5939,6 +5947,7 @@
         friendSeat = 'guest';
         friendMatchCode = code;
         gameMode = 'friend';
+        isDailyGame = false;
         friendLastVersion = match.version || 0;
         watchFriendMatch(code);
         if (match.state) applyFriendSnapshot(match.state);
