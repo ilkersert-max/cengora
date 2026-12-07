@@ -910,6 +910,14 @@
       width: 100%;
     }
 
+    /* Sıra rakipteyken raf pasif: soluk, gri ve tıklanamaz. */
+    .rack-tiles.rack-passive {
+      filter: grayscale(0.75) brightness(0.72);
+      opacity: 0.55;
+      pointer-events: none;
+      cursor: default;
+    }
+
     .rack-tile {
       width: 46px;
       height: 46px;
@@ -4768,6 +4776,7 @@
 
     function renderRack() {
       const rackEl = document.getElementById('rack-container');
+      rackEl.classList.toggle('rack-passive', turn !== 'player' || gameOver);
       rackEl.innerHTML = '';
       rackTiles.forEach(tile => {
         if (tile.used) return;
@@ -5664,6 +5673,13 @@
       document.getElementById('btn-pass').disabled = disabled;
       document.getElementById('btn-hint').disabled = disabled;
       document.getElementById('btn-confirm').disabled = disabled || !hasPendingMove();
+
+      const rackEl = document.getElementById('rack-container');
+      if (rackEl) {
+        rackEl.classList.toggle('rack-passive', disabled);
+        rackEl.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+        if (disabled) selectedRackId = null;
+      }
 
       if (turn === 'player') {
         pCard.classList.add('active-turn');
