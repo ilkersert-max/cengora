@@ -53,6 +53,7 @@
       --home-font: var(--body-font);
       /* Kapak görselinin tek referans noktası (kırpılmış hero + bulanık arka plan) */
       --art-hero: url('cengora-hero.jpg');
+      --art-hero-banner: url('cengora-banner.jpg?v=2');
       --art-bg: url('cengora-bg.jpg');
       /* Oyuncu & Rakip Kilit Renkleri */
       --player-lock-bg: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
@@ -846,6 +847,22 @@
       100% { transform: scale(1); opacity: 1; }
     }
 
+    @keyframes tileDrop {
+      0% { transform: scale(0.72) translateY(-10px); opacity: 0.72; }
+      62% { transform: scale(1.08) translateY(0); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    @keyframes tileLock {
+      0% { transform: scale(1); filter: brightness(1); }
+      35% { transform: scale(1.14); filter: brightness(1.25); box-shadow: 0 0 0 3px rgba(255, 224, 130, 0.55), 0 4px 8px rgba(0, 0, 0, 0.35); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    .placed-tile.just-placed { animation: tileDrop 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+    .placed-tile.just-locked { animation: tileLock 260ms ease-out; }
+    .placed-tile.just-placed.just-locked { animation: tileDrop 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2), tileLock 260ms ease-out; }
+
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       25% { transform: translateX(-3px); }
@@ -1341,6 +1358,9 @@
       pointer-events: none;
     }
 
+    /* Ana ekranda hero zaten aynı görseli gösteriyor; ekstra bulanık katman
+       üst üste binme hissi yarattığı için kapalı. Oyun ekranı hafif kalsın. */
+    #home-screen::before { content: none; }
     #game-screen::before { opacity: 0.22; }
     /* Ekran kabı içerik kadar genişlemesin; aksi hâlde 390px telefon
        görünümünde tahta yatay taşar ve mobil tarayıcı yeniden ölçekler. */
@@ -1461,6 +1481,52 @@
       color: var(--mute);
     }
 
+    /* Açılış mesajı: logo kartı ile ilerleme çubuğu arasında, gerçek metin. */
+    .splash-pitch {
+      position: relative;
+      z-index: 1;
+      margin: -4px 0 2px;
+      width: min(92%, 440px);
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 8px;
+      padding: 8px 16px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 201, 60, 0.45);
+      background: rgba(20, 32, 79, 0.85);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      font: 600 clamp(0.78rem, 3.4vw, 0.95rem)/1.3 var(--home-font);
+      color: #F6E7C1;
+      text-align: center;
+    }
+
+    .splash-pitch .pitch-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .splash-pitch svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+      color: #FFC93C;
+      stroke-width: 2.2;
+    }
+
+    .splash-pitch b {
+      color: #FFC93C;
+      font-size: 1em;
+      line-height: 1;
+    }
+
+    @media (max-width: 360px) {
+      .splash-pitch { padding: 8px 12px; gap: 4px 6px; }
+    }
+
     .splash-foot {
       position: relative;
       z-index: 1;
@@ -1517,14 +1583,29 @@
       }
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      #welcome-screen.splash-running .splash-pitch {
+        animation: splashPitchIn 300ms 350ms ease-out both;
+      }
+
+      @keyframes splashPitchIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #welcome-screen.splash-running .splash-fill { animation: none; width: 100%; }
       #welcome-screen.splash-running .welcome-art-frame,
       #welcome-screen.splash-running .welcome-art-frame::after { animation: none; }
+      #welcome-screen.splash-running .splash-pitch { animation: none; opacity: 1; transform: none; }
       /* Hareket azaltma tercihinde tüm süslemeler durur. */
       .home-hero,
       .play-now,
-      .placed-tile.wrong { animation: none !important; }
+      .placed-tile,
+      .placed-tile.wrong,
+      .placed-tile.just-placed,
+      .placed-tile.just-locked { animation: none !important; }
     }
 
     .welcome-copy {
@@ -1670,16 +1751,15 @@
     .xp-track { height: 7px; }
     .xp-fill { background: linear-gradient(90deg, #f5b81c, #ffe082); }
 
-    /* Hero: görsel tamamen görünür (contain), yan boşlukları bulanık zemin doldurur. */
+    /* Hero: görsel tamamen görünür (contain); tek katman, üst üste binme yok. */
     .home-hero {
       flex: 0 0 auto;
       width: 100%;
-      height: clamp(120px, calc(var(--app-vh) * 20), 200px);
+      aspect-ratio: 1600 / 656;
+      max-height: calc(var(--app-vh) * 22);
       border-radius: 18px;
       border: 3px solid var(--board-gold);
-      background:
-        var(--art-hero) center / contain no-repeat,
-        var(--art-bg) center / cover no-repeat;
+      background: var(--art-hero-banner) center / cover no-repeat;
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.25);
       transition: transform 160ms ease;
     }
@@ -1980,6 +2060,8 @@
     }
 
     .top-bag-count b { font-size: 1rem; color: #ffe082; text-shadow: 0 0 4px rgba(0,0,0,0.5); }
+    .top-bag-count.is-empty { border-color: rgba(255,255,255,0.35); opacity: 0.92; }
+    .top-bag-count.is-empty b { color: #fff3c4; }
     .home-icon-btn { padding: 2px 5px; }
 
     /* ---- Dikey, tek kolon, tam ekran, scroll yok ---- */
@@ -2052,6 +2134,13 @@
     <div class="welcome-art">
       <div class="welcome-art-frame" role="img" aria-label="Çengora logosu ve sloganı"></div>
     </div>
+    <p class="splash-pitch" aria-label="Çengel bulmaca artı kelime oyunu eşittir eşsiz oyun deneyimi">
+      <span class="pitch-item"><i data-lucide="book-open" aria-hidden="true"></i>Çengel Bulmaca</span>
+      <b aria-hidden="true">+</b>
+      <span class="pitch-item"><i data-lucide="type" aria-hidden="true"></i>Kelime Oyunu</span>
+      <b aria-hidden="true">=</b>
+      <span class="pitch-item pitch-win"><i data-lucide="trophy" aria-hidden="true"></i>Eşsiz Oyun Deneyimi</span>
+    </p>
     <div class="splash-progress" aria-hidden="true">
       <div class="splash-track"><div class="splash-fill"></div></div>
       <span>Harfler yükleniyor…</span>
@@ -2083,7 +2172,7 @@
     </div>
     <div class="xp-track sr-only"><div class="xp-fill" id="home-xp-fill"></div></div>
 
-    <div class="home-hero" role="img" aria-label="Çengora"></div>
+    <div class="home-hero" role="img" aria-label="Çengora: Soruyu çöz, harfinle kazan!"></div>
 
     <button class="home-card play-now" type="button" onclick="autoMatch()" title="Rastgele rakip bul, yoksa bot ile oyna">
       <span class="hc-icon play-icon"><i data-lucide="play"></i></span>
@@ -2188,7 +2277,7 @@
       <div class="brand-center">
         <div class="brand-logo">ÇENGORA</div>
         <div class="mini-controls">
-          <span class="top-bag-count" title="Torbada kalan harf sayısı">Kalan: <b id="bag-count">0</b></span>
+          <span class="top-bag-count" title="Torbada kalan harf sayısı">Torba: <b id="bag-count">0</b></span>
           <button class="mini-btn home-icon-btn" onclick="askExitGame()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
             <i data-lucide="home" style="width:11px;height:11px;"></i>
           </button>
@@ -4003,6 +4092,7 @@
       rivalBagSwapsRemaining = 2;
       rivalBlindTradeRemaining = 1;
       gameOver = false;
+      bagEmptyNotified = false;
       clearMoveNotice();
       decoyBag = [];
       aiRackTiles = [];
@@ -4429,13 +4519,21 @@
     }
 
     // Torbada kalan: henüz dağıtılmamış harfler (raftaki taşlar düşülür).
+    let bagEmptyNotified = false;
     function updateBagCount() {
       const el = document.getElementById('bag-count');
       if (!el) return;
       const poolSize = getRemainingPool().length;
       const inRacks = rackTiles.filter(t => !t.used).length
         + aiRackTiles.filter(t => !t.used).length;
-      el.textContent = String(Math.max(0, poolSize - inRacks));
+      const remaining = Math.max(0, poolSize - inRacks);
+      el.textContent = String(remaining);
+      const pill = el.parentElement;
+      if (pill) pill.classList.toggle('is-empty', remaining === 0);
+      if (remaining === 0 && !bagEmptyNotified && !gameOver && currentPuzzle) {
+        bagEmptyNotified = true;
+        showToast('Torba bitti! Tahtadaki harflerle devam ediliyor.');
+      }
     }
 
     function renderAiRack() {
@@ -4655,6 +4753,7 @@
       cell.placedChar = tile.char;
       cell.tileId = tile.id;
       cell.wrong = false;
+      cell.justPlaced = true;
       tile.used = true;
       turnPlacedTileIds.add(tile.id);
       swappedTileIds.delete(tile.id);
@@ -4865,12 +4964,26 @@
           lockClass = cell.given ? 'given-tile'
             : (cell.lockedBy === 'ai' ? 'locked-ai' : 'locked-player');
         }
-        tileDiv.className = `placed-tile ${lockClass} ${cell.wrong ? 'wrong' : ''}`;
+        const motion = [];
+        if (cell.justPlaced) motion.push('just-placed');
+        if (cell.justLocked && cell.locked && !cell.given) motion.push('just-locked');
+        tileDiv.className = `placed-tile ${lockClass} ${cell.wrong ? 'wrong' : ''} ${motion.join(' ')}`.trim();
         const basePts = harfPuani(cell.placedChar);
         const letterFactor = getMultiplierFactor(cell.multiplier, 'letter');
         const ptsLabel = letterFactor > 1 ? `${basePts}×${letterFactor}` : String(basePts);
         tileDiv.innerHTML = `${cell.placedChar}<span class="t-pts">${ptsLabel}</span>`;
         cell.el.appendChild(tileDiv);
+        if (cell.justPlaced || cell.justLocked) {
+          const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const clearMotion = () => tileDiv.classList.remove('just-placed', 'just-locked');
+          if (reducedMotion) {
+            clearMotion();
+          } else {
+            tileDiv.addEventListener('animationend', clearMotion, { once: true });
+          }
+          cell.justPlaced = false;
+          cell.justLocked = false;
+        }
       } else {
         // Yalnızca aktif kelimedeki boş karelerde görünen küçük doluluk işareti.
         const plus = document.createElement('span');
@@ -5137,6 +5250,7 @@
           cell.locked = true;
           cell.lockedBy = 'player';
           cell.wrong = false;
+          cell.justLocked = true;
           renderLetterCell(cell);
         } else {
           cell.wrong = true;
@@ -5210,6 +5324,8 @@
       targetCell.locked = true;
       targetCell.lockedBy = 'player';
       targetCell.wrong = false;
+      targetCell.justPlaced = true;
+      targetCell.justLocked = true;
       targetCell.words.forEach(w => { w.hadMistakeOrHint = true; });
 
       // Puanlama solved işareti konmadan önce yapılır; ipucu bedeli ve
@@ -5428,11 +5544,13 @@
           chosen.map(cell => ({ cell, letter: cell.expected }))
         );
 
-        chosen.forEach(cell => {
+        chosen.forEach((cell, i) => {
           cell.placedChar = cell.expected;
           cell.locked = true;
           cell.lockedBy = 'ai';
           cell.wrong = false;
+          cell.justPlaced = true;
+          cell.justLocked = true;
           renderLetterCell(cell);
         });
 
