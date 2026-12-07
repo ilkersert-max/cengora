@@ -2550,16 +2550,10 @@
       }));
     ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...EXPANDED_DICT_POOL];
 
+    // Excel seçkisi (xlsxCuratedPool) ve yeni düzen havuzu kaldırıldı:
+    // kelimelerin çoğu zaten sözlükte; tek kaynak sözlük (S1).
     const XLSX_ONE_LETTER_POOL = CENGORA_ANSWERS.xlsxOneLetterPool;
-    const XLSX_CURATED_POOL = CENGORA_ANSWERS.xlsxCuratedPool
-      .map(([answer, text], i) => ({
-        id: 'xlsx_' + i, answer: trUpper(answer), text,
-        category: 'genel_kultur', type: 'clue'
-      }));
-    ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...XLSX_ONE_LETTER_POOL, ...XLSX_CURATED_POOL];
-
-    const NEW_LAYOUT_POOL = CENGORA_ANSWERS.newLayoutPool;
-    ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...NEW_LAYOUT_POOL];
+    ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...XLSX_ONE_LETTER_POOL];
 
     /* =========================================================================
        2. ARKA PLAN İLGİ ALANI PROFİLLEME & SEVİYE ALTYAPISI
