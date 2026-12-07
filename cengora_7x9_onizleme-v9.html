@@ -2638,7 +2638,8 @@
         },
         rewardedInterestUnlocked: false,
         thematicClues: true,
-        magnets: []
+        magnets: [],
+        dailyTargetToday: null
       },
       load() {
         try {
@@ -2671,7 +2672,8 @@
           },
           rewardedInterestUnlocked: false,
           thematicClues: true,
-          magnets: []
+          magnets: [],
+          dailyTargetToday: null
         };
         this.save();
         updateLevelBadge();
@@ -2855,10 +2857,12 @@
       try { localStorage.setItem(dailyPlayedKey(date), '1'); } catch (_) {}
     }
     /* Günün hedef kelimesi + magnet ödülü: hedef günün bulmacasından
-       deterministik seçilir (4-7 harf); oyuncu tamamlayınca gün başına
-       tek magnet verilir (+100 XP ustalık katkısı, oyun avantajı yok). */
+       deterministik seçilir (4-7 harf) ve oyuncuya açıkça gösterilir;
+       oyuncu tamamlayınca gün başına tek magnet (+100 XP) ve ilk
+       tamamlama bonusu (+25 puan) verilir. */
     const FEATURE_DAILY_TARGET = true;
     const DAILY_MAGNET_XP = 100;
+    const DAILY_TARGET_BONUS = 25;
     let dailyTarget = null;
     function pickDailyTarget() {
       if (!currentPuzzle || !Array.isArray(currentPuzzle.words)) return null;
@@ -2873,6 +2877,19 @@
       const list = CengoraProfile.data.magnets || [];
       return list.some(m => m && m.date === dailyKey());
     }
+    function rememberDailyTargetToday() {
+      if (!dailyTarget || typeof CengoraProfile === 'undefined') return;
+      const rec = { date: dailyKey(), answer: dailyTarget.answer, len: dailyTarget.length };
+      const cur = CengoraProfile.data.dailyTargetToday;
+      if (!cur || cur.date !== rec.date || cur.answer !== rec.answer) {
+        CengoraProfile.data.dailyTargetToday = rec;
+        CengoraProfile.save();
+      }
+    }
+    function storedDailyTargetToday() {
+      const rec = CengoraProfile.data.dailyTargetToday;
+      return rec && rec.date === dailyKey() && rec.answer ? rec : null;
+    }
     function awardDailyMagnetIfNeeded(completedWords) {
       if (!FEATURE_DAILY_TARGET || !isDailyGame || !dailyTarget) return;
       if (!Array.isArray(CengoraProfile.data.magnets)) CengoraProfile.data.magnets = [];
@@ -2883,7 +2900,8 @@
       list.unshift({ date: dailyKey(), answer: dailyTarget.answer, len: dailyTarget.length });
       CengoraProfile.data.magnets = list.slice(0, 366);
       CengoraProfile.addXp(DAILY_MAGNET_XP);
-      showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet kazandın 🧲 +${DAILY_MAGNET_XP} XP`);
+      applyScoreDelta('player', DAILY_TARGET_BONUS, { breakdown: `Günün hedefi bonusu +${DAILY_TARGET_BONUS}` });
+      showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet 🧲 +${DAILY_MAGNET_XP} XP ve ilk tamamlama bonusu +${DAILY_TARGET_BONUS} puan`);
       playSound('win');
       if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
       updateDailyCard();
@@ -2902,7 +2920,9 @@
       }
       const played = hasPlayedDaily();
       const foundToday = FEATURE_DAILY_TARGET && dailyTargetFoundToday();
+      const storedTarget = FEATURE_DAILY_TARGET ? storedDailyTargetToday() : null;
       if (sub) sub.textContent = foundToday ? 'Hedef tamam 🧲 magneti kazandın'
+        : storedTarget ? `🎯 Hedef kelime: ${storedTarget.answer}`
         : played ? 'Bugünün bulmacasını oynadın, tekrar deneyebilirsin'
         : 'Herkes için aynı bulmaca';
       if (pill) { pill.textContent = played ? 'TEKRAR' : 'OYNA'; pill.classList.remove('soon-pill'); }
@@ -2924,11 +2944,13 @@
       if (ok) {
         markDailyPlayed();
         dailyTarget = FEATURE_DAILY_TARGET ? pickDailyTarget() : null;
+        rememberDailyTargetToday();
         updateDailyCard();
+        showGame();
         if (dailyTarget && !dailyTargetFoundToday()) {
-          showToast(`Günün Bulmacası hazır! 🎯 Hedef: ${dailyTarget.length} harfli bir kelimeyi tamamla.`);
+          showToast(`Günün Bulmacası hazır! 🎯 Hedef kelime: ${dailyTarget.answer}`);
         } else if (dailyTarget) {
-          showToast('Günün Bulmacası hazır! Hedef magnetin çoktan kazanıldı 🧲');
+          showToast(`Günün Bulmacası hazır! 🎯 Hedef ${dailyTarget.answer} — magnetin çoktan kazanıldı 🧲`);
         } else {
           showToast('Günün Bulmacası hazır! Herkes için aynı bulmaca.');
         }
@@ -5146,7 +5168,7 @@
       const isDailyTargetWord = FEATURE_DAILY_TARGET && dailyTarget && !dailyTargetFoundToday()
         && trUpper(activeWord.answer) === dailyTarget.answer;
       document.getElementById('clue-len').textContent = isDailyTargetWord
-        ? `🎯 Hedef • ${lenText}` : lenText;
+        ? `🎯 Hedef: ${dailyTarget.answer}` : lenText;
 
       for (const p of getPlayableCells(activeWord)) {
         const t = cellMap[`${p.r},${p.c}`];
@@ -6359,6 +6381,7 @@
         turn = s.turn === 'ai' ? 'ai' : 'player';
         gameOver = false;
         dailyTarget = (isDailyGame && FEATURE_DAILY_TARGET) ? pickDailyTarget() : null;
+        if (isDailyGame) rememberDailyTargetToday();
         saveGame();
         renderRack();
         renderAiRack();
