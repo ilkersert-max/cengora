@@ -219,6 +219,27 @@
       gap: 3px;
     }
 
+    /* Sıra göstergesi (arkadaş maçı): kimin oynayacağı tek bakışta belli olur. */
+    .turn-strip {
+      flex: 0 0 auto;
+      text-align: center;
+      font: 800 0.8rem var(--home-font);
+      padding: 5px 10px;
+      border-radius: 9px;
+      border: 1.5px solid transparent;
+      letter-spacing: 0.2px;
+    }
+    .turn-strip.mine {
+      background: rgba(34, 97, 48, 0.9);
+      border-color: rgba(255, 201, 60, 0.75);
+      color: #eaffea;
+    }
+    .turn-strip.theirs {
+      background: rgba(20, 32, 79, 0.75);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--mute);
+    }
+
     /* Aktif Soru Şeridi */
     #active-clue-banner {
       flex: 0 0 auto;
@@ -2312,6 +2333,8 @@
       </div>
     </div>
 
+    <div id="turn-strip" class="turn-strip" style="display:none" role="status"></div>
+
     <!-- Aktif Soru Bandı -->
     <div id="active-clue-banner">
       <span id="theme-badge" style="display:none" title="Günün teması"></span>
@@ -2582,7 +2605,8 @@
     let selectedCategory = 'hepsi';
     try { localStorage.removeItem('cengoraSelectedCategory'); } catch (_) { /* depolama kapalı olabilir */ }
 
-    let ACTIVE_QUESTION_POOL = [...CENGORA_ANSWERS.activePool];
+    // Aktif havuz (activePool) kaldırıldı: tek kaynak sözlük.
+    let ACTIVE_QUESTION_POOL = [];
 
     const EXPANDED_DICT_POOL = CENGORA_DICTIONARY
       .filter(x => x && x.answer && x.clue)
@@ -2758,7 +2782,7 @@
        tekrar tekrar gelmemesi için her cevaba birden fazla soru metni tanımlı.
        Son kullanılanlar oturum içinde kuyrukla takip edilir; kalıcı depolama
        (localStorage) kullanılmaz. */
-    const FIXED_ANSWER_CLUES = CENGORA_ANSWERS.fixedAnswerClues;
+    const FIXED_ANSWER_CLUES = CENGORA_ANSWERS.fixedAnswerClues || {};
 
     /* Tematik ipucu katmanı: ızgara, cevaplar ve boşluk doldurma sabittir.
        Yalnızca soru metni; ay, mevsim ve özel gün etiketlerine göre öne çıkar. */
@@ -2968,7 +2992,7 @@
       }
     }
 
-    const SEASONAL_CLUES = CENGORA_ANSWERS.seasonalClues;
+    const SEASONAL_CLUES = CENGORA_ANSWERS.seasonalClues || {};
 
     /* Tek metin standardı: tüm ipuçları Türkçe büyük harfle gösterilir.
        Cevaplar, tag'ler ve boşluk doldurma desenleri (P_A, S_ KÖPRÜSÜ) aynı kalır. */
@@ -5653,6 +5677,17 @@
         : (turn === 'player' ? 'Bekliyor' : (gameMode === 'ai' ? 'Düşünüyor...' : 'Sıra onda'));
       if (pEl) pEl.textContent = moveNotice && moveNotice.recipient === 'player' ? moveNotice.text : playerBase;
       if (aEl) aEl.textContent = moveNotice && moveNotice.recipient === 'ai' ? moveNotice.text : aiBase;
+      const strip = document.getElementById('turn-strip');
+      if (strip) {
+        if (gameMode === 'friend' && !gameOver) {
+          strip.style.display = '';
+          strip.textContent = turn === 'player' ? '🟢 Sıra sende — rafın aktif' : '⏳ Sıra arkadaşta — rafın pasif';
+          strip.classList.toggle('mine', turn === 'player');
+          strip.classList.toggle('theirs', turn !== 'player');
+        } else {
+          strip.style.display = 'none';
+        }
+      }
     }
 
     function hasPendingMove() {
