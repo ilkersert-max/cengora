@@ -2040,6 +2040,23 @@
 
     .level-aff b { font-family: 'Fredoka', sans-serif; color: #ffe082; }
 
+    .magnet-title { margin: 2px 0 0; font: 800 0.85rem var(--home-font); color: #ffe082; }
+    .magnet-grid {
+      display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto;
+    }
+    .magnet-tile {
+      display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
+      min-width: 58px; padding: 5px 7px 4px; border-radius: 9px;
+      border: 2px solid rgba(255,255,255,0.65);
+      box-shadow: 0 3px 0 rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.45);
+      color: #fff; font-family: 'Fredoka', sans-serif; font-weight: 800; font-size: 0.72rem;
+      transform: rotate(-2deg);
+    }
+    .magnet-tile:nth-child(even) { transform: rotate(2deg); }
+    .magnet-tile small { font: 600 0.52rem var(--body-font); opacity: 0.85; }
+    .magnet-empty { font: 600 0.72rem var(--body-font); color: var(--mute); }
+    .magnet-note { font: 700 0.68rem var(--body-font); color: #cfe0ff; min-height: 1em; }
+
     /* Torbada kalan harfler — üstteki marka alanında */
     .top-bag-count {
       display: inline-flex;
@@ -2432,6 +2449,9 @@
       </div>
       <div class="xp-track"><div class="xp-fill" id="level-modal-fill"></div></div>
       <div class="level-grid" id="level-affinity"></div>
+      <h4 class="magnet-title">Magnet Koleksiyonun 🧲</h4>
+      <div class="magnet-grid" id="level-magnets"></div>
+      <div class="magnet-note" id="magnet-count"></div>
       <div class="lb-empty" style="padding:4px 0;">Temiz çözüm +25 XP · İpuçlu çözüm +10 XP</div>
       <button class="btn primary" onclick="document.getElementById('level-modal').classList.remove('open')">Kapat</button>
     </div>
@@ -2599,7 +2619,8 @@
           genel_kultur: 1
         },
         rewardedInterestUnlocked: false,
-        thematicClues: true
+        thematicClues: true,
+        magnets: []
       },
       load() {
         try {
@@ -2631,7 +2652,8 @@
             sanat: 1, edebiyat: 1, genel_kultur: 1
           },
           rewardedInterestUnlocked: false,
-          thematicClues: true
+          thematicClues: true,
+          magnets: []
         };
         this.save();
         updateLevelBadge();
@@ -2814,6 +2836,40 @@
     function markDailyPlayed(date = new Date()) {
       try { localStorage.setItem(dailyPlayedKey(date), '1'); } catch (_) {}
     }
+    /* Günün hedef kelimesi + magnet ödülü: hedef günün bulmacasından
+       deterministik seçilir (4-7 harf); oyuncu tamamlayınca gün başına
+       tek magnet verilir (+100 XP ustalık katkısı, oyun avantajı yok). */
+    const FEATURE_DAILY_TARGET = true;
+    const DAILY_MAGNET_XP = 100;
+    let dailyTarget = null;
+    function pickDailyTarget() {
+      if (!currentPuzzle || !Array.isArray(currentPuzzle.words)) return null;
+      const cands = [...new Set(currentPuzzle.words
+        .filter(w => w && w.answer && w.answer.length >= 4 && w.answer.length <= 7)
+        .map(w => trUpper(w.answer)))].sort();
+      if (!cands.length) return null;
+      const idx = dailyHash(dailyKey() + ':' + cands.join('|')) % cands.length;
+      return { answer: cands[idx], length: cands[idx].length };
+    }
+    function dailyTargetFoundToday() {
+      const list = CengoraProfile.data.magnets || [];
+      return list.some(m => m && m.date === dailyKey());
+    }
+    function awardDailyMagnetIfNeeded(completedWords) {
+      if (!FEATURE_DAILY_TARGET || !isDailyGame || !dailyTarget) return;
+      if (!Array.isArray(CengoraProfile.data.magnets)) CengoraProfile.data.magnets = [];
+      const list = CengoraProfile.data.magnets;
+      if (list.some(m => m && m.date === dailyKey())) return;
+      const hit = (completedWords || []).some(w => w && trUpper(w.answer) === dailyTarget.answer);
+      if (!hit) return;
+      list.unshift({ date: dailyKey(), answer: dailyTarget.answer, len: dailyTarget.length });
+      CengoraProfile.data.magnets = list.slice(0, 366);
+      CengoraProfile.addXp(DAILY_MAGNET_XP);
+      showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet kazandın 🧲 +${DAILY_MAGNET_XP} XP`);
+      playSound('win');
+      if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
+      updateDailyCard();
+    }
     function updateDailyCard() {
       const card = document.getElementById('daily-card');
       const sub = document.getElementById('daily-card-sub');
@@ -2827,7 +2883,10 @@
         return;
       }
       const played = hasPlayedDaily();
-      if (sub) sub.textContent = played ? 'Bugünün bulmacasını oynadın, tekrar deneyebilirsin' : 'Herkes için aynı bulmaca';
+      const foundToday = FEATURE_DAILY_TARGET && dailyTargetFoundToday();
+      if (sub) sub.textContent = foundToday ? 'Hedef tamam 🧲 magneti kazandın'
+        : played ? 'Bugünün bulmacasını oynadın, tekrar deneyebilirsin'
+        : 'Herkes için aynı bulmaca';
       if (pill) { pill.textContent = played ? 'TEKRAR' : 'OYNA'; pill.classList.remove('soon-pill'); }
       card.title = played ? 'Günün Bulmacasını tekrar oyna' : 'Günün Bulmacasını oyna';
     }
@@ -2846,10 +2905,18 @@
       const ok = withSeededRandom(seed, () => startNewDynamicGame());
       if (ok) {
         markDailyPlayed();
+        dailyTarget = FEATURE_DAILY_TARGET ? pickDailyTarget() : null;
         updateDailyCard();
-        showToast('Günün Bulmacası hazır! Herkes için aynı bulmaca.');
+        if (dailyTarget && !dailyTargetFoundToday()) {
+          showToast(`Günün Bulmacası hazır! 🎯 Hedef: ${dailyTarget.length} harfli bir kelimeyi tamamla.`);
+        } else if (dailyTarget) {
+          showToast('Günün Bulmacası hazır! Hedef magnetin çoktan kazanıldı 🧲');
+        } else {
+          showToast('Günün Bulmacası hazır! Herkes için aynı bulmaca.');
+        }
       } else {
         isDailyGame = false;
+        dailyTarget = null;
       }
     }
 
@@ -5052,9 +5119,13 @@
       }
       const crossIndex = isCross ? Math.max(0, wordIndexAtCell(activeWord, activeCell)) + 1 : 0;
       const playableCount = getPlayableIndices(activeWord).length;
-      document.getElementById('clue-len').textContent = isCross
+      const lenText = isCross
         ? `${playableCount} harf • ${crossIndex}. ortak`
         : `${playableCount} harf`;
+      const isDailyTargetWord = FEATURE_DAILY_TARGET && dailyTarget && !dailyTargetFoundToday()
+        && trUpper(activeWord.answer) === dailyTarget.answer;
+      document.getElementById('clue-len').textContent = isDailyTargetWord
+        ? `🎯 Hedef • ${lenText}` : lenText;
 
       for (const p of getPlayableCells(activeWord)) {
         const t = cellMap[`${p.r},${p.c}`];
@@ -5105,6 +5176,8 @@
           }
         }
       });
+
+      if (actor === 'player') awardDailyMagnetIfNeeded(words);
 
       if (activeWord && activeWord.solved) {
         const nextWord = currentPuzzle.words.find(w => !w.solved);
@@ -6455,6 +6528,37 @@
         row.append(name, value);
         grid.appendChild(row);
       });
+      const magGrid = document.getElementById('level-magnets');
+      const mags = CengoraProfile.data.magnets || [];
+      if (magGrid) {
+        magGrid.innerHTML = '';
+        const palette = ['#e63946', '#f77f00', '#2a9d8f', '#4361ee', '#7209b7', '#118ab2'];
+        if (!mags.length) {
+          const empty = document.createElement('span');
+          empty.className = 'magnet-empty';
+          empty.textContent = 'Henüz magnet yok — Günün Bulmacasında hedef kelimeyi tamamla!';
+          magGrid.appendChild(empty);
+        } else {
+          mags.slice(0, 30).forEach(m => {
+            const tile = document.createElement('span');
+            tile.className = 'magnet-tile';
+            tile.style.background = palette[dailyHash(m.date + m.answer) % palette.length];
+            tile.title = `${m.answer} • ${m.date}`;
+            const w = document.createElement('span');
+            w.textContent = m.answer;
+            const d = document.createElement('small');
+            d.textContent = String(m.date).slice(5);
+            tile.append(w, d);
+            magGrid.appendChild(tile);
+          });
+        }
+      }
+      const magCount = document.getElementById('magnet-count');
+      if (magCount) {
+        magCount.textContent = mags.length
+          ? `Toplam ${mags.length} magnet • ustalık yolunda +${mags.length * DAILY_MAGNET_XP} XP kazandın`
+          : '';
+      }
       document.getElementById('level-modal').classList.add('open');
     }
 
