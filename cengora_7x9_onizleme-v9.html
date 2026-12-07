@@ -5435,9 +5435,9 @@
       const pEl = document.getElementById('player-status-text');
       const aEl = document.getElementById('ai-status-text');
       const playerBase = gameOver ? 'Oyun bitti'
-        : (turn === 'player' ? 'Sıra sende' : (gameMode === 'ai' ? 'Bekliyor' : 'Sıra: Oyuncu 2'));
+        : (turn === 'player' ? 'Sıra sende' : 'Bekliyor');
       const aiBase = gameOver ? 'Oyun bitti'
-        : (turn === 'player' ? 'Bekliyor' : (gameMode === 'ai' ? 'Düşünüyor...' : 'Sıra: Oyuncu 2'));
+        : (turn === 'player' ? 'Bekliyor' : (gameMode === 'ai' ? 'Düşünüyor...' : 'Sıra onda'));
       if (pEl) pEl.textContent = moveNotice && moveNotice.recipient === 'player' ? moveNotice.text : playerBase;
       if (aEl) aEl.textContent = moveNotice && moveNotice.recipient === 'ai' ? moveNotice.text : aiBase;
     }
