@@ -6043,6 +6043,7 @@
        ARKADAŞ MAÇI — Firestore matches/{6 haneli kod} üzerinden sıra tabanlı senkron
        ========================================================================= */
     let friendSeat = null;        // 'host' | 'guest'
+    let friendRejoinPending = false; // yenileme sonrası ilk senkron bekleniyor
     let friendMatchCode = null;
     let friendUnsub = null;
     let friendInviteUnsub = null;
@@ -6464,16 +6465,19 @@
       gameMode = 'friend';
       isDailyGame = false;
       friendLastVersion = 0;
+      friendRejoinPending = true;
       watchFriendMatch(s.code);
       showToast('Maçına dönülüyor…');
       setTimeout(() => {
+        if (!friendRejoinPending) return; // ilk senkron geldi
+        friendRejoinPending = false;
         const g = document.getElementById('game-screen');
         if (!g || !g.classList.contains('active')) {
           clearFriendSessionStorage();
           updateResumeCards();
           showToast('Maç bulunamadı ya da sona erdi.');
         }
-      }, 7000);
+      }, 12000);
     }
     function exitGameToHome() {
       const modal = document.getElementById('exit-modal');
@@ -6662,18 +6666,29 @@
       friendMatchCode = code;
       friendUnsub = CengoraMatch.subscribe(code, (match, err) => {
         if (err) { showToast('Maç bağlantısı koptu.'); return; }
-        if (!match) { showToast('Maç bulunamadı.'); return; }
+        if (!match) { friendRejoinPending = false; showToast('Maç bulunamadı.'); return; }
         const uid = window.CengoraFirebase ? CengoraFirebase.status().uid : null;
         const oppUid = friendSeat === 'host' ? match.guestUid : match.hostUid;
         if (oppUid && (!friendOpponent || friendOpponent.uid !== oppUid)) {
           if (!friendOpponent) friendOpponent = { uid: oppUid, name: 'ARKADAŞ' };
           else friendOpponent.uid = oppUid;
         }
-        if (match.lastWriter && match.lastWriter === uid) return;   // kendi yankımız
-        if (match.version <= friendLastVersion) return;
+        // Yenileme sonrası ilk senkron: son yazan kendimiz olsak bile
+        // belgeyi uygula (yoksa "kendi yankım" filtresi geri dönüşü engeller).
+        const isRejoinSync = friendRejoinPending && !!match.state;
+        if (match.lastWriter && match.lastWriter === uid && !isRejoinSync) return;   // kendi yankımız
+        if (match.version <= friendLastVersion && !isRejoinSync) return;
         friendLastVersion = match.version;
+        if (isRejoinSync) friendRejoinPending = false;
 
         if (match.status === 'waiting') {
+          if (isRejoinSync) {
+            const codeEl = document.getElementById('friend-code');
+            if (codeEl) codeEl.textContent = match.code || friendMatchCode;
+            const box = document.getElementById('friend-code-box');
+            if (box) box.style.display = 'block';
+            document.getElementById('friend-modal')?.classList.add('open');
+          }
           setFriendStatus('Rakip bekleniyor…');
           return;
         }
