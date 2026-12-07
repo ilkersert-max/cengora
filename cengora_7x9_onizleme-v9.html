@@ -5592,6 +5592,9 @@
       document.getElementById('clue-label').textContent = resultText;
       document.getElementById('clue-len').textContent = 'Bitti';
       showGameOver(resultText);
+      // Arkadaş maçında bitiren hamlenin son durumu (skorlar + oyun bitti)
+      // rakibe de gönderilmeli; aksi halde rakip ekranı maç ortasında donar.
+      if (gameMode === 'friend') commitFriendMove();
       return true;
     }
 
