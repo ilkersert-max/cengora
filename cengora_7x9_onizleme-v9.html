@@ -3150,12 +3150,21 @@
         : fallback.length ? fallback
         : unique;
 
-      // Split karede 12, tek karede uzun açıklama tercih edilir. Uygun aday
-      // yoksa kırpma kaçınılmazdır; tam metin title/soru bandında kalır.
+      // Split karede önce TÜM kaynaklarda sığan (≤12) aday aranır; tema ve
+      // tazelik havuzu kısa adayı dışlayabilir. Hiç sığan yoksa en kısa metin
+      // seçilir (dinamik üretimde bu duruma uygunluk filtresi engel olur).
       let candidatesForCell = pool;
       if (isSplit) {
-        const fits = pool.filter(t => t.length <= 12);
-        if (fits.length) candidatesForCell = fits;
+        const fitsAll = unique.filter(t => t.length <= 12);
+        if (fitsAll.length) {
+          const freshFits = fitsAll.filter(isFresh);
+          const unusedFits = fitsAll.filter(t => !usedKeys.has(normClue(t)));
+          candidatesForCell = freshFits.length ? freshFits
+            : unusedFits.length ? unusedFits
+            : fitsAll;
+        } else {
+          candidatesForCell = [unique.reduce((a, b) => (a.length <= b.length ? a : b))];
+        }
       } else {
         const longs = pool.filter(t => t.length >= 13);
         if (longs.length) candidatesForCell = longs;
@@ -3384,6 +3393,22 @@
       const isSplit = !!(slot && slot.isSplit);
       // Split karede kısa alt metin, tek sorulu karede uzun açıklama kullanılır.
       const base = trUpper(isSplit ? (rec.alt || rec.clue) : rec.clue);
+      if (isSplit) {
+        // Split karede tema olsun olmasın önce sığan ipucu aranır.
+        const allHints = (rec.hints || []).map((h, i) => ({ text: trUpper(h.text), key: `${key}/${i}` }));
+        const fits = allHints.filter(h => h.text && h.text.length <= 12);
+        if (fits.length) {
+          const fresh = fits.filter(h => !usedKeys.has(h.key));
+          const pool = fresh.length ? fresh : fits;
+          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          usedKeys.add(chosen.key);
+          return { text: chosen.text, key: chosen.key };
+        }
+        if (base && base.length <= 12) return { text: base, key: `${key}/alt` };
+        const shortest = [base, trUpper(rec.clue || ''), ...allHints.map(h => h.text)]
+          .filter(Boolean).sort((a, b) => a.length - b.length)[0];
+        return { text: shortest || base, key: `${key}/shortest` };
+      }
       if (!theme) return { text: base, key: `${key}/${isSplit ? 'alt' : 'base'}` };
       const hints = (rec.hints || []).map((h, i) => {
         const hits = (h.tags || []).map(t => theme.tags.indexOf(t)).filter(idx => idx >= 0);
