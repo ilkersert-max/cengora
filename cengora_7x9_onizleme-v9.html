@@ -2205,32 +2205,7 @@
       <span class="hc-pill" id="daily-card-pill">OYNA</span>
     </button>
 
-    <div class="category-chips" role="group" aria-label="Kategori seçimi">
-      <button class="cat-chip" type="button" data-cat="hepsi" aria-pressed="true" onclick="updateCategorySelection('hepsi')"><span class="chip-label">Hepsi</span></button>
-      <button class="cat-chip" type="button" data-cat="iller" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('iller')"><span class="chip-label">İller</span><span class="chip-soon">Devamı yakında...</span></button>
-      <button class="cat-chip" type="button" data-cat="meshur" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('meshur')"><span class="chip-label">Meşhur</span><span class="chip-soon">Devamı yakında...</span></button>
-      <button class="cat-chip" type="button" data-cat="lezzet" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('lezzet')"><span class="chip-label">Lezzet</span><span class="chip-soon">Devamı yakında...</span></button>
-      <button class="cat-chip" type="button" data-cat="cografya" aria-pressed="false" onclick="updateCategorySelection('cografya')"><span class="chip-label">Coğrafya</span></button>
-      <button class="cat-chip" type="button" data-cat="tarih" aria-pressed="false" onclick="updateCategorySelection('tarih')"><span class="chip-label">Tarih</span></button>
-      <button class="cat-chip" type="button" data-cat="doga" aria-pressed="false" onclick="updateCategorySelection('doga')"><span class="chip-label">Doğa</span></button>
-      <button class="cat-chip" type="button" data-cat="edebiyat" aria-pressed="false" title="Devamı yakında..." onclick="updateCategorySelection('edebiyat')"><span class="chip-label">Edebiyat</span><span class="chip-soon">Devamı yakında...</span></button>
-      <button class="cat-chip" type="button" data-cat="bilim" aria-pressed="false" onclick="updateCategorySelection('bilim')"><span class="chip-label">Bilim</span></button>
-      <button class="cat-chip" type="button" data-cat="sanat" aria-pressed="false" onclick="updateCategorySelection('sanat')"><span class="chip-label">Sanat</span></button>
-    </div>
-    <!-- Oyun mantığı kategoriyi bu select'ten okur; çipler onu senkronize eder. -->
-    <select id="game-category" class="sr-only" tabindex="-1" aria-hidden="true"
-            onchange="updateCategorySelection(this.value)">
-      <option value="hepsi">Hepsi</option>
-      <option value="iller">İller</option>
-      <option value="meshur">Neyi Meşhur?</option>
-      <option value="lezzet">Lezzetler</option>
-      <option value="cografya">Coğrafya</option>
-      <option value="tarih">Tarih</option>
-      <option value="doga">Doğa</option>
-      <option value="edebiyat">Edebiyat</option>
-      <option value="bilim">Bilim</option>
-      <option value="sanat">Sanat</option>
-    </select>
+    <!-- Kategoriler kaldırıldı (A kararı): plaka/meşhur bilgisi ipucu varyantlarında (clueVariants) yaşamaya devam eder. -->
     <span id="home-lb-sub" class="sr-only">En iyi 5 skor</span>
 
     <details class="source-credits">
@@ -2545,9 +2520,9 @@
     const ALLOWED_ANSWERS = new Set(CENGORA_ANSWERS.allowedAnswers);
     const DICT_BY_ANSWER = new Map(CENGORA_DICTIONARY.map(x => [x.answer, x]));
 
-    // Kategori durumu tek kaynaktan yönetilir: selectedCategory.
-    // "Hepsi" kimliği 'hepsi'; eski 'genel_kultur' kaydı okunurken göç eder.
-    // 1-2 harfli yapı taşları her kategoride kalır.
+    // Kategori seçimi kaldırıldı; selectedCategory hep 'hepsi' kalır.
+    // (Üreteçteki kategori yolu uyku durumunda; istenirse geri açılabilir.)
+    // 1-2 harfli yapı taşları her zaman havuzdadır.
     const CATEGORY_IDS = new Set([
       'hepsi', 'iller', 'meshur', 'lezzet', 'cografya',
       'tarih', 'doga', 'edebiyat', 'bilim', 'sanat'
@@ -2557,16 +2532,9 @@
       const cat = value === 'genel_kultur' ? 'hepsi' : value;
       return CATEGORY_IDS.has(cat) ? cat : 'hepsi';
     }
+    // Kategoriler kaldırıldı: seçim hep 'hepsi'; eski kayıt temizlenir.
     let selectedCategory = 'hepsi';
-    try {
-      const savedCategory = localStorage.getItem('cengoraSelectedCategory');
-      if (savedCategory) {
-        selectedCategory = normalizeCategory(savedCategory);
-        if (savedCategory !== selectedCategory) {
-          localStorage.setItem('cengoraSelectedCategory', selectedCategory);
-        }
-      }
-    } catch (_) { /* depolama kapalı olabilir */ }
+    try { localStorage.removeItem('cengoraSelectedCategory'); } catch (_) { /* depolama kapalı olabilir */ }
 
     let ACTIVE_QUESTION_POOL = [...CENGORA_ANSWERS.activePool];
 
