@@ -2550,10 +2550,8 @@
       }));
     ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...EXPANDED_DICT_POOL];
 
-    // Excel seçkisi (xlsxCuratedPool) ve yeni düzen havuzu kaldırıldı:
-    // kelimelerin çoğu zaten sözlükte; tek kaynak sözlük (S1).
-    const XLSX_ONE_LETTER_POOL = CENGORA_ANSWERS.xlsxOneLetterPool;
-    ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...XLSX_ONE_LETTER_POOL];
+    // Tek kaynak sözlük: Excel seçkisi, yeni düzen ve 1 harf havuzları kaldırıldı.
+    // 1 harfli cevaplar (A,I,M,Y,R) artık sözlüğün kendi kayıtları.
 
     /* =========================================================================
        2. ARKA PLAN İLGİ ALANI PROFİLLEME & SEVİYE ALTYAPISI
@@ -2891,6 +2889,55 @@
       // Yalnızca "-ip/-ıp/-up/-üp" eylemsiz parçaları yarım sayılır; genel
       // tek kelime eki taraması "KADIN", "İSPANYA" gibi ipuçlarını elerdi.
       return /(?:IP|İP|UP|ÜP)$/u.test(t);
+    }
+
+    // Split (iki soruluk) kare şartı: ≤12 karakter ipucu adayı olan cevaplar.
+    // Adayı olmayan kelime split yuvaya yerleşmez; kırpık metin gösterilmez.
+    const SHORT_CLUE_ANSWERS = (() => {
+      const set = new Set();
+      const consider = (ans, texts) => {
+        const A = trUpper(ans || '');
+        if (!A) return;
+        for (const t of texts || []) {
+          const s = String(t || '').trim();
+          if (s && s.length <= 12) { set.add(A); return; }
+        }
+      };
+      ACTIVE_QUESTION_POOL.forEach(q => consider(q.answer, [q.text, q.altText]));
+      const variants = CENGORA_ANSWERS.clueVariants || {};
+      Object.keys(variants).forEach(k => {
+        const v = variants[k] || {};
+        consider(k, [...(v.short || []), ...(v.long || [])]);
+      });
+      Object.keys(FIXED_ANSWER_CLUES || {}).forEach(k => consider(k, FIXED_ANSWER_CLUES[k]));
+      Object.keys(SEASONAL_CLUES || {}).forEach(k => {
+        consider(k, (SEASONAL_CLUES[k] || []).map(i => i && i.text));
+      });
+      return set;
+    })();
+    function answerHasShortClue(ans) { return SHORT_CLUE_ANSWERS.has(trUpper(ans || '')); }
+
+    // Son oynanan cevapların tekrarı: aynı kelimeler üst üste gelmesin.
+    // Günlük bulmaca tohumla üretilir; orada bu filtre uygulanmaz.
+    function loadRecentAnswers() {
+      try {
+        const raw = localStorage.getItem('cengora_recent_answers_v1');
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr.map(x => trUpper(x)).filter(Boolean) : []);
+      } catch (_) { return new Set(); }
+    }
+    function saveRecentAnswers(answers) {
+      try {
+        const prev = [...loadRecentAnswers()];
+        const seen = new Set(prev);
+        const merged = [];
+        (answers || []).forEach(a => {
+          const A = trUpper(a || '');
+          if (A && !seen.has(A)) { merged.push(A); seen.add(A); }
+        });
+        const next = merged.concat(prev).slice(0, 150);
+        localStorage.setItem('cengora_recent_answers_v1', JSON.stringify(next));
+      } catch (_) { /* depolama kapalı olabilir */ }
     }
 
     function pickClueText(full, answer, matches, usedKeys, theme, slot) {
@@ -3322,11 +3369,13 @@
       // Tüm havuz kullanılır; örnekleme kesişim çözümlerini gereksiz yere
       // tıkanıyordu. MRV + alan daraltma 40 bin kayıtla da hızlı çalışır.
       const SAMPLE_LIMIT = 100000;
+      const recentAnswers = (typeof isDailyGame !== 'undefined' && isDailyGame) ? new Set() : loadRecentAnswers();
       const byLen = new Map();
       const imageByLen = new Map();
       const categoryByLen = new Map();
       items.forEach(w => {
         if (!w || !w.a || w.a.length < 1 || w.a.length > 8) return;
+        if (w.a.length > 1 && recentAnswers.has(w.a)) return;
         if (!byLen.has(w.a.length)) byLen.set(w.a.length, []);
         byLen.get(w.a.length).push(w);
         if (IMAGE_SOURCE_IDS.has(String(w.id))) {
@@ -3435,6 +3484,12 @@
             // diğer yuvalarda kesişim çözümünü güvence altına alır.
             ordered = categoryByLen.get(len) || [];
           }
+          if (slots[i].isSplit) {
+            // İki soruluk kare: kısa ipucu adayı olmayan kelime ve görsel
+            // ipucu buraya giremez; metin kırpılmaz.
+            ordered = ordered.filter(w =>
+              answerHasShortClue(w.a) && !IMAGE_SOURCE_IDS.has(String(w.id)));
+          }
           return ordered;
         }
 
@@ -3541,14 +3596,18 @@
 
       /* Boşluk doldurma kuralı: kutuya yalnızca eksik harfler yazılır.
          Gizlenen harfler (grid cevabı) sabit; tam kelime ve boşluk biçimi
-         FILL_VARIANT_WORDS içinden seçilir. Dinamik çözümde dolgu yoktur. */
+         FILL_VARIANT_WORDS içinden seçilir. Hem hazır şablonda hem dinamik
+         üretimde uygulanır; dinamikte olasılık kapısındandır. */
       const fillByIndex = new Map(template.fills.map(f => [f.i, f]));
       const usedClueKeys = new Set();
       const usedFulls = new Set(dynamic ? [] : template.a.map(w => trUpper(w)));
       const words = slots.map((s, i) => {
         const dyn = dynamicByIndex ? dynamicByIndex.get(i) : null;
-        const fill = dyn ? null : fillByIndex.get(i);
+        let fill = dyn ? null : fillByIndex.get(i);
         const hidden = dyn ? dyn.a : trUpper(fill ? fill.answer : template.a[i]);
+        if (dyn && !fill && FILL_VARIANT_WORDS[hidden] && Math.random() < 0.35) {
+          fill = { answer: hidden };
+        }
         const variant = fill ? pickFillVariant(hidden, usedFulls) : null;
         const full = dyn ? dyn.a : (variant ? variant.full : trUpper(template.a[i]));
         const answer = dyn ? dyn.a : (variant ? variant.answer : hidden);
@@ -3604,6 +3663,10 @@
           }
         };
       });
+
+      // Hazır şablonda split kareye sığmayan ipucu kalırsa bu üretim geçersizdir.
+      if (!dynamic && words.some((w, i) => slots[i].isSplit && String(w.clue.text || '').length > 12)) return null;
+      if (!(typeof isDailyGame !== 'undefined' && isDailyGame)) saveRecentAnswers(words.map(w => w.answer));
 
       const board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       words.forEach(w => {
