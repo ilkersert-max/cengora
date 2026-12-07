@@ -2200,6 +2200,24 @@
       <span class="hc-pill">BAŞLA</span>
     </button>
 
+    <button class="home-card resume-card" id="resume-card" type="button" onclick="resumeSavedGame()" style="display:none" title="Yarım kalan oyuna devam et">
+      <span class="hc-icon"><i data-lucide="rotate-ccw"></i></span>
+      <span class="hc-text">
+        <span class="hc-title">KALDIĞIN YERDEN DEVAM</span>
+        <span class="hc-sub" id="resume-card-sub">Yarım kalan oyun</span>
+      </span>
+      <span class="hc-pill">DEVAM</span>
+    </button>
+
+    <button class="home-card friend-resume-card" id="friend-resume-card" type="button" onclick="rejoinFriendMatch()" style="display:none" title="Arkadaş maçına dön">
+      <span class="hc-icon"><i data-lucide="users"></i></span>
+      <span class="hc-text">
+        <span class="hc-title">MAÇINA DÖN</span>
+        <span class="hc-sub" id="friend-resume-sub">Arkadaş maçı</span>
+      </span>
+      <span class="hc-pill">DÖN</span>
+    </button>
+
     <div class="home-secondary">
       <button class="mode-tile" type="button" onclick="selectGameMode('ai')" title="Bilgisayara karşı yeni oyun">
         <i data-lucide="bot"></i>
@@ -2356,7 +2374,7 @@
       <h3 class="modal-title">Oyundan çıkılsın mı?</h3>
       <p>Bu maçtan ayrılıp ana ekrana döneceksin.</p>
       <div class="trade-actions">
-        <button class="btn primary" type="button" onclick="document.getElementById('exit-modal').classList.remove('open'); showHome();">Çık</button>
+        <button class="btn primary" type="button" onclick="exitGameToHome()">Çık</button>
         <button class="btn" type="button" onclick="document.getElementById('exit-modal').classList.remove('open')">Vazgeç</button>
       </div>
     </div>
@@ -4173,6 +4191,7 @@
 
     function initGame(data) {
       currentPuzzle = data;
+      if (gameMode !== 'friend') clearSavedGame();
       currentMatchId = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       closeCrossPanel();
       clearScorePops();
@@ -4809,6 +4828,7 @@
         activeCell = cell;
         updateHighlights();
         updateTurnUI();
+        saveGame();
         if (cell.words.length >= 2) openCrossPanel(cell); else closeCrossPanel();
         return;
       }
@@ -4867,6 +4887,7 @@
       }
       updateHighlights();
       updateTurnUI();
+      saveGame();
     }
 
     function escAttr(s) {
@@ -5385,11 +5406,13 @@
           });
           refillRack(false);
           if (!checkWinCondition('player')) finishTurn();
+          saveGame();
         }, 550);
       } else {
         playSound('lock');
         refillRack(false);
         if (!checkWinCondition('player')) finishTurn();
+        saveGame();
       }
     }
     function useWordHint() {
@@ -5448,6 +5471,7 @@
       checkWinCondition('player');
       updateTurnUI();
       commitFriendMove();   // ipucu sırayı değiştirmez; yalnızca durumu senkronize eder
+      saveGame();
     }
 
     function executeSimplePass() {
@@ -5456,6 +5480,7 @@
       turnPlacedTileIds.clear();
       showToast('Pas geçildi, sıra rakipte.');
       finishTurn();
+      saveGame();
     }
 
     function executeBagSwap() {
@@ -5468,6 +5493,7 @@
       refillRack(true);
       showToast('Torbadan yeni taşlar çekildi! Sıra rakipte.');
       finishTurn();
+      saveGame();
     }
 
     function maybeOfferBlindTrade() {
@@ -5527,6 +5553,7 @@
       playSound('lock');
       showToast('Rakip kabul etti! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
       commitFriendMove();   // sıra değişmez; raflar senkronize edilir
+      saveGame();
     }
 
     /* =========================================================================
@@ -5668,6 +5695,7 @@
           turnPlacedTileIds.clear();
           updateTurnUI();
         }
+        saveGame();
       }, 950);
     }
 
@@ -5724,7 +5752,8 @@
       showGameOver(resultText);
       // Arkadaş maçında bitiren hamlenin son durumu (skorlar + oyun bitti)
       // rakibe de gönderilmeli; aksi halde rakip ekranı maç ortasında donar.
-      if (gameMode === 'friend') commitFriendMove();
+      if (gameMode === 'friend') { commitFriendMove(); clearFriendSessionStorage(); }
+      else clearSavedGame();
       return true;
     }
 
@@ -5797,6 +5826,7 @@
       document.getElementById('home-screen').classList.add('active');
       isDailyGame = false;
       updateDailyCard();
+      updateResumeCards();
       updateLevelBadge();
       refreshHomeLeaderboardPreview();
       lucide.createIcons();
@@ -5862,6 +5892,8 @@
       friendSeat = null;
       friendMatchCode = null;
       friendLastVersion = 0;
+      clearFriendSessionStorage();
+      updateResumeCards();
     }
 
     function gameOverRematch() {
@@ -6062,6 +6094,7 @@
       return CengoraMatch.create(friendSnapshot()).then(code => {
         friendMatchCode = code;
         friendLastVersion = 0;
+        saveFriendSession(code, 'host');
         friendOpponent = { uid: target.uid, name: target.name || 'OYUNCU' };
         watchFriendMatch(code);
         return fb.sendInvite(target.name, code, target.uid).then(() => ({ code, to: target }));
@@ -6177,6 +6210,7 @@
       CengoraMatch.create(friendSnapshot()).then(code => {
         friendMatchCode = code;
         friendLastVersion = 0;
+        saveFriendSession(code, 'host');
         const codeEl = document.getElementById('friend-code');
         if (codeEl) codeEl.textContent = code;
         const box = document.getElementById('friend-code-box');
@@ -6207,6 +6241,7 @@
       CengoraMatch.join(code).then(match => {
         friendSeat = 'guest';
         friendMatchCode = code;
+        saveFriendSession(code, 'guest');
         gameMode = 'friend';
         isDailyGame = false;
         friendLastVersion = match.version || 0;
@@ -6239,6 +6274,175 @@
 
     /* Tahta, raflar, çarpanlar ve skorlar düz bir nesneye dönüştürülür.
        DOM referansları ve word nesneleri Firestore'a yazılmaz. */
+    /* Kaldığın yerden devam (yerel kayıt): yalnızca bilgisayara karşı ve
+       günlük oyunda. Arkadaş maçı Firestore oturumu ile geri yüklenir. */
+    const SAVED_GAME_KEY = 'cengora_saved_game_v1';
+    function saveGame() {
+      try {
+        if (gameMode === 'friend' || gameOver || !currentPuzzle) return;
+        const cells = [];
+        Object.values(cellMap).forEach(c => {
+          if (c.type !== 'letter') return;
+          cells.push({
+            r: c.r, c: c.c, placedChar: c.placedChar || '', locked: !!c.locked,
+            lockedBy: c.lockedBy || null, wrong: !!c.wrong,
+            multiplier: c.multiplier || '', used: !!c.carpanKullanildiMi
+          });
+        });
+        const snap = {
+          v: 1, savedAt: Date.now(), isDailyGame: !!isDailyGame,
+          dailyDate: isDailyGame ? dailyKey() : null,
+          matchId: currentMatchId || null,
+          puzzle: JSON.parse(JSON.stringify(currentPuzzle)),
+          cells,
+          words: currentPuzzle.words.map(w => ({ id: w.id, solved: !!w.solved, hint: !!w.hadMistakeOrHint })),
+          rackTiles: rackTiles.map(t => ({ id: t.id, char: t.char, used: !!t.used })),
+          aiRackTiles: aiRackTiles.map(t => ({ id: t.id, char: t.char, used: !!t.used })),
+          decoyBag: decoyBag.slice(),
+          playerScore: playerScore || 0, aiScore: aiScore || 0, turn: turn,
+          bagSwapsRemaining: bagSwapsRemaining || 0, blindTradeRemaining: blindTradeRemaining || 0,
+          rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
+          rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0
+        };
+        localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(snap));
+      } catch (_) { /* depolama kapalı/dolu olabilir */ }
+    }
+    function loadSavedGame() {
+      try {
+        const raw = localStorage.getItem(SAVED_GAME_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+    function clearSavedGame() {
+      try { localStorage.removeItem(SAVED_GAME_KEY); } catch (_) {}
+      updateResumeCards();
+    }
+    function resumeSavedGame() {
+      const s = loadSavedGame();
+      if (!s || !s.puzzle || !Array.isArray(s.words)) {
+        clearSavedGame();
+        showToast('Devam edilecek oyun bulunamadı.');
+        return;
+      }
+      try {
+        if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+        gameMode = 'ai';
+        isDailyGame = !!s.isDailyGame;
+        initGame(JSON.parse(JSON.stringify(s.puzzle)));
+        if (s.matchId) currentMatchId = s.matchId;
+        isDailyGame = !!s.isDailyGame;
+        (s.cells || []).forEach(x => {
+          const c = cellMap[x.r + ',' + x.c];
+          if (!c || c.type !== 'letter') return;
+          c.placedChar = x.placedChar || null;
+          c.locked = !!x.locked;
+          c.lockedBy = x.lockedBy || null;
+          c.wrong = !!x.wrong;
+          c.multiplier = x.multiplier || null;
+          c.carpanKullanildiMi = !!x.used;
+          renderLetterCell(c);
+        });
+        (s.words || []).forEach(x => {
+          const w = currentPuzzle.words.find(w => w.id === x.id);
+          if (w) { w.solved = !!x.solved; w.hadMistakeOrHint = !!x.hint; }
+        });
+        const toTiles = arr => (arr || []).map(t => ({ id: String(t.id || ''), char: String(t.char || ''), used: !!t.used }));
+        rackTiles = toTiles(s.rackTiles);
+        aiRackTiles = toTiles(s.aiRackTiles);
+        decoyBag = (s.decoyBag || []).slice();
+        playerScore = Number(s.playerScore) || 0;
+        aiScore = Number(s.aiScore) || 0;
+        bagSwapsRemaining = Number(s.bagSwapsRemaining) || 0;
+        blindTradeRemaining = Number(s.blindTradeRemaining) || 0;
+        rivalBagSwapsRemaining = Number(s.rivalBagSwapsRemaining) || 0;
+        rivalBlindTradeRemaining = Number(s.rivalBlindTradeRemaining) || 0;
+        turn = s.turn === 'ai' ? 'ai' : 'player';
+        gameOver = false;
+        dailyTarget = (isDailyGame && FEATURE_DAILY_TARGET) ? pickDailyTarget() : null;
+        saveGame();
+        renderRack();
+        renderAiRack();
+        updateScoreDisplay();
+        updateTurnUI();
+        showGame();
+        showToast('Kaldığın yerden devam ediliyor.');
+        if (turn === 'ai') switchTurnToAI();
+      } catch (e) {
+        clearSavedGame();
+        showToast('Kayıtlı oyun açılamadı.');
+      }
+    }
+
+    /* Arkadaş maçına geri dönüş: oturum anahtarı yerelde tutulur; sayfa
+       yenilense bile aynı koltukla Firestore belgesine yeniden bağlanılır. */
+    const FRIEND_SESSION_KEY = 'cengora_friend_session_v1';
+    function saveFriendSession(code, seat) {
+      try { localStorage.setItem(FRIEND_SESSION_KEY, JSON.stringify({ code: String(code), seat: String(seat), at: Date.now() })); } catch (_) {}
+    }
+    function loadFriendSession() {
+      try {
+        const raw = localStorage.getItem(FRIEND_SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+    function clearFriendSessionStorage() {
+      try { localStorage.removeItem(FRIEND_SESSION_KEY); } catch (_) {}
+    }
+    function rejoinFriendMatch() {
+      const s = loadFriendSession();
+      if (!s || !s.code || !s.seat) { showToast('Devam edilecek maç bulunamadı.'); return; }
+      if (!window.CengoraMatch || !CengoraMatch.hazir()) {
+        showToast('Firebase bağlantısı hazırlanıyor; birazdan tekrar dene.');
+        return;
+      }
+      friendSeat = s.seat;
+      friendMatchCode = s.code;
+      gameMode = 'friend';
+      isDailyGame = false;
+      friendLastVersion = 0;
+      watchFriendMatch(s.code);
+      showToast('Maçına dönülüyor…');
+      setTimeout(() => {
+        const g = document.getElementById('game-screen');
+        if (!g || !g.classList.contains('active')) {
+          clearFriendSessionStorage();
+          updateResumeCards();
+          showToast('Maç bulunamadı ya da sona erdi.');
+        }
+      }, 7000);
+    }
+    function exitGameToHome() {
+      const modal = document.getElementById('exit-modal');
+      if (modal) modal.classList.remove('open');
+      if (gameMode === 'friend') clearFriendSessionStorage();
+      showHome();
+    }
+    function updateResumeCards() {
+      const soloCard = document.getElementById('resume-card');
+      if (soloCard) {
+        const s = loadSavedGame();
+        let ok = !!(s && s.puzzle);
+        if (s && s.isDailyGame && s.dailyDate !== dailyKey()) { clearSavedGame(); ok = false; }
+        soloCard.style.display = ok ? '' : 'none';
+        if (ok) {
+          const sub = document.getElementById('resume-card-sub');
+          if (sub) {
+            sub.textContent = (s.isDailyGame ? 'Günün Bulmacası yarım kaldı' : 'Bilgisayara karşı maç yarım kaldı')
+              + ` • ${skorYazisi(Number(s.playerScore) || 0)} - ${skorYazisi(Number(s.aiScore) || 0)}`;
+          }
+        }
+      }
+      const friendCard = document.getElementById('friend-resume-card');
+      if (friendCard) {
+        const fs = loadFriendSession();
+        friendCard.style.display = (fs && fs.code) ? '' : 'none';
+        if (fs && fs.code) {
+          const sub = document.getElementById('friend-resume-sub');
+          if (sub) sub.textContent = `Kod: ${fs.code} • maçına dön`;
+        }
+      }
+    }
+
     function friendSnapshot() {
       const cells = [];
       Object.values(cellMap).forEach(c => {
@@ -6354,6 +6558,7 @@
 
       // Bitiriş hamlesi rakipten geldiyse sonuç metni/kutlama burada da görünür.
       if (gameOver && !wasOver) {
+        clearFriendSessionStorage();
         const resultText = playerScore > aiScore
           ? `🏆 Tebrikler! Kazandın (${playerScore} - ${aiScore})`
           : playerScore < aiScore
@@ -6611,6 +6816,7 @@
     refreshHomeLeaderboardPreview();
     syncCategoryChips(selectedCategory);
     updateDailyCard();
+    updateResumeCards();
     initWelcome();
     lucide.createIcons();
   </script>
