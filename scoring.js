@@ -1,7 +1,10 @@
 /* Çengora saf puanlama modülü.
  * Tarayıcı: window.CengoraScoring · Node: require('./scoring.js')
  * DOM, oyun state'i veya rastgelelik kullanmaz. Kurallar:
- *   A) doğru taş = harfPuani × H × kelimeSayısı
+ *   A) doğru taş = harfPuani × H × nitelikliKelimeSayısı
+ *      Nitelikli kelime: bu hamlede tamamlanan, önceden kilitli harfleri
+ *      olan ya da bu hamledeki ardışık dizinin parçası olan kelimedir.
+ *      Tek başına duran kesişim kelimesi çarpana girmez (en az 1 sayılır).
  *   B) tamamlanan cevap = harf puanları toplamı × tüm K çarpanları
  *   C) yanlış taş = -harfPuani
  *   İpucu: bedel -harfPuani, A puanı yok; kelime tamamlanırsa B verilir.
@@ -53,7 +56,7 @@
      options = { hinted: ['r,c', ...] }  // ipucuyla açılan hücreler
      Sonuç = { total, tiles: [{cell, letter, correct, points, hinted?}],
                completedWords: [{word, clue, score}] }
-     A) doğru taş = harfPuani × H × kelimeSayısı
+     A) doğru taş = harfPuani × H × nitelikliKelimeSayısı
      B) tamamlanan cevap = tüm harflerin normal puanı × tüm K çarpanları
      C) yanlış taş = -harfPuani (bonus ve kesişim çarpanı yok)
      İpucu hücresi: points = -harfPuani, A yok; B normal hesaplanır. */
@@ -102,12 +105,51 @@
       return !!(cell && cell.locked && cell.placedChar);
     }
 
-    function wordCount(cell) {
+    function wordsThroughCell(cell) {
       if (Array.isArray(cell.words) && cell.words.length) {
-        return new Set(cell.words.filter(Boolean).map(w => w.id || w)).size || 1;
+        const seen = new Set();
+        const list = [];
+        cell.words.filter(Boolean).forEach(w => {
+          const id = w.id || w;
+          if (seen.has(id)) return;
+          seen.add(id);
+          list.push(w);
+        });
+        return list;
       }
       const key = cellKey(cell.r, cell.c);
-      return words.filter(w => wordCoords(w).some(p => cellKey(p.r, p.c) === key)).length || 1;
+      return words.filter(w => wordCoords(w).some(p => cellKey(p.r, p.c) === key));
+    }
+
+    function wordQualifies(w, attempt) {
+      const all = wordCoords(w);
+      if (!all.length) return false;
+      const playable = Array.isArray(w.playable)
+        ? all.filter(p => w.playable.includes(p.i))
+        : all;
+      if (!playable.length) return false;
+      // Bu hamlede tamamlanıyor mu?
+      if (playable.every(isFilled)) return true;
+      // Önceden kilitli (başlanmış) harf var mı?
+      if (playable.some(p => {
+        const c = cells[cellKey(p.r, p.c)];
+        return !!(c && c.locked && c.placedChar);
+      })) return true;
+      // Bu hamledeki ardışık dizinin parçası mı? (komşu doğru denemeler)
+      const idx = all.findIndex(p => p.r === attempt.cell.r && p.c === attempt.cell.c);
+      if (idx < 0) return false;
+      const hasCorrectAttempt = j => {
+        if (j < 0 || j >= all.length) return false;
+        const at = attemptByKey.get(cellKey(all[j].r, all[j].c));
+        return !!(at && at.correct);
+      };
+      return hasCorrectAttempt(idx - 1) || hasCorrectAttempt(idx + 1);
+    }
+
+    function qualifiedWordCount(attempt) {
+      let n = 0;
+      wordsThroughCell(attempt.cell).forEach(w => { if (wordQualifies(w, attempt)) n++; });
+      return Math.max(1, n);
     }
 
     const tiles = attempts.map(a => {
@@ -125,7 +167,7 @@
       const h = getMultiplierFactor(a.cell.multiplier, 'letter');
       return {
         cell: a.cell, letter: a.letter, correct: true,
-        points: harfPuani(a.letter) * h * wordCount(a.cell)
+        points: harfPuani(a.letter) * h * qualifiedWordCount(a)
       };
     });
 
