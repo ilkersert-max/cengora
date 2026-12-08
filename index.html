@@ -5128,25 +5128,33 @@
     /* =========================================================================
        6. TAŞ HAVUZU & RAF YÖNETİMİ
        ========================================================================= */
-    function getRemainingPool() {
+    /*
+      Taş envanteri modeli:
+      - Gerçek harfler: kilitli olmayan ve o an tahtaya yerleştirilmemiş hücreler.
+      - Decoy harfler: sadece ana modda, raf çekilişinde kullanılabilen ayrı envanter.
+        Bir kez rafa girince decoyBag'den düşülür; kullanılmayıp raftan budanırsa geri konur.
+      - Torba: raflardakiler düşüldükten sonra kalan dağıtılabilir taşlar.
+    */
+    function getBoardPool() {
       const pool = [];
       Object.values(cellMap).forEach(c => {
         if (c.type === 'letter' && !c.locked && !c.placedChar) {
           pool.push(c.expected);
         }
       });
-      return [...pool, ...decoyBag];
+      return pool;
     }
 
-    // Torbada kalan: henüz dağıtılmamış harfler (raftaki taşlar düşülür).
+    function getRemainingPool() {
+      return [...getBoardPool(), ...(Array.isArray(decoyBag) ? decoyBag : [])];
+    }
+
+    // Torbada kalan: henüz dağıtılmamış gerçek + decoy taşlar.
     let bagEmptyNotified = false;
     function updateBagCount() {
       const el = document.getElementById('bag-count');
       if (!el) return;
-      const poolSize = getRemainingPool().length;
-      const inRacks = rackTiles.filter(t => !t.used).length
-        + aiRackTiles.filter(t => !t.used).length;
-      const remaining = Math.max(0, poolSize - inRacks);
+      const remaining = getRemainingPool().length;
       el.textContent = String(remaining);
       const pill = el.parentElement;
       if (pill) pill.classList.toggle('is-empty', remaining === 0);
@@ -5168,64 +5176,93 @@
       updateBagCount();
     }
 
-    function refillAiRack(forceNew = false) {
-      const pool = getRemainingPool();
-      if (forceNew) {
-        aiRackTiles = [];
-      } else {
-        aiRackTiles = aiRackTiles.filter(t => !t.used);
-      }
-      const targetCount = Math.min(RACK_SIZE, pool.length + aiRackTiles.length);
-      while (aiRackTiles.length < targetCount) {
-        const idx = pool.length ? Math.floor(Math.random() * pool.length) : -1;
-        const char = idx >= 0 ? pool.splice(idx, 1)[0] : 'A';
-        aiRackTiles.push({
-          id: 'ai_' + Math.random().toString(36).substr(2, 7),
-          char,
-          used: false
-        });
-      }
-      renderAiRack();
+    /*
+      Taş havuzu modeli (tek merkez, tüketilebilir decoy):
+      - Kalan envanter = kilitlenmemiş + yerleştirilmemiş gerçek hücre harfleri
+        + henüz dağıtılmamış decoyBag.
+      - Her raf yenilemede önce bu envantere göre budanır; raf dışına düşen
+        gerçek/decoy taşlar envantere geri döner.
+      - Sonra oyuncu ve rakip aynı paylaşımlı envanterden sırayla çeker.
+      - Gerçek harf bitince sadece decoy kalabilir; decoy de bitince raf boşalır.
+    */
+    function takeFromPool(pool, char) {
+      const idx = pool.indexOf(char);
+      if (idx === -1) return false;
+      pool.splice(idx, 1);
+      return true;
     }
 
-    function refillRack(forceNew = false) {
-      const remainingPool = getRemainingPool();
+    function pruneRackToPool(tiles, pool) {
+      const kept = [];
+      (tiles || []).filter(t => t && !t.used).forEach(t => {
+        if (takeFromPool(pool, t.char)) kept.push(t);
+      });
+      return kept;
+    }
+
+    function refillRacks(forceNew = false) {
+      if (!currentPuzzle) return;
+      if (gameOver) {
+        rackTiles = [];
+        aiRackTiles = [];
+        decoyBag = [];
+        selectedRackId = null;
+        renderRack();
+        renderAiRack();
+        return;
+      }
+
+      const pool = getRemainingPool();
+      const boardPoolSize = getBoardPool().length;
 
       if (forceNew) {
         rackTiles = [];
+        aiRackTiles = [];
       } else {
-        rackTiles = rackTiles.filter(t => !t.used);
-        const poolCopy = [...remainingPool];
-        const validExisting = [];
-        rackTiles.forEach(t => {
-          const idx = poolCopy.indexOf(t.char);
-          if (idx !== -1) {
-            poolCopy.splice(idx, 1);
-            validExisting.push(t);
-          }
-        });
-        rackTiles = validExisting;
+        rackTiles = pruneRackToPool(rackTiles, pool);
+        aiRackTiles = pruneRackToPool(aiRackTiles, pool);
       }
 
-      const availableToDraw = [...remainingPool];
-      rackTiles.forEach(t => {
-        const idx = availableToDraw.indexOf(t.char);
-        if (idx !== -1) availableToDraw.splice(idx, 1);
-      });
-
-      const targetCount = Math.min(RACK_SIZE, remainingPool.length);
-      while (rackTiles.length < targetCount && availableToDraw.length > 0) {
-        const rIdx = Math.floor(Math.random() * availableToDraw.length);
-        const char = availableToDraw.splice(rIdx, 1)[0];
+      // Önce oyuncu, sonra rakip aynı envanterden çeker.
+      while (rackTiles.length < RACK_SIZE && pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
         rackTiles.push({
           id: 'tile_' + Math.random().toString(36).substr(2, 7),
-          char,
+          char: pool.splice(idx, 1)[0],
           used: false
         });
       }
+      while (aiRackTiles.length < RACK_SIZE && pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
+        aiRackTiles.push({
+          id: 'ai_' + Math.random().toString(36).substr(2, 7),
+          char: pool.splice(idx, 1)[0],
+          used: false
+        });
+      }
+
+      // Çekilmeyenler torbada kalır; tekrar dağıtımda yeniden kullanılmaz/çoğalmaz.
+      // pool sırası: gerçek harfler (boardPoolSize) + decoyBag.
+      // Çekim/rafa budama sonrası kalan decoy sayısı, baştaki decoy sayısından
+      // raflara giden decoy taşları düşerek hesaplanır; kalan havuzun son
+      // (pool.length - boardPoolSize) öğesi çekilmemiş decoy'lardır.
+      decoyBag = pool.slice(boardPoolSize);
+
       swappedTileIds = new Set([...swappedTileIds].filter(id => rackTiles.some(t => t.id === id)));
       selectedRackId = null;
+      scanHitTileIds = new Set([...scanHitTileIds].filter(id => rackTiles.some(t => t.id === id)));
       renderRack();
+      renderAiRack();
+    }
+
+    function refillAiRack(forceNew = false) {
+      // Tek merkezli model: ayrı dağıtım yapan eski yolu koruma amaçlı
+      // merkezi yenilemeyle uyumlu tut. Doğrudan kullanım yok; güvenlik için.
+      refillRacks(forceNew);
+    }
+
+    function refillRack(forceNew = false) {
+      refillRacks(forceNew);
     }
 
     function renderRack() {
@@ -6098,7 +6135,10 @@
       );
       recalcPendingPlaced(emptyCells);
       emptyCells.forEach(cell => {
+        // Kelime Aç hücreleri raf taşıyla değil jokerle açılır.
+        // Tahtada bekleyen taş varsa recalcPendingPlaced onu iade etti.
         cell.placedChar = cell.expected;
+        cell.tileId = null;
         cell.locked = true;
         cell.lockedBy = 'player';
         cell.wrong = false;
@@ -6173,10 +6213,11 @@
         if (oldT) oldT.used = false;
         turnPlacedTileIds.delete(targetCell.tileId);
       }
-      const rackMatch = rackTiles.find(t => !t.used && t.char === targetCell.expected);
-      if (rackMatch) rackMatch.used = true;
+      // İpucu, raf taşımını tüketmez; harf joker/istemci tarafından açılır.
+      // Tahtada bekleyen taş yukarıda iade edildi.
 
       targetCell.placedChar = targetCell.expected;
+      targetCell.tileId = null;
       targetCell.locked = true;
       targetCell.lockedBy = 'player';
       targetCell.wrong = false;
@@ -6455,10 +6496,10 @@
 
         for (const cell of candidates) {
           if (chosen.length >= moveCount) break;
-          const tile = aiRackTiles.find(t => !t.used && t.char === cell.expected)
-            || aiRackTiles.find(t => !t.used);
+          // Bot yalnızca rafında gerçekten bulunan harfi kullanabilir;
+          // eşleşen taş yoksa uydurma yapılmaz, hamle atlanır.
+          const tile = aiRackTiles.find(t => !t.used && t.char === cell.expected);
           if (!tile) continue;
-          tile.char = cell.expected;
           tile.used = true;
           chosen.push(cell);
         }
@@ -6524,6 +6565,13 @@
       const leftoverPts = CengoraProfile.isMasterMode()
         ? rackTiles.filter(t => !t.used).reduce((acc, t) => acc + (LETTER_VALUES[t.char] ?? 0), 0)
         : 0;
+      // Oyun bitti: gerçek harf havuzu boşaldı. Kalan decoy/raf taşları
+      // tahtada kullanılamayacağı için gösterimde de tutulmaz.
+      decoyBag = [];
+      rackTiles = [];
+      aiRackTiles = [];
+      selectedRackId = null;
+      scanHitTileIds = new Set();
       if (lastActor === 'player') {
         applyScoreDelta('player', 15 - leftoverPts);
         CengoraProfile.data.solvedCount = (CengoraProfile.data.solvedCount || 0) + 1;
@@ -6567,6 +6615,8 @@
       document.getElementById('clue-label').textContent = resultText;
       document.getElementById('clue-len').textContent = 'Bitti';
       finishedResultText = resultText;
+      renderRack();
+      renderAiRack();
       saveFinishedGame(resultText);
       showGameOver(resultText);
       // Arkadaş maçında bitiren hamlenin son durumu (skorlar + oyun bitti)
