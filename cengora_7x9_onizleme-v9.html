@@ -3215,7 +3215,7 @@
       list.unshift({ ...record, date: dailyKey() });
       CengoraProfile.data.magnetAwards = list.slice(0, 200);
       CengoraProfile.addXp(MAGNET_XP);
-      showToast(`🧲 Buzdolabına yeni magnet! ${record.label} — +${MAGNET_XP} XP`);
+      showToast(`Buzdolabına yeni magnet! ${record.label} — +${MAGNET_XP} XP`);
       playSound('win');
       if (typeof confetti === 'function') confetti({ particleCount: 45, spread: 60, origin: { y: 0.55 } });
       return true;
@@ -3258,7 +3258,7 @@
       CengoraProfile.data.magnets = list.slice(0, 366);
       CengoraProfile.addXp(DAILY_MAGNET_XP);
       applyScoreDelta('player', DAILY_TARGET_BONUS, { breakdown: `Günün hedefi bonusu +${DAILY_TARGET_BONUS}` });
-      showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet 🧲 +${DAILY_MAGNET_XP} XP ve ilk tamamlama bonusu +${DAILY_TARGET_BONUS} puan`);
+      showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet +${DAILY_MAGNET_XP} XP ve ilk tamamlama bonusu +${DAILY_TARGET_BONUS} puan`);
       playSound('win');
       if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
       updateDailyCard();
@@ -3278,7 +3278,7 @@
       const played = hasPlayedDaily();
       const foundToday = FEATURE_DAILY_TARGET && dailyTargetFoundToday();
       const storedTarget = FEATURE_DAILY_TARGET ? storedDailyTargetToday() : null;
-      if (sub) sub.textContent = foundToday ? 'Hedef tamam 🧲 magneti kazandın'
+      if (sub) sub.textContent = foundToday ? 'Hedef tamam magneti kazandın'
         : storedTarget ? `🎯 Hedef kelime: ${storedTarget.answer}`
         : played ? 'Bugünün bulmacasını oynadın, tekrar deneyebilirsin'
         : 'Herkes için aynı bulmaca';
@@ -3307,7 +3307,7 @@
         if (dailyTarget && !dailyTargetFoundToday()) {
           showToast(`Günün Bulmacası hazır! 🎯 Hedef kelime: ${dailyTarget.answer}`);
         } else if (dailyTarget) {
-          showToast(`Günün Bulmacası hazır! 🎯 Hedef ${dailyTarget.answer} — magnetin çoktan kazanıldı 🧲`);
+          showToast(`Günün Bulmacası hazır! 🎯 Hedef ${dailyTarget.answer} — magnetin çoktan kazanıldı`);
         } else {
           showToast('Günün Bulmacası hazır! Herkes için aynı bulmaca.');
         }
