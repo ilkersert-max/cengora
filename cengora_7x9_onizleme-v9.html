@@ -1096,6 +1096,54 @@
       gap: 5px;
     }
 
+    /* Joker hapları: Taktikler & Jokerler */
+    .joker-bar {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+      padding-bottom: 5px;
+    }
+    .joker-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      min-height: 44px; padding: 5px 11px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font: 800 0.68rem var(--body-font);
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .joker-pill:active { transform: translateY(2px); }
+    .joker-pill:disabled { opacity: 0.45; pointer-events: none; }
+    .joker-pill svg { width: 15px; height: 15px; }
+    .joker-pill .joker-cost {
+      font-size: 0.62rem; font-weight: 900;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px; padding: 1px 6px;
+    }
+    .joker-pill.active-card {
+      background: #f5b81c; color: #14204f; border-color: #ffe082;
+      box-shadow: 0 0 0 2px rgba(245, 184, 28, 0.45);
+    }
+    .joker-pill.targeting {
+      background: #ffd54d; color: #14204f; border-color: #fff;
+      animation: joker-pulse 0.9s ease-in-out infinite;
+    }
+    @keyframes joker-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    /* Harf Tarayıcı parlatması: raftaki uyumlu taşlar */
+    .rack-tile.scan-hit {
+      outline: 3px solid #FFC93C;
+      outline-offset: 1px;
+      box-shadow: 0 0 10px rgba(255, 201, 60, 0.85);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .joker-pill.targeting { animation: none; }
+    }
+
     .btn {
       position: relative;
       display: flex;
@@ -2462,6 +2510,25 @@
     <!-- Alt Harf Taşı Rafı -->
     <div class="rack-section">
       <div class="rack-tiles" id="rack-container"></div>
+    </div>
+
+    <!-- Joker hapları: Taktikler & Jokerler -->
+    <div class="joker-bar" id="joker-bar">
+      <button class="joker-pill" id="btn-scan" onclick="useLetterScanner()" title="Seçili kelimenin harflerini rafta parlat (-20 puan)">
+        <i data-lucide="scan-eye"></i><span>Harf Tara</span><span class="joker-cost">-20</span>
+      </button>
+      <button class="joker-pill" id="btn-gold" onclick="useGoldJoker()" title="Seçilen boş kareye doğru harfi koy (maçta 1)">
+        <i data-lucide="star"></i><span>Altın Joker</span><span class="joker-cost" id="badge-gold">1</span>
+      </button>
+      <button class="joker-pill" id="btn-wordopen" onclick="useWordOpen()" title="Seçili kelimenin kalan harflerini aç (maçta 1)">
+        <i data-lucide="sparkles"></i><span>Kelime Aç</span><span class="joker-cost" id="badge-wordopen">1</span>
+      </button>
+      <button class="joker-pill" id="btn-double" onclick="useDoubleCard()" title="Bu turun puanını ikiye katla (maçta 1)">
+        <i data-lucide="zap"></i><span>2× Tur</span><span class="joker-cost" id="badge-double">1</span>
+      </button>
+      <button class="joker-pill" id="btn-shield" onclick="useShieldCard()" title="Bu turda yanlış harf cezası yok (maçta 1)">
+        <i data-lucide="shield"></i><span>Hata Kalkanı</span><span class="joker-cost" id="badge-shield">1</span>
+      </button>
     </div>
 
     <!-- 5 Görünür Kontrol Düğmesi: Değiştir, Takas, Pas, İpucu, Onayla -->
@@ -4239,6 +4306,13 @@
     // gelen (cevap vermem beklenen) teklifler snapshot üzerinden taşınır.
     let pendingTradeOffer = null;
     let incomingTradeOffer = null;
+    // Jokerler: haklar maç başına; aktif kartlar bu tur için.
+    let jokerRights = { altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 };
+    let rivalJokerRights = { altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 };
+    let activeDoubleCard = false;
+    let activeShield = false;
+    let goldTargeting = false;
+    let scanHitTileIds = new Set();
     let gameOver = false;
     let currentMatchId = null;
     let moveNotice = null;
@@ -4567,6 +4641,7 @@
       blindTradeRemaining = 1;
       rivalBagSwapsRemaining = 2;
       rivalBlindTradeRemaining = 1;
+      resetJokerRights();
       gameOver = false;
       bagEmptyNotified = false;
       clearMoveNotice();
@@ -5092,7 +5167,8 @@
         if (tile.used) return;
         const div = document.createElement('div');
         const isSwapped = swappedTileIds.has(tile.id);
-        div.className = `rack-tile ${selectedRackId === tile.id ? 'selected' : ''} ${isSwapped ? 'swapped' : ''}`.trim();
+        const isScanHit = scanHitTileIds.has(tile.id);
+        div.className = `rack-tile ${selectedRackId === tile.id ? 'selected' : ''} ${isSwapped ? 'swapped' : ''} ${isScanHit ? 'scan-hit' : ''}`.trim();
         div.dataset.tileId = tile.id;
         if (isSwapped) div.title = 'Kör takasla rakipten geldi';
         div.innerHTML = `${tile.char}<span class="pts">${LETTER_VALUES[tile.char] ?? 0}</span>`;
@@ -5180,6 +5256,28 @@
       if (turn !== 'player' || gameOver) return;
       const cell = cellMap[`${r},${c}`];
       if (cell.locked) return;
+
+      /* Altın Joker hedefleme: boş kare seçilir, doğru harf doğrudan konur. */
+      if (goldTargeting) {
+        if (cell.placedChar) return;
+        goldTargeting = false;
+        jokerRights.altin = Math.max(0, jokerRights.altin - 1);
+        cell.placedChar = cell.expected;
+        cell.locked = true;
+        cell.lockedBy = 'player';
+        cell.wrong = false;
+        cell.justLocked = true;
+        renderLetterCell(cell);
+        playSound('lock');
+        const completed = collectCompletedWords();
+        markWordsSolved(completed, 'player');
+        showToast(`Altın Joker: ${cell.expected} yerleştirildi!`);
+        updateJokerUI();
+        updateTurnUI();
+        if (gameMode === 'friend') commitFriendMove();
+        saveGame();
+        return;
+      }
 
       if (cell.placedChar) {
         const tileObj = rackTiles.find(t => t.id === cell.tileId);
@@ -5774,9 +5872,17 @@
       markWordsSolved(result.completedWords.map(x => x.word), 'player');
 
       const ceza = result.tiles.reduce((s, t) => s + Math.min(0, t.points), 0);
-      applyScoreDelta('player', result.total, {
+      let finalTotal = result.total;
+      // Hata Kalkanı: bu turun yanlış cezası uygulanmaz.
+      if (activeShield && ceza < 0) {
+        finalTotal = result.total - ceza;
+        showToast(`Hata Kalkanı devrede: ${Math.abs(ceza)} puanlık ceza silindi!`);
+      }
+      // 2× Tur Kartı: turun toplam puanı ikiye katlanır.
+      if (activeDoubleCard) finalTotal *= 2;
+      applyScoreDelta('player', finalTotal, {
         bingo: BINGO_BONUS > 0,
-        breakdown: scoreBreakdown(result),
+        breakdown: scoreBreakdown(result) + (activeDoubleCard ? ' • 2× Tur Kartı' : '') + (activeShield && ceza < 0 ? ' • Hata Kalkanı' : ''),
         cell: placedCells[placedCells.length - 1]
       });
       showMoveNotice('player', placedCells.length);
@@ -5806,6 +5912,126 @@
         saveGame();
       }
     }
+    /* Taktikler & Jokerler */
+    function resetJokerRights() {
+      jokerRights = { altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 };
+      rivalJokerRights = { altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 };
+      activeDoubleCard = false;
+      activeShield = false;
+      goldTargeting = false;
+      scanHitTileIds = new Set();
+    }
+    function updateJokerUI() {
+      const setBadge = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+      setBadge('badge-gold', jokerRights.altin);
+      setBadge('badge-wordopen', jokerRights.kelimeAc);
+      setBadge('badge-double', jokerRights.ikiKat);
+      setBadge('badge-shield', jokerRights.kalkan);
+      const btn = (id, on, extra) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = !on;
+        el.classList.toggle('active-card', !!extra);
+      };
+      const canAct = turn === 'player' && !gameOver;
+      btn('btn-gold', canAct && jokerRights.altin > 0);
+      document.getElementById('btn-gold')?.classList.toggle('targeting', goldTargeting);
+      btn('btn-wordopen', canAct && jokerRights.kelimeAc > 0);
+      btn('btn-double', canAct && jokerRights.ikiKat > 0 && !activeDoubleCard, activeDoubleCard);
+      btn('btn-shield', canAct && jokerRights.kalkan > 0 && !activeShield, activeShield);
+      btn('btn-scan', canAct);
+    }
+    function useLetterScanner() {
+      if (turn !== 'player' || gameOver) return;
+      let w = activeWord && !activeWord.solved ? activeWord : currentPuzzle.words.find(x => !x.solved);
+      if (!w) { showToast('Çözülecek kelime kalmadı.'); return; }
+      const needed = new Set(getPlayableCells(w)
+        .map(p => cellMap[cellKey(p.r, p.c)])
+        .filter(c => c && !c.locked)
+        .map(c => c.expected));
+      scanHitTileIds = new Set(rackTiles.filter(t => !t.used && needed.has(t.char)).map(t => t.id));
+      if (!scanHitTileIds.size) {
+        showToast(`${w.answer} için raftaki harfler yetmiyor.`);
+        return;
+      }
+      applyScoreDelta('player', -20, { breakdown: 'Harf Tarayıcı -20' });
+      renderRack();
+      playSound('place');
+      showToast(`Harf Tarayıcı: ${scanHitTileIds.size} taş parlıyor (-20 puan).`);
+      if (gameMode === 'friend') commitFriendMove();
+      saveGame();
+    }
+    function useGoldJoker() {
+      if (turn !== 'player' || gameOver || jokerRights.altin <= 0) return;
+      goldTargeting = !goldTargeting;
+      updateJokerUI();
+      showToast(goldTargeting ? 'Altın Joker: doğru harf için bir boş kareye dokun.' : 'Altın Joker iptal edildi.');
+    }
+    function useWordOpen() {
+      if (turn !== 'player' || gameOver || jokerRights.kelimeAc <= 0) return;
+      let w = activeWord && !activeWord.solved ? activeWord : currentPuzzle.words.find(x => !x.solved);
+      if (!w) { showToast('Çözülecek kelime kalmadı.'); return; }
+      const emptyCells = getPlayableCells(w)
+        .map(p => cellMap[cellKey(p.r, p.c)])
+        .filter(c => c && !c.locked && !c.placedChar);
+      if (!emptyCells.length) { showToast('Bu kelime zaten tamamlanmış.'); return; }
+      jokerRights.kelimeAc = Math.max(0, jokerRights.kelimeAc - 1);
+      const result = scoreMove(
+        { cells: cellMap, words: currentPuzzle.words },
+        emptyCells.map(cell => ({ cell, letter: cell.expected }))
+      );
+      recalcPendingPlaced(emptyCells);
+      emptyCells.forEach(cell => {
+        cell.placedChar = cell.expected;
+        cell.locked = true;
+        cell.lockedBy = 'player';
+        cell.wrong = false;
+        cell.justLocked = true;
+        renderLetterCell(cell);
+      });
+      markWordsSolved(result.completedWords.map(x => x.word), 'player');
+      applyScoreDelta('player', result.total, {
+        bingo: BINGO_BONUS > 0,
+        breakdown: scoreBreakdown(result),
+        cell: emptyCells[emptyCells.length - 1]
+      });
+      playSound('lock');
+      showToast(`Kelime Aç: ${w.answer} tamamlandı!`);
+      updateJokerUI();
+      refillRack(false);
+      if (!checkWinCondition('player')) finishTurn();
+      saveGame();
+    }
+    function recalcPendingPlaced(cells) {
+      // Kelime Aç öncesi tahtada bekleyen yerleştirilmiş taşlar varsa rafa iade et.
+      cells.forEach(cell => {
+        if (cell.placedChar && cell.tileId) {
+          const tObj = rackTiles.find(t => t.id === cell.tileId);
+          if (tObj) tObj.used = false;
+          turnPlacedTileIds.delete(cell.tileId);
+          cell.placedChar = null;
+          cell.tileId = null;
+          cell.wrong = false;
+        }
+      });
+    }
+    function useDoubleCard() {
+      if (turn !== 'player' || gameOver || jokerRights.ikiKat <= 0 || activeDoubleCard) return;
+      jokerRights.ikiKat = Math.max(0, jokerRights.ikiKat - 1);
+      activeDoubleCard = true;
+      updateJokerUI();
+      showToast('2× Tur Kartı aktif: bu turun puanı ikiye katlanacak!');
+      if (gameMode === 'friend') commitFriendMove();
+    }
+    function useShieldCard() {
+      if (turn !== 'player' || gameOver || jokerRights.kalkan <= 0 || activeShield) return;
+      jokerRights.kalkan = Math.max(0, jokerRights.kalkan - 1);
+      activeShield = true;
+      updateJokerUI();
+      showToast('Hata Kalkanı aktif: bu turda yanlış ceza yok!');
+      if (gameMode === 'friend') commitFriendMove();
+    }
+
     function useWordHint() {
       if (turn !== 'player' || gameOver) return;
       if (!activeWord || activeWord.solved) {
@@ -6072,6 +6298,7 @@
       document.getElementById('btn-pass').disabled = disabled;
       document.getElementById('btn-hint').disabled = disabled;
       document.getElementById('btn-confirm').disabled = disabled || !hasPendingMove();
+      updateJokerUI();
 
       const rackEl = document.getElementById('rack-container');
       if (rackEl) {
@@ -6970,6 +7197,8 @@
         blindTradeRemaining: blindTradeRemaining || 0,
         opponentBagSwapsRemaining: rivalBagSwapsRemaining || 0,
         opponentBlindTradeRemaining: rivalBlindTradeRemaining || 0,
+        jokerRights: Object.assign({}, jokerRights),
+        opponentJokerRights: Object.assign({}, rivalJokerRights),
         turn: turn === 'player' ? friendSeat : otherSeat(friendSeat),
         gameOver: !!gameOver,
         // Kör takas teklifi (arkadaş maçı): Firestore iç içe dizi kabul
@@ -7034,6 +7263,10 @@
       blindTradeRemaining = Number(sameAuthor ? s.blindTradeRemaining : s.opponentBlindTradeRemaining) || 0;
       rivalBagSwapsRemaining = Number(sameAuthor ? s.opponentBagSwapsRemaining : s.bagSwapsRemaining) || 0;
       rivalBlindTradeRemaining = Number(sameAuthor ? s.opponentBlindTradeRemaining : s.blindTradeRemaining) || 0;
+      if (s.jokerRights || s.opponentJokerRights) {
+        jokerRights = Object.assign({ altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 }, sameAuthor ? s.jokerRights : s.opponentJokerRights);
+        rivalJokerRights = Object.assign({ altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 }, sameAuthor ? s.opponentJokerRights : s.jokerRights);
+      }
       turn = s.turn === friendSeat ? 'player' : 'ai';
       gameOver = !!s.gameOver;
 
@@ -7115,6 +7348,10 @@
     }
 
     function finishTurn() {
+      // Tur bitince aktif kartlar ve tarama parlatması sıfırlanır.
+      activeDoubleCard = false;
+      activeShield = false;
+      scanHitTileIds = new Set();
       if (gameMode === 'friend') {
         commitFriendMove(otherSeat(friendSeat));
         turn = 'ai';
