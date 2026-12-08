@@ -1953,6 +1953,23 @@
     }
     .cat-chip[aria-pressed="true"] .chip-soon { color: #14204f; }
 
+    .home-help-btn {
+      align-self: center;
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 44px; padding: 6px 12px;
+      background: none; border: none; cursor: pointer;
+      color: var(--mute); font: 700 0.8rem var(--body-font);
+    }
+    .home-help-btn svg { width: 16px; height: 16px; color: var(--gold); }
+    .howto-card { max-width: 420px; }
+    .howto-steps { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+    .howto-step {
+      display: flex; gap: 10px; align-items: flex-start;
+      font: 600 0.8rem/1.45 var(--body-font); color: #e8eeff;
+    }
+    .howto-step svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--gold); margin-top: 1px; }
+    .howto-step b { color: #ffe082; }
+
     .home-tabs {
       flex: 0 0 auto;
       margin-top: auto;
@@ -2280,6 +2297,10 @@
       <span class="hc-pill" id="daily-card-pill">OYNA</span>
     </button>
 
+    <button class="home-help-btn" type="button" onclick="openHowTo(true)">
+      <i data-lucide="circle-help"></i> Nasıl Oynanır?
+    </button>
+
     <!-- Kategoriler kaldırıldı (A kararı): plaka/meşhur bilgisi ipucu varyantlarında (clueVariants) yaşamaya devam eder. -->
     <span id="home-lb-sub" class="sr-only">En iyi 5 skor</span>
 
@@ -2496,6 +2517,21 @@
       </div>
       <div class="lb-empty" style="padding:4px 0;">Seviye <b id="profile-level">1</b> • <span id="profile-xp">0 XP</span></div>
       <button class="btn primary" onclick="saveProfileSettings()">Kaydet</button>
+    </div>
+  </div>
+
+  <!-- İlk oyun rehberi -->
+  <div class="modal-backdrop" id="howto-modal" onclick="closeHowTo()">
+    <div class="modal-card howto-card" onclick="event.stopPropagation()">
+      <h3 class="modal-title">Nasıl Oynanır?</h3>
+      <div class="howto-steps">
+        <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Kare seç, harfi koy.</b><br>Alttaki raftan bir harfe dokun, sonra tahtada istediğin boş kareye dokun. Harf anında yerleşir.</p></div>
+        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla.</b><br>Doğru harfler kilitlenir, yanlışlar rafa döner ve puan düşer.</p></div>
+        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonusları yakala.</b><br>H2/H3 harf puanını, K2/K3 kelime puanını çarpar. Kelime tamamlayınca ek puan gelir.</p></div>
+        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>Takılırsan:</b> İpucu bir harfi açar (az puan düşer), Pas sırayı rakibe verir, Yenile rafını değiştirir.</p></div>
+        <div class="howto-step"><i data-lucide="users"></i><p><b>Arkadaşla ve günlük:</b> Davet koduyla arkadaşınla oyna; Günün Bulmacası'nda hedef kelimeyi tamamla, magnet kazan.</p></div>
+      </div>
+      <button class="btn primary" type="button" onclick="closeHowTo()">Anladım, Başlayalım</button>
     </div>
   </div>
 
@@ -6025,6 +6061,7 @@
         splashTimer = null;
       }
       showHome();
+      maybeShowHowTo();
     }
 
     function initWelcome() {
@@ -6848,6 +6885,20 @@
       syncThematicCluesUI();
       updateLevelBadge();
       document.getElementById('profile-modal').classList.add('open');
+    }
+
+    function openHowTo(manual) {
+      document.getElementById('howto-modal')?.classList.add('open');
+      lucide.createIcons();
+    }
+    function closeHowTo() {
+      document.getElementById('howto-modal')?.classList.remove('open');
+      try { localStorage.setItem('cengora_seen_howto_v1', '1'); } catch (_) {}
+    }
+    function maybeShowHowTo() {
+      let seen = false;
+      try { seen = localStorage.getItem('cengora_seen_howto_v1') === '1'; } catch (_) {}
+      if (!seen) openHowTo();
     }
 
     function openLevelInfo() {
