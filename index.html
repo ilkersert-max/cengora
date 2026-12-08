@@ -4329,11 +4329,9 @@
         renderRack();
         return;
       }
+      // Taşı seç; otomatik yerleştirme yok. Oyuncu istediği kareye dokunur.
       selectedRackId = tileId;
       renderRack();
-      if (activeCell && !activeCell.locked && !activeCell.placedChar) {
-        placeTileFromRack(tileId, activeCell.r, activeCell.c);
-      }
     }
 
     /* =========================================================================
