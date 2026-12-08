@@ -1106,6 +1106,16 @@
       gap: 5px;
     }
 
+    /* Biten oyun görüntüleme çubuğu */
+    .finished-bar {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      gap: 6px;
+      padding-top: 6px;
+    }
+    .finished-bar .btn { flex: 1; min-height: 44px; }
+
     /* Joker hapları: Taktikler & Jokerler (tek satır, ince) */
     .joker-bar {
       flex: 0 0 auto;
@@ -2402,6 +2412,14 @@
       <span class="hc-pill">DEVAM</span>
     </button>
 
+    <button class="home-card finished-card" id="finished-card" type="button" onclick="viewFinishedGame()" style="display:none" title="Biten oyunu görüntüle">
+      <span class="hc-icon"><i data-lucide="trophy"></i></span>
+      <span class="hc-text">
+        <span class="hc-title">SON MAÇ</span>
+        <span class="hc-sub" id="finished-card-sub">Biten oyun</span>
+      </span>
+      <span class="hc-pill">GÖRÜNTÜLE</span>
+    </button>
     <button class="home-card friend-resume-card" id="friend-resume-card" type="button" onclick="rejoinFriendMatch()" style="display:none" title="Arkadaş maçına dön">
       <span class="hc-icon"><i data-lucide="users"></i></span>
       <span class="hc-text">
@@ -2565,6 +2583,13 @@
         <i data-lucide="check-circle-2"></i>
       </button>
     </div>
+
+    <!-- Biten oyun görüntüleme çubuğu -->
+    <div class="finished-bar" id="finished-bar" style="display:none">
+      <button class="btn" type="button" onclick="finishedNewPuzzle()">Yeni Bulmaca</button>
+      <button class="btn primary" type="button" onclick="finishedBackToResult()">Sonuca Dön</button>
+      <button class="btn" type="button" onclick="gameOverHome()">Ana Menü</button>
+    </div>
   </div>
   </div>
 
@@ -2602,6 +2627,7 @@
       <p class="gameover-score" id="gameover-score">0 - 0</p>
       <div class="gameover-actions">
         <button class="btn primary" type="button" id="gameover-new" onclick="gameOverNewPuzzle()">Yeni Bulmaca</button>
+        <button class="btn" type="button" id="gameover-viewboard" onclick="viewFinishedBoard()">Tahtayı Gör</button>
         <button class="btn" type="button" id="gameover-home" onclick="gameOverHome()">Ana Menü</button>
         <button class="btn" type="button" id="gameover-leaderboard" onclick="gameOverLeaderboard()">Liderlik</button>
         <button class="btn" type="button" id="gameover-stats" onclick="gameOverStats()">İstatistik</button>
@@ -4651,6 +4677,7 @@
       rivalBagSwapsRemaining = 2;
       rivalBlindTradeRemaining = 1;
       resetJokerRights();
+      setFinishedBarVisible(false);
       gameOver = false;
       bagEmptyNotified = false;
       clearMoveNotice();
@@ -6457,6 +6484,8 @@
           : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
       document.getElementById('clue-len').textContent = 'Bitti';
+      finishedResultText = resultText;
+      saveFinishedGame(resultText);
       showGameOver(resultText);
       // Arkadaş maçında bitiren hamlenin son durumu (skorlar + oyun bitti)
       // rakibe de gönderilmeli; aksi halde rakip ekranı maç ortasında donar.
@@ -6592,6 +6621,113 @@
       closeGameOver();
       showHome();
       openLevelInfo();
+    }
+
+    /* Biten oyun görüntüleme: son biten maç localStorage'a saklanır;
+       Tahtayı Gör ile salt görüntüleme modunda açılır. */
+    const FINISHED_GAME_KEY = 'cengora_finished_game_v1';
+    let finishedResultText = '';
+    let finishedViewing = false;
+    function saveFinishedGame(resultText) {
+      try {
+        if (!currentPuzzle) return;
+        const cells = [];
+        Object.values(cellMap).forEach(c => {
+          if (c.type !== 'letter') return;
+          cells.push({
+            r: c.r, c: c.c, placedChar: c.placedChar || '', locked: !!c.locked,
+            lockedBy: c.lockedBy || null, wrong: !!c.wrong,
+            multiplier: c.multiplier || '', used: !!c.carpanKullanildiMi
+          });
+        });
+        const snap = {
+          v: 1, savedAt: Date.now(), isDailyGame: !!isDailyGame,
+          gameMode: gameMode, resultText: resultText || '',
+          puzzle: JSON.parse(JSON.stringify(currentPuzzle)),
+          cells,
+          words: currentPuzzle.words.map(w => ({ id: w.id, solved: !!w.solved, hint: !!w.hadMistakeOrHint })),
+          rackTiles: rackTiles.map(t => ({ id: t.id, char: t.char, used: !!t.used })),
+          aiRackTiles: aiRackTiles.map(t => ({ id: t.id, char: t.char, used: !!t.used })),
+          decoyBag: decoyBag.slice(),
+          playerScore: playerScore || 0, aiScore: aiScore || 0,
+          bagSwapsRemaining: bagSwapsRemaining || 0, blindTradeRemaining: blindTradeRemaining || 0,
+          rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
+          rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0
+        };
+        localStorage.setItem(FINISHED_GAME_KEY, JSON.stringify(snap));
+        updateResumeCards();
+      } catch (_) { /* depolama kapalı olabilir */ }
+    }
+    function loadFinishedGame() {
+      try {
+        const raw = localStorage.getItem(FINISHED_GAME_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+    function setFinishedBarVisible(visible) {
+      const bar = document.getElementById('finished-bar');
+      if (bar) bar.style.display = visible ? '' : 'none';
+      finishedViewing = !!visible;
+    }
+    function viewFinishedBoard() {
+      closeGameOver();
+      setFinishedBarVisible(true);
+      showToast('Biten oyun görüntüleniyor — taş oynanamaz.');
+    }
+    function finishedBackToResult() {
+      setFinishedBarVisible(false);
+      showGameOver(finishedResultText);
+    }
+    function finishedNewPuzzle() {
+      setFinishedBarVisible(false);
+      closeGameOver();
+      startGameFromHome('ai', selectedCategory);
+    }
+    function viewFinishedGame() {
+      const s = loadFinishedGame();
+      if (!s || !s.puzzle || !Array.isArray(s.words)) {
+        showToast('Görüntülenecek biten oyun yok.');
+        return;
+      }
+      try {
+        if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+        gameMode = s.gameMode === 'friend' ? 'friend' : 'ai';
+        isDailyGame = !!s.isDailyGame;
+        initGame(JSON.parse(JSON.stringify(s.puzzle)));
+        (s.cells || []).forEach(x => {
+          const c = cellMap[x.r + ',' + x.c];
+          if (!c || c.type !== 'letter') return;
+          c.placedChar = x.placedChar || null;
+          c.locked = !!x.locked;
+          c.lockedBy = x.lockedBy || null;
+          c.wrong = !!x.wrong;
+          c.multiplier = x.multiplier || null;
+          c.carpanKullanildiMi = !!x.used;
+          renderLetterCell(c);
+        });
+        (s.words || []).forEach(x => {
+          const w = currentPuzzle.words.find(w => w.id === x.id);
+          if (w) { w.solved = !!x.solved; w.hadMistakeOrHint = !!x.hint; }
+        });
+        const toTiles = arr => (arr || []).map(t => ({ id: String(t.id || ''), char: String(t.char || ''), used: !!t.used }));
+        rackTiles = toTiles(s.rackTiles);
+        aiRackTiles = toTiles(s.aiRackTiles);
+        decoyBag = (s.decoyBag || []).slice();
+        playerScore = Number(s.playerScore) || 0;
+        aiScore = Number(s.aiScore) || 0;
+        finishedResultText = s.resultText || 'Maç Bitti';
+        gameOver = true;
+        renderRack();
+        renderAiRack();
+        updateScoreDisplay();
+        updateTurnUI();
+        showGame();
+        setFinishedBarVisible(true);
+        showToast('Biten oyun görüntüleniyor — taş oynanamaz.');
+        lucide.createIcons();
+      } catch (e) {
+        showToast('Biten oyun açılamadı.');
+      }
     }
 
     function resetFriendSession() {
@@ -7154,6 +7290,20 @@
         if (fs && fs.code) {
           const sub = document.getElementById('friend-resume-sub');
           if (sub) sub.textContent = `Kod: ${fs.code} • maçına dön`;
+        }
+      }
+      const finishedCard = document.getElementById('finished-card');
+      if (finishedCard) {
+        const fin = loadFinishedGame();
+        const okFin = !!(fin && fin.puzzle);
+        finishedCard.style.display = okFin ? '' : 'none';
+        if (okFin) {
+          const sub = document.getElementById('finished-card-sub');
+          if (sub) {
+            const when = fin.savedAt ? new Date(fin.savedAt) : null;
+            const whenStr = when ? `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}` : '';
+            sub.textContent = `${fin.resultText || 'Maç Bitti'}${whenStr ? ' • ' + whenStr : ''}`;
+          }
         }
       }
     }
