@@ -2470,6 +2470,18 @@
     </div>
   </div>
 
+  <!-- Gelen Kör Takas Teklifi (arkadaş maçı) -->
+  <div class="modal-backdrop" id="trade-incoming-modal">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()">
+      <h3 class="modal-title">Kör Takas Teklifi</h3>
+      <p>Rakip 2 taş için kör takas teklif ediyor. Kabul edersen iki raftan 2şer taş karşıya geçer; reddedersen taşlar yerinde kalır.</p>
+      <div class="trade-actions">
+        <button class="btn primary" onclick="answerBlindTrade(true)">Kabul et</button>
+        <button class="btn" onclick="answerBlindTrade(false)">Reddet</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Resimli Soru Büyütme Lightbox Modalı -->
   <div class="modal-backdrop" id="image-modal" onclick="this.classList.remove('open')">
     <div class="modal-card" style="align-items:center;text-align:center;" onclick="event.stopPropagation()">
@@ -4033,6 +4045,10 @@
     // Arkadaş maçında rakibin hakları da senkronize edilir (AI modunda kullanılmaz).
     let rivalBagSwapsRemaining = 2;
     let rivalBlindTradeRemaining = 1;
+    // Arkadaş maçında kör takas teklifi: verdiğim (cevabı beklenen) ve
+    // gelen (cevap vermem beklenen) teklifler snapshot üzerinden taşınır.
+    let pendingTradeOffer = null;
+    let incomingTradeOffer = null;
     let gameOver = false;
     let currentMatchId = null;
     let moveNotice = null;
@@ -5632,10 +5648,64 @@
         .map(x => x.i);
     }
 
+    function tradeOfferSnapshot() {
+      if (incomingTradeOffer) return incomingTradeOffer;
+      if (pendingTradeOffer) {
+        return { by: friendSeat, tiles: pendingTradeOffer.myTiles.join(','), answered: '', answerTiles: '' };
+      }
+      return null;
+    }
+
+    function answerBlindTrade(accepted) {
+      const modal = document.getElementById('trade-incoming-modal');
+      if (modal) modal.classList.remove('open');
+      if (!incomingTradeOffer) return;
+      const offer = incomingTradeOffer;
+      let done = false;
+      if (accepted) {
+        const myIdx = twoRandomUnusedIndices(rackTiles);
+        const oppIdx = String(offer.tiles || '').split(',')
+          .map(x => aiRackTiles.findIndex(t => String(t.id) === x))
+          .filter(i => i >= 0).slice(0, 2);
+        if (myIdx.length >= 2 && oppIdx.length >= 2) {
+          const myTiles = myIdx.map(i => rackTiles[i]);
+          const oppTiles = oppIdx.map(i => aiRackTiles[i]);
+          myIdx.forEach((idx, k) => { rackTiles[idx] = oppTiles[k]; swappedTileIds.add(oppTiles[k].id); });
+          oppIdx.forEach((idx, k) => { aiRackTiles[idx] = myTiles[k]; });
+          offer.answerTiles = myTiles.map(t => String(t.id)).join(',');
+          selectedRackId = null;
+          renderRack();
+          renderAiRack();
+          updateTurnUI();
+          playSound('lock');
+          showToast('Takas kabul edildi! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
+          done = true;
+        }
+      }
+      incomingTradeOffer = { by: offer.by, tiles: offer.tiles, answerTiles: offer.answerTiles || '', answered: done ? 'accepted' : 'rejected' };
+      commitFriendMove();
+    }
+
     function acceptBlindTradeOffer() {
       const modal = document.getElementById('trade-modal');
       if (modal) modal.classList.remove('open');
       if (gameOver || turn !== 'player' || blindTradeRemaining <= 0) return;
+
+      /* Arkadaş modunda teklif snapshot üzerinden karşıya gider; karar
+         karşı oyuncunundur. Taşlar teklif verilince YERİNDEN OYNAMAZ;
+         kabul edilirse karşı taraf takası uygular ve rafları yazar. */
+      if (gameMode === 'friend') {
+        const mine = twoRandomUnusedIndices(rackTiles);
+        if (mine.length < 2) {
+          showToast('Takas için rafında en az 2 taş olmalı.');
+          return;
+        }
+        pendingTradeOffer = { myTiles: mine.map(i => String(rackTiles[i].id)) };
+        commitFriendMove();
+        updateTurnUI();
+        showToast('Kör takas teklifi arkadaşına gönderildi.');
+        return;
+      }
 
       const playerIdx = twoRandomUnusedIndices(rackTiles);
       const aiIdx = twoRandomUnusedIndices(aiRackTiles);
@@ -5646,11 +5716,10 @@
 
       /* Rakip karar vermeden hiçbir taş yerinden oynamaz; ret durumunda
          hak dokunulmadan kalır. */
-      // Arkadaş modunda karar deterministik olmalı; aksi halde iki istemci
-      // farklı sonuç üretir. AI modunda mevcut %75 kabul kuralı korunur.
-      const accepted = gameMode === 'friend'
-        ? (friendHash(friendMatchCode + '_' + friendLastVersion) % 4 !== 0)
-        : Math.random() >= 0.75;
+      // Arkadaş modunda teklif snapshot üzerinden karşıya gider (bkz.
+      // submitBlindTradeOffer). Burada yalnızca bot/AI kararı verilir:
+      // %75 kabul şansı.
+      const accepted = gameMode !== 'friend' && Math.random() >= 0.25;
       if (!accepted) {
         showToast('Rakip teklifi reddetti; taşlar raflarda kaldı, hakkın geri verildi.');
         return;
@@ -5743,7 +5812,7 @@
       document.getElementById('badge-trade').textContent = blindTradeRemaining;
 
       document.getElementById('btn-swap').disabled = disabled || bagSwapsRemaining <= 0;
-      document.getElementById('btn-trade').disabled = disabled || blindTradeRemaining <= 0;
+      document.getElementById('btn-trade').disabled = disabled || blindTradeRemaining <= 0 || !!pendingTradeOffer;
       document.getElementById('btn-pass').disabled = disabled;
       document.getElementById('btn-hint').disabled = disabled;
       document.getElementById('btn-confirm').disabled = disabled || !hasPendingMove();
@@ -6636,7 +6705,10 @@
         opponentBagSwapsRemaining: rivalBagSwapsRemaining || 0,
         opponentBlindTradeRemaining: rivalBlindTradeRemaining || 0,
         turn: turn === 'player' ? friendSeat : otherSeat(friendSeat),
-        gameOver: !!gameOver
+        gameOver: !!gameOver,
+        // Kör takas teklifi (arkadaş maçı): Firestore iç içe dizi kabul
+        // etmediği için taş kimlikleri virgüllü metin olarak taşınır.
+        tradeOffer: tradeOfferSnapshot()
       };
     }
 
@@ -6709,6 +6781,29 @@
       updateScoreDisplay();
       updateTurnUI();
       lucide.createIcons();
+
+      /* Kör takas teklifi: rakip verdiyse modal açılır; ben verdiysem ve
+         cevap geldiyse hak düşülür/bildirim gösterilir. */
+      const to = s.tradeOffer;
+      if (to && to.by && to.by !== friendSeat && !to.answered) {
+        incomingTradeOffer = to;
+        const tModal = document.getElementById('trade-incoming-modal');
+        if (tModal) tModal.classList.add('open');
+        lucide.createIcons();
+      } else if (to && to.by === friendSeat && to.answered && pendingTradeOffer) {
+        const accepted = to.answered === 'accepted';
+        pendingTradeOffer = null;
+        if (accepted) {
+          blindTradeRemaining = Math.max(0, blindTradeRemaining - 1);
+          showToast('Rakip takası kabul etti! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
+          playSound('lock');
+          commitFriendMove();
+        } else {
+          showToast('Rakip teklifi reddetti; taşlar raflarda kaldı, hakkın geri verildi.');
+        }
+        updateTurnUI();
+      }
+      if (!to) incomingTradeOffer = null;
 
       // Rakibin son hamlesi: değişen kareleri kısa süre altın çerçeveyle vurgula.
       if (hadPrev) {
