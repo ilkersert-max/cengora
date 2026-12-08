@@ -6016,38 +6016,48 @@
         }
 
         // Aynı saf fonksiyon bot için de kullanılır; önce puan, sonra kilit.
+        // Gösterim kademeli: taşlar sırayla yerleşir (hareket azaltma açıksa anında).
         const aiResult = scoreMove(
           { cells: cellMap, words: currentPuzzle.words },
           chosen.map(cell => ({ cell, letter: cell.expected }))
         );
 
-        chosen.forEach((cell, i) => {
-          cell.placedChar = cell.expected;
-          cell.locked = true;
-          cell.lockedBy = 'ai';
-          cell.wrong = false;
-          cell.justPlaced = true;
-          cell.justLocked = true;
-          renderLetterCell(cell);
-        });
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const stepMs = reducedMotion ? 0 : 380;
+        let stepIndex = 0;
+        const placeNext = () => {
+          if (stepIndex < chosen.length) {
+            const cell = chosen[stepIndex++];
+            cell.placedChar = cell.expected;
+            cell.locked = true;
+            cell.lockedBy = 'ai';
+            cell.wrong = false;
+            cell.justPlaced = true;
+            cell.justLocked = true;
+            renderLetterCell(cell);
+            playSound('place');
+            if (stepMs > 0) setTimeout(placeNext, stepMs);
+            else placeNext();
+            return;
+          }
+          markWordsSolved(aiResult.completedWords.map(x => x.word), 'ai');
+          applyScoreDelta('ai', aiResult.total, {
+            bingo: BINGO_BONUS > 0,
+            breakdown: scoreBreakdown(aiResult),
+            cell: chosen[chosen.length - 1]
+          });
+          showMoveNotice('ai', chosen.length);
 
-        markWordsSolved(aiResult.completedWords.map(x => x.word), 'ai');
-        playSound('place');
-        applyScoreDelta('ai', aiResult.total, {
-          bingo: BINGO_BONUS > 0,
-          breakdown: scoreBreakdown(aiResult),
-          cell: chosen[chosen.length - 1]
-        });
-        showMoveNotice('ai', chosen.length);
-
-        refillRack(false);
-        refillAiRack(false);
-        if (!checkWinCondition('ai')) {
-          turn = 'player';
-          turnPlacedTileIds.clear();
-          updateTurnUI();
-        }
-        saveGame();
+          refillRack(false);
+          refillAiRack(false);
+          if (!checkWinCondition('ai')) {
+            turn = 'player';
+            turnPlacedTileIds.clear();
+            updateTurnUI();
+          }
+          saveGame();
+        };
+        placeNext();
       }, 950);
     }
 
