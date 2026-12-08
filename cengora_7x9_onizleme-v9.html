@@ -2097,6 +2097,20 @@
 
     .level-aff b { font-family: 'Fredoka', sans-serif; color: #ffe082; }
 
+    .level-stats { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+    .level-stat {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 8px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.7rem; color: #dfe8ff;
+    }
+    .level-stat .ls-name { min-width: 76px; font-weight: 700; }
+    .level-stat .ls-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .level-stat .ls-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #f5b81c, #ffe082); }
+    .level-stat .ls-val { font-family: 'Fredoka', sans-serif; color: #ffe082; font-size: 0.7rem; white-space: nowrap; }
+    .level-stats-empty { font-size: 0.7rem; color: var(--mute); padding: 4px 2px; }
+
     .magnet-title { margin: 2px 0 0; font: 800 0.85rem var(--home-font); color: #ffe082; }
     .magnet-grid {
       display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto;
@@ -2557,6 +2571,8 @@
       </div>
       <div class="xp-track"><div class="xp-fill" id="level-modal-fill"></div></div>
       <div class="level-grid" id="level-affinity"></div>
+      <h4 class="magnet-title">Alan Başarısı 🎯</h4>
+      <div class="level-stats" id="level-stats"></div>
       <h4 class="magnet-title">Magnet Koleksiyonun 🧲</h4>
       <div class="magnet-grid" id="level-magnets"></div>
       <div class="magnet-note" id="magnet-count"></div>
@@ -2730,7 +2746,10 @@
         rewardedInterestUnlocked: false,
         thematicClues: true,
         magnets: [],
-        dailyTargetToday: null
+        dailyTargetToday: null,
+        // Kategori bazında istatistik: doğru/yanlış harf, tamamlanan kelime,
+        // bağımsız çözüm (rakip katkısız), boşluk doldurma performansı.
+        stats: {}
       },
       load() {
         try {
@@ -2764,7 +2783,8 @@
           rewardedInterestUnlocked: false,
           thematicClues: true,
           magnets: [],
-          dailyTargetToday: null
+          dailyTargetToday: null,
+          stats: {}
         };
         this.save();
         updateLevelBadge();
@@ -2774,6 +2794,18 @@
         if (!this.data.affinity[category]) this.data.affinity[category] = 1;
         this.data.affinity[category] += flawlessNoHint ? 3 : 1;
         this.addXp(flawlessNoHint ? 25 : 10);
+      },
+      statFor(category) {
+        const key = category || 'genel_kultur';
+        if (!this.data.stats) this.data.stats = {};
+        if (!this.data.stats[key]) {
+          this.data.stats[key] = { dogru: 0, yanlis: 0, tamamlanan: 0, bagimsiz: 0, boslukDogru: 0, boslukYanlis: 0 };
+        }
+        return this.data.stats[key];
+      },
+      recordStat(category, kind) {
+        this.statFor(category)[kind] = (this.statFor(category)[kind] || 0) + 1;
+        this.save();
       },
       addXp(amount) {
         this.data.xp += amount;
@@ -5320,6 +5352,15 @@
         w.solved = true;
         if (actor === 'player') {
           CengoraProfile.recordSolve(w.category, !w.hadMistakeOrHint);
+          CengoraProfile.recordStat(w.category, 'tamamlanan');
+          // Bağımsız çözüm: kelimenin hiçbir hücresi rakip tarafından
+          // kilitlenmemişse (given başlangıç harfleri sayılmaz).
+          const cells = getPlayableCells(w);
+          const bagimsiz = cells.length > 0 && cells.every(p => {
+            const c = cellMap[cellKey(p.r, p.c)];
+            return c && c.lockedBy !== 'ai';
+          });
+          if (bagimsiz) CengoraProfile.recordStat(w.category, 'bagimsiz');
         }
         const cCell = cellMap[cellKey(w.clue.clueRow, w.clue.clueCol)];
         if (cCell) {
@@ -5500,15 +5541,21 @@
       const wrongCells = [];
 
       placedCells.forEach(cell => {
+        const cellCat = (cell.words && cell.words[0] && cell.words[0].category) || 'genel_kultur';
+        const cellFill = cell.words && cell.words.some(w => w.fill);
         if (cell.placedChar === cell.expected) {
           cell.locked = true;
           cell.lockedBy = 'player';
           cell.wrong = false;
           cell.justLocked = true;
+          CengoraProfile.recordStat(cellCat, 'dogru');
+          if (cellFill) CengoraProfile.recordStat(cellCat, 'boslukDogru');
           renderLetterCell(cell);
         } else {
           cell.wrong = true;
           wrongCells.push(cell);
+          CengoraProfile.recordStat(cellCat, 'yanlis');
+          if (cellFill) CengoraProfile.recordStat(cellCat, 'boslukYanlis');
           cell.words.forEach(w => { w.hadMistakeOrHint = true; });
           renderLetterCell(cell);
         }
@@ -7010,7 +7057,7 @@
       const labels = {
         iller: 'İller', meshur: 'Neyi Meşhur?', lezzet: 'Lezzetler',
         doga: 'Doğa', cografya: 'Coğrafya', tarih: 'Tarih', bilim: 'Bilim',
-        sanat: 'Sanat', edebiyat: 'Edebiyat', genel_kultur: 'Genel Kültür'
+        sanat: 'Sanat', edebiyat: 'Edebiyat', spor: 'Spor', genel_kultur: 'Genel Kültür'
       };
       const grid = document.getElementById('level-affinity');
       grid.innerHTML = '';
@@ -7024,6 +7071,46 @@
         row.append(name, value);
         grid.appendChild(row);
       });
+      // Alan Başarısı: kategori bazında doğru harf oranı + tamamlananlar.
+      const statsBox = document.getElementById('level-stats');
+      if (statsBox) {
+        statsBox.innerHTML = '';
+        const st = CengoraProfile.data.stats || {};
+        const rows = Object.keys(st)
+          .map(key => ({ key, s: st[key] }))
+          .filter(r => (r.s.dogru + r.s.yanlis) > 0 || r.s.tamamlanan > 0)
+          .map(r => {
+            const tot = r.s.dogru + r.s.yanlis;
+            return { ...r, pct: tot ? Math.round(r.s.dogru / tot * 100) : 0 };
+          })
+          .sort((a, b) => b.pct - a.pct || b.s.tamamlanan - a.s.tamamlanan);
+        if (!rows.length) {
+          const empty = document.createElement('div');
+          empty.className = 'level-stats-empty';
+          empty.textContent = 'Henüz veri yok — oyun oynadıkça alan başarın burada birikir.';
+          statsBox.appendChild(empty);
+        } else {
+          rows.forEach(r => {
+            const row = document.createElement('div');
+            row.className = 'level-stat';
+            const name = document.createElement('span');
+            name.className = 'ls-name';
+            name.textContent = labels[r.key] || r.key;
+            const bar = document.createElement('span');
+            bar.className = 'ls-bar';
+            const fillEl = document.createElement('span');
+            fillEl.className = 'ls-fill';
+            fillEl.style.display = 'block';
+            fillEl.style.width = r.pct + '%';
+            bar.appendChild(fillEl);
+            const val = document.createElement('span');
+            val.className = 'ls-val';
+            val.textContent = `%${r.pct} • ${r.s.tamamlanan} kelime` + (r.s.bagimsiz ? ` • ${r.s.bagimsiz} tek başına` : '');
+            row.append(name, bar, val);
+            statsBox.appendChild(row);
+          });
+        }
+      }
       const magGrid = document.getElementById('level-magnets');
       const mags = CengoraProfile.data.magnets || [];
       if (magGrid) {
