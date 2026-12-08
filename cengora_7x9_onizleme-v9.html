@@ -94,8 +94,13 @@
     /* Okunabilirlik ayarları (kullanıcı seçimi; Profil > Okunabilirlik) */
     html[data-textsize="buyuk"] { font-size: 18px; }
     html[data-textsize="cokbuyuk"] { font-size: 20px; }
+    /* İpucu hücreleri px/vw ile tanımlı; kök ölçeği bunları etkilemez, ayrıca ölçekle. */
+    html[data-textsize="buyuk"] .cell.clue { font-size: clamp(8px, 2.1vw, 11px); }
+    html[data-textsize="cokbuyuk"] .cell.clue { font-size: clamp(9px, 2.5vw, 12.5px); }
     html[data-spacing="sik"] body { letter-spacing: -0.02em; }
     html[data-spacing="genis"] body { letter-spacing: 0.05em; }
+    html[data-spacing="sik"] .cell.clue { letter-spacing: -0.05em; }
+    html[data-spacing="genis"] .cell.clue { letter-spacing: 0.03em; }
     html[data-contrast="yuksek"] {
       --mute: #E2E9FF;
       --clue-text: #000000;
