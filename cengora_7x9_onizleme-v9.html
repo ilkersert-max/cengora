@@ -92,20 +92,18 @@
     }
 
     /* Okunabilirlik ayarları (kullanıcı seçimi; Profil > Okunabilirlik) */
-    html[data-textsize="buyuk"] { font-size: 18px; }
-    html[data-textsize="cokbuyuk"] { font-size: 20px; }
-    /* İpucu hücreleri px/vw ile tanımlı; kök ölçeği bunları etkilemez, ayrıca ölçekle. */
-    html[data-textsize="buyuk"] .cell.clue { font-size: clamp(8px, 2.1vw, 11px); }
-    html[data-textsize="cokbuyuk"] .cell.clue { font-size: clamp(9px, 2.5vw, 12.5px); }
-    /* Split (iki soruluk) kareler de aynı ölçeğe girer. */
-    html[data-textsize="buyuk"] .split-half { font-size: clamp(8px, 2.1vw, 11px); }
-    html[data-textsize="cokbuyuk"] .split-half { font-size: clamp(9px, 2.5vw, 12.5px); }
+    html[data-textsize="buyuk"] { font-size: 18px; --read-scale: 1.18; }
+    html[data-textsize="cokbuyuk"] { font-size: 20px; --read-scale: 1.36; }
     html[data-spacing="sik"] body { letter-spacing: -0.02em; }
     html[data-spacing="genis"] body { letter-spacing: 0.05em; }
     html[data-spacing="sik"] .cell.clue,
     html[data-spacing="sik"] .split-half { letter-spacing: -0.05em; }
     html[data-spacing="genis"] .cell.clue,
     html[data-spacing="genis"] .split-half { letter-spacing: 0.03em; }
+    /* Dinamik sığdırma: ipucu metni uzunluğuna göre --clue-scale ile punto küçülür.
+       Okunabilirlik ölçeğiyle çarpımsal çalışır. */
+    .cell.clue { font-size: calc(clamp(7px, 1.8vw, 9.4px) * var(--read-scale, 1) * var(--clue-scale, 1)); }
+    .split-half { font-size: calc(clamp(7px, 1.8vw, 9.4px) * var(--read-scale, 1) * var(--clue-scale, 1)); }
     html[data-contrast="yuksek"] {
       --mute: #E2E9FF;
       --clue-text: #000000;
@@ -641,7 +639,7 @@
       overflow: hidden;
       text-align: center;
       /* Excel punto değeri varsa bile duyarlı üst sınırı aşamaz. */
-      font-size: min(clamp(6.8px, 1.8vw, 9.4px), var(--seg-font, 100px));
+      font-size: min(calc(clamp(6.8px, 1.8vw, 9.4px) * var(--read-scale, 1) * var(--clue-scale, 1)), var(--seg-font, 100px));
       font-weight: 600;
       line-height: 0.98;
       letter-spacing: -0.2px;
@@ -3408,7 +3406,7 @@
         if (!A) return;
         for (const t of texts || []) {
           const s = String(t || '').trim();
-          if (s && s.length <= 12) { set.add(A); return; }
+          if (s && s.length <= 8) { set.add(A); return; }
         }
       };
       ACTIVE_QUESTION_POOL.forEach(q => consider(q.answer, [q.text, q.altText]));
@@ -3795,7 +3793,7 @@
       if (isSplit) {
         // Split karede tema olsun olmasın önce sığan ipucu aranır.
         const allHints = (rec.hints || []).map((h, i) => ({ text: trUpper(h.text), key: `${key}/${i}` }));
-        const fits = allHints.filter(h => h.text && h.text.length <= 12);
+        const fits = allHints.filter(h => h.text && h.text.length <= 8);
         if (fits.length) {
           const fresh = fits.filter(h => !usedKeys.has(h.key));
           const pool = fresh.length ? fresh : fits;
@@ -3803,7 +3801,7 @@
           usedKeys.add(chosen.key);
           return { text: chosen.text, key: chosen.key };
         }
-        if (base && base.length <= 12) return { text: base, key: `${key}/alt` };
+        if (base && base.length <= 8) return { text: base, key: `${key}/alt` };
         const shortest = [base, trUpper(rec.clue || ''), ...allHints.map(h => h.text)]
           .filter(Boolean).sort((a, b) => a.length - b.length)[0];
         return { text: shortest || base, key: `${key}/shortest` };
@@ -3817,7 +3815,7 @@
           rank: hits.length ? Math.min(...hits) : 99,
           breadth: hits.length
         };
-      }).filter(h => h.breadth > 0 && (!isSplit || h.text.length <= 12));
+      }).filter(h => h.breadth > 0 && (!isSplit || h.text.length <= 8));
       const fresh = hints.filter(h => !usedKeys.has(h.key));
       const pool = (fresh.length ? fresh : hints)
         .sort((a, b) => a.rank - b.rank || b.breadth - a.breadth);
@@ -4982,6 +4980,16 @@
       return t.slice(0, limit - 1).trimEnd() + '…';
     }
 
+    /* Dinamik sığdırma: ipucu metni uzunluğuna göre punto çarpanı.
+       Uzun metinler hücreye sığacak şekilde küçülür (Excel'deki gibi). */
+    function clueScaleFor(text) {
+      const len = String(text || '').trim().length;
+      if (len <= 8) return 1;
+      if (len <= 12) return 0.88;
+      if (len <= 18) return 0.75;
+      return 0.62;
+    }
+
     // İki ipucu aynı karedeyse üst/alt bölme eşleşmesini, bölme merkezlerinin
     // hangi cevap başlangıç karesine daha yakın olduğuna göre yaparız. Böylece
     // ok yönü ipucu metniyle çakışmaz ve yanıltıcı kırık rota gerekmez.
@@ -5095,6 +5103,7 @@
         };
         div.appendChild(img);
       } else {
+        div.style.setProperty('--clue-scale', clueScaleFor(cObj.text || cObj.altText || ''));
         div.textContent = clueForCell(cObj.text || cObj.altText || '', 18);
       }
       div.appendChild(createArrow(cObj.arrow));
@@ -5488,6 +5497,7 @@
         seg.className = 'clue-seg' + (s.clue.wordRef && s.clue.wordRef.solved ? ' solved-clue' : '');
         seg.title = s.text;
         if (s.font) seg.style.setProperty('--seg-font', `${s.font}px`);
+        seg.style.setProperty('--clue-scale', clueScaleFor(s.text));
         seg.setAttribute('aria-label', s.text || 'İpucu');
         seg.textContent = clueForCell(s.text, 11);
         seg.appendChild(createArrow(s.arrow));
