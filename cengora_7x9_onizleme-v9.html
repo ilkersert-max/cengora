@@ -1164,6 +1164,10 @@
     @media (prefers-reduced-motion: reduce) {
       .joker-pill.targeting { animation: none; }
     }
+    .joker-info-cost {
+      font: 800 0.8rem var(--home-font); color: #ffe082;
+      margin: 2px 0 0;
+    }
 
     .btn {
       position: relative;
@@ -2636,6 +2640,19 @@
     </div>
   </div>
 
+  <!-- Joker bilgilendirmesi -->
+  <div class="modal-backdrop" id="joker-info-modal" onclick="this.classList.remove('open')">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()">
+      <h3 class="modal-title" id="joker-info-title">Joker</h3>
+      <p id="joker-info-text"></p>
+      <p class="joker-info-cost" id="joker-info-cost"></p>
+      <div class="trade-actions">
+        <button class="btn primary" type="button" onclick="confirmJokerInfo()">Kullan</button>
+        <button class="btn" type="button" onclick="document.getElementById('joker-info-modal').classList.remove('open')">Vazgeç</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Kör Takas Teklifi -->
   <div class="modal-backdrop" id="trade-modal" onclick="this.classList.remove('open')">
     <div class="modal-card trade-card" onclick="event.stopPropagation()">
@@ -2743,9 +2760,10 @@
       <h3 class="modal-title">Nasıl Oynanır?</h3>
       <div class="howto-steps">
         <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Kare seç, harfi koy.</b><br>Alttaki raftan bir harfe dokun, sonra tahtada istediğin boş kareye dokun. Harf anında yerleşir.</p></div>
-        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla.</b><br>Doğru harfler kilitlenir, yanlışlar rafa döner ve puan düşer.</p></div>
+        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla.</b><br>Doğru harfler kilitlenir, yanlışlar rafa döner ve puan düşer. Puan yalnızca kelime tamamlanınca gelir!</p></div>
         <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonusları yakala.</b><br>H2/H3 harf puanını, K2/K3 kelime puanını çarpar. Kelime tamamlayınca ek puan gelir.</p></div>
         <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>Takılırsan:</b> İpucu bir harfi açar (az puan düşer), Pas sırayı rakibe verir, Yenile rafını değiştirir.</p></div>
+        <div class="howto-step"><i data-lucide="zap"></i><p><b>Jokerler:</b> Harf Tara (-20) raftaki uygun harfleri parlatır, Altın Joker boş kareye doğru harfi koyar, Kelime Aç kelimeyi tamamlar, 2× Tur puanı ikiye katlar, Hata Kalkanı cezayı siler. Butona basınca açıklaması çıkar.</p></div>
         <div class="howto-step"><i data-lucide="users"></i><p><b>Arkadaşla ve günlük:</b> Davet koduyla arkadaşınla oyna; Günün Bulmacası'nda hedef kelimeyi tamamla, magnet kazan.</p></div>
       </div>
       <button class="btn primary" type="button" onclick="closeHowTo()">Anladım, Başlayalım</button>
@@ -5949,6 +5967,45 @@
       }
     }
     /* Taktikler & Jokerler */
+    const JOKER_INFO = {
+      scan: { title: 'Harf Tara', text: 'Seçili kelimenin harflerine uyan raftaki taşları altınla parlatır. Böylece hangi taşı nereye koyacağını görürsün.', cost: 'Bedel: -20 puan' },
+      gold: { title: 'Altın Joker', text: 'Boş bir kareye dokun; doğru harf otomatik yerleşir ve kilitlenir. Puan vermez.', cost: 'Bedel: maçta 1 hak' },
+      wordopen: { title: 'Kelime Aç', text: 'Seçili kelimenin kalan tüm boş karelerini doğru harflerle doldurur ve kelimeyi anında tamamlar. Sıra rakibe geçer.', cost: 'Bedel: maçta 1 hak' },
+      double: { title: '2× Tur Kartı', text: 'Bu turun puanını ikiye katlar. Hamleni onaylamadan önce aktifleştir.', cost: 'Bedel: maçta 1 hak' },
+      shield: { title: 'Hata Kalkanı', text: 'Bu turda yanlış harf koysan bile puan düşmez.', cost: 'Bedel: maçta 1 hak' }
+    };
+    let pendingJokerAction = null;
+    function jokerSeen(kind) {
+      try {
+        const s = JSON.parse(localStorage.getItem('cengora_joker_seen_v1') || '{}');
+        return !!s[kind];
+      } catch (_) { return true; }
+    }
+    function markJokerSeen(kind) {
+      try {
+        const s = JSON.parse(localStorage.getItem('cengora_joker_seen_v1') || '{}');
+        s[kind] = true;
+        localStorage.setItem('cengora_joker_seen_v1', JSON.stringify(s));
+      } catch (_) {}
+    }
+    function showJokerInfo(kind, fn) {
+      const info = JOKER_INFO[kind];
+      if (!info) { fn(); return; }
+      document.getElementById('joker-info-title').textContent = info.title;
+      document.getElementById('joker-info-text').textContent = info.text;
+      document.getElementById('joker-info-cost').textContent = info.cost;
+      pendingJokerAction = { kind, fn };
+      document.getElementById('joker-info-modal').classList.add('open');
+      lucide.createIcons();
+    }
+    function confirmJokerInfo() {
+      document.getElementById('joker-info-modal').classList.remove('open');
+      if (!pendingJokerAction) return;
+      markJokerSeen(pendingJokerAction.kind);
+      const fn = pendingJokerAction.fn;
+      pendingJokerAction = null;
+      fn();
+    }
     function resetJokerRights() {
       jokerRights = { altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 };
       rivalJokerRights = { altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 };
@@ -5979,6 +6036,7 @@
     }
     function useLetterScanner() {
       if (turn !== 'player' || gameOver) return;
+      if (!jokerSeen('scan')) { showJokerInfo('scan', useLetterScanner); return; }
       let w = activeWord && !activeWord.solved ? activeWord : currentPuzzle.words.find(x => !x.solved);
       if (!w) { showToast('Çözülecek kelime kalmadı.'); return; }
       const needed = new Set(getPlayableCells(w)
@@ -5999,12 +6057,14 @@
     }
     function useGoldJoker() {
       if (turn !== 'player' || gameOver || jokerRights.altin <= 0) return;
+      if (!jokerSeen('gold')) { showJokerInfo('gold', useGoldJoker); return; }
       goldTargeting = !goldTargeting;
       updateJokerUI();
       showToast(goldTargeting ? 'Altın Joker: doğru harf için bir boş kareye dokun.' : 'Altın Joker iptal edildi.');
     }
     function useWordOpen() {
       if (turn !== 'player' || gameOver || jokerRights.kelimeAc <= 0) return;
+      if (!jokerSeen('wordopen')) { showJokerInfo('wordopen', useWordOpen); return; }
       let w = activeWord && !activeWord.solved ? activeWord : currentPuzzle.words.find(x => !x.solved);
       if (!w) { showToast('Çözülecek kelime kalmadı.'); return; }
       const emptyCells = getPlayableCells(w)
@@ -6053,6 +6113,7 @@
     }
     function useDoubleCard() {
       if (turn !== 'player' || gameOver || jokerRights.ikiKat <= 0 || activeDoubleCard) return;
+      if (!jokerSeen('double')) { showJokerInfo('double', useDoubleCard); return; }
       jokerRights.ikiKat = Math.max(0, jokerRights.ikiKat - 1);
       activeDoubleCard = true;
       updateJokerUI();
@@ -6061,6 +6122,7 @@
     }
     function useShieldCard() {
       if (turn !== 'player' || gameOver || jokerRights.kalkan <= 0 || activeShield) return;
+      if (!jokerSeen('shield')) { showJokerInfo('shield', useShieldCard); return; }
       jokerRights.kalkan = Math.max(0, jokerRights.kalkan - 1);
       activeShield = true;
       updateJokerUI();
