@@ -2662,7 +2662,7 @@
       <div class="level-grid" id="level-affinity"></div>
       <h4 class="magnet-title">Alan Başarısı 🎯</h4>
       <div class="level-stats" id="level-stats"></div>
-      <h4 class="magnet-title">Buzdolabı Magnetlerin 🧲</h4>
+      <h4 class="magnet-title">Buzdolabı Magnetlerin</h4>
       <div class="fridge-grid" id="level-fridge-magnets"></div>
       <div class="magnet-grid" id="level-magnets"></div>
       <div class="magnet-note" id="magnet-count"></div>
@@ -7371,24 +7371,33 @@
       const mags = CengoraProfile.data.magnets || [];
       if (magGrid) {
         magGrid.innerHTML = '';
+        magGrid.className = 'fridge-grid';
         const palette = ['#e63946', '#f77f00', '#2a9d8f', '#4361ee', '#7209b7', '#118ab2'];
         if (!mags.length) {
-          const empty = document.createElement('span');
-          empty.className = 'magnet-empty';
-          empty.textContent = 'Henüz magnet yok — Günün Bulmacasında hedef kelimeyi tamamla!';
+          const empty = document.createElement('div');
+          empty.className = 'fridge-empty';
+          empty.style.gridColumn = '1 / -1';
+          empty.textContent = 'Günün Bulmacasında hedef kelimeyi tamamla, ilk günlük magnetin gelsin!';
           magGrid.appendChild(empty);
         } else {
           mags.slice(0, 30).forEach(m => {
-            const tile = document.createElement('span');
-            tile.className = 'magnet-tile';
-            tile.style.background = palette[dailyHash(m.date + m.answer) % palette.length];
-            tile.title = `${m.answer} • ${m.date}`;
+            const color = palette[dailyHash(m.date + m.answer) % palette.length];
+            const wrap = document.createElement('div');
+            wrap.className = 'fridge-magnet';
+            wrap.title = `${m.answer} • ${m.date}`;
+            const disc = document.createElement('div');
+            disc.className = 'fm-disc';
+            disc.style.background = `radial-gradient(circle at 35% 30%, ${color}dd, ${color})`;
             const w = document.createElement('span');
             w.textContent = m.answer;
-            const d = document.createElement('small');
-            d.textContent = String(m.date).slice(5);
-            tile.append(w, d);
-            magGrid.appendChild(tile);
+            w.style.font = `800 ${m.answer.length > 5 ? '0.62rem' : '0.78rem'} var(--home-font)`;
+            disc.appendChild(w);
+            wrap.appendChild(disc);
+            const lab = document.createElement('span');
+            lab.className = 'fm-label';
+            lab.textContent = String(m.date).slice(5);
+            wrap.appendChild(lab);
+            magGrid.appendChild(wrap);
           });
         }
       }
