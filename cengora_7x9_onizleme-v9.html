@@ -5441,7 +5441,6 @@
         w.solved = true;
         if (actor === 'player') {
           CengoraProfile.recordSolve(w.category, !w.hadMistakeOrHint);
-          CengoraProfile.recordStat(w.category, 'tamamlanan');
           // Bağımsız çözüm: kelimenin hiçbir hücresi rakip tarafından
           // kilitlenmemişse (given başlangıç harfleri sayılmaz).
           const cells = getPlayableCells(w);
@@ -5449,8 +5448,12 @@
             const c = cellMap[cellKey(p.r, p.c)];
             return c && c.lockedBy !== 'ai';
           });
-          if (bagimsiz) CengoraProfile.recordStat(w.category, 'bagimsiz');
-          checkMagnetAwards(w.category);
+          const wordCats = (w.categories && w.categories.length) ? w.categories : [w.category || 'genel_kultur'];
+          wordCats.forEach(cat => {
+            CengoraProfile.recordStat(cat, 'tamamlanan');
+            if (bagimsiz) CengoraProfile.recordStat(cat, 'bagimsiz');
+            checkMagnetAwards(cat);
+          });
         }
         const cCell = cellMap[cellKey(w.clue.clueRow, w.clue.clueCol)];
         if (cCell) {
@@ -5631,21 +5634,27 @@
       const wrongCells = [];
 
       placedCells.forEach(cell => {
-        const cellCat = (cell.words && cell.words[0] && cell.words[0].category) || 'genel_kultur';
+        const w0 = cell.words && cell.words[0];
+        const cellCats = (w0 && w0.categories && w0.categories.length)
+          ? w0.categories : [(w0 && w0.category) || 'genel_kultur'];
         const cellFill = cell.words && cell.words.some(w => w.fill);
         if (cell.placedChar === cell.expected) {
           cell.locked = true;
           cell.lockedBy = 'player';
           cell.wrong = false;
           cell.justLocked = true;
-          CengoraProfile.recordStat(cellCat, 'dogru');
-          if (cellFill) CengoraProfile.recordStat(cellCat, 'boslukDogru');
+          cellCats.forEach(cat => {
+            CengoraProfile.recordStat(cat, 'dogru');
+            if (cellFill) CengoraProfile.recordStat(cat, 'boslukDogru');
+          });
           renderLetterCell(cell);
         } else {
           cell.wrong = true;
           wrongCells.push(cell);
-          CengoraProfile.recordStat(cellCat, 'yanlis');
-          if (cellFill) CengoraProfile.recordStat(cellCat, 'boslukYanlis');
+          cellCats.forEach(cat => {
+            CengoraProfile.recordStat(cat, 'yanlis');
+            if (cellFill) CengoraProfile.recordStat(cat, 'boslukYanlis');
+          });
           cell.words.forEach(w => { w.hadMistakeOrHint = true; });
           renderLetterCell(cell);
         }
@@ -7145,7 +7154,7 @@
       document.getElementById('level-modal-fill').style.width = `${prog.pct * 100}%`;
 
       const labels = {
-        iller: 'İller', meshur: 'Neyi Meşhur?', lezzet: 'Lezzetler',
+        iller: 'İller', meshur: 'Neyi Meşhur?', lezzet: 'Lezzetler', komsu: 'Komşular',
         doga: 'Doğa', cografya: 'Coğrafya', tarih: 'Tarih', bilim: 'Bilim',
         sanat: 'Sanat', edebiyat: 'Edebiyat', spor: 'Spor', esya: 'Eşya', genel_kultur: 'Genel Kültür'
       };
