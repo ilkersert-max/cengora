@@ -2112,6 +2112,28 @@
     .level-stats-empty { font-size: 0.7rem; color: var(--mute); padding: 4px 2px; }
 
     .magnet-title { margin: 2px 0 0; font: 800 0.85rem var(--home-font); color: #ffe082; }
+
+    /* Buzdolabı magnetleri: kategori/başarı rozetleri, mıknatıs görünümünde. */
+    .fridge-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
+      margin: 6px 0 2px;
+    }
+    .fridge-magnet { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+    .fridge-magnet .fm-disc {
+      width: 56px; height: 56px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), inset 0 3px 5px rgba(255, 255, 255, 0.45), 0 3px 6px rgba(0, 0, 0, 0.35);
+      color: #fff;
+    }
+    .fridge-magnet .fm-disc svg { width: 26px; height: 26px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+    .fridge-magnet .fm-tier {
+      font: 800 0.58rem var(--home-font); letter-spacing: 0.02em;
+      background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffe082; border-radius: 999px; padding: 1px 7px;
+    }
+    .fridge-magnet .fm-label { font: 700 0.6rem var(--body-font); color: #dfe8ff; line-height: 1.15; }
+    .fridge-empty { font: 600 0.72rem var(--body-font); color: var(--mute); padding: 2px 0 4px; }
     .magnet-grid {
       display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto;
     }
@@ -2573,7 +2595,8 @@
       <div class="level-grid" id="level-affinity"></div>
       <h4 class="magnet-title">Alan Başarısı 🎯</h4>
       <div class="level-stats" id="level-stats"></div>
-      <h4 class="magnet-title">Magnet Koleksiyonun 🧲</h4>
+      <h4 class="magnet-title">Buzdolabı Magnetlerin 🧲</h4>
+      <div class="fridge-grid" id="level-fridge-magnets"></div>
       <div class="magnet-grid" id="level-magnets"></div>
       <div class="magnet-note" id="magnet-count"></div>
       <div class="lb-empty" style="padding:4px 0;">Temiz çözüm +25 XP · İpuçlu çözüm +10 XP</div>
@@ -2749,7 +2772,9 @@
         dailyTargetToday: null,
         // Kategori bazında istatistik: doğru/yanlış harf, tamamlanan kelime,
         // bağımsız çözüm (rakip katkısız), boşluk doldurma performansı.
-        stats: {}
+        stats: {},
+        // Buzdolabı magnetleri: kategori ustalığı ve başarı ödülleri.
+        magnetAwards: []
       },
       load() {
         try {
@@ -2784,7 +2809,8 @@
           thematicClues: true,
           magnets: [],
           dailyTargetToday: null,
-          stats: {}
+          stats: {},
+          magnetAwards: []
         };
         this.save();
         updateLevelBadge();
@@ -3013,6 +3039,65 @@
       const rec = CengoraProfile.data.dailyTargetToday;
       return rec && rec.date === dailyKey() && rec.answer ? rec : null;
     }
+    /* Buzdolabı magnetleri: kategori ustalığı (Çırak/Kalfa/Usta) ve özel
+       başarılar. Her magnet tek seferliktir; kazanılınca buzdolabına eklenir. */
+    const MAGNET_CATEGORY_META = {
+      cografya: { label: 'Coğrafya', color: '#3A7BFF', icon: 'compass' },
+      doga: { label: 'Doğa', color: '#4CAF50', icon: 'leaf' },
+      bilim: { label: 'Bilim', color: '#7C5CE0', icon: 'flask-conical' },
+      sanat: { label: 'Sanat', color: '#EC407A', icon: 'palette' },
+      tarih: { label: 'Tarih', color: '#FF9F1C', icon: 'landmark' },
+      iller: { label: 'İller', color: '#E63946', icon: 'map-pin' },
+      spor: { label: 'Spor', color: '#00BCD4', icon: 'trophy' },
+      edebiyat: { label: 'Edebiyat', color: '#8D6E63', icon: 'book-open' },
+      meshur: { label: 'Neyi Meşhur?', color: '#AB47BC', icon: 'star' },
+      lezzet: { label: 'Lezzetler', color: '#FF7043', icon: 'utensils' }
+    };
+    const MAGNET_TIERS = [
+      { tier: 'cirak', need: 10, label: 'Çırak' },
+      { tier: 'kalfa', need: 30, label: 'Kalfa' },
+      { tier: 'usta', need: 75, label: 'Usta' }
+    ];
+    const MAGNET_XP = 50;
+    function awardFridgeMagnet(record) {
+      if (!Array.isArray(CengoraProfile.data.magnetAwards)) CengoraProfile.data.magnetAwards = [];
+      const list = CengoraProfile.data.magnetAwards;
+      if (list.some(m => m && m.id === record.id)) return false;
+      list.unshift({ ...record, date: dailyKey() });
+      CengoraProfile.data.magnetAwards = list.slice(0, 200);
+      CengoraProfile.addXp(MAGNET_XP);
+      showToast(`🧲 Buzdolabına yeni magnet! ${record.label} — +${MAGNET_XP} XP`);
+      playSound('win');
+      if (typeof confetti === 'function') confetti({ particleCount: 45, spread: 60, origin: { y: 0.55 } });
+      return true;
+    }
+    function checkMagnetAwards(category) {
+      const st = CengoraProfile.data.stats || {};
+      const awarded = new Set((CengoraProfile.data.magnetAwards || []).map(m => m && m.id));
+      // Kategori ustalığı magnetleri
+      const meta = MAGNET_CATEGORY_META[category];
+      if (meta) {
+        const done = (st[category] && st[category].tamamlanan) || 0;
+        MAGNET_TIERS.forEach(t => {
+          if (done >= t.need) {
+            awardFridgeMagnet({
+              id: `cat:${category}:${t.tier}`, kind: 'category', category, tier: t.tier,
+              label: `${meta.label} ${t.label}`, color: meta.color, icon: meta.icon
+            });
+          }
+        });
+      }
+      // Özel başarılar
+      let totalDone = 0, totalSolo = 0;
+      Object.values(st).forEach(s => { totalDone += s.tamamlanan || 0; totalSolo += s.bagimsiz || 0; });
+      if (totalSolo >= 1 && !awarded.has('ozel:ilk-tek-basina')) {
+        awardFridgeMagnet({ id: 'ozel:ilk-tek-basina', kind: 'special', label: 'Tek Başına', color: '#FFC93C', icon: 'medal' });
+      }
+      if (totalDone >= 100 && !awarded.has('ozel:bilge')) {
+        awardFridgeMagnet({ id: 'ozel:bilge', kind: 'special', label: 'Bilge', color: '#3A7BFF', icon: 'graduation-cap' });
+      }
+    }
+
     function awardDailyMagnetIfNeeded(completedWords) {
       if (!FEATURE_DAILY_TARGET || !isDailyGame || !dailyTarget) return;
       if (!Array.isArray(CengoraProfile.data.magnets)) CengoraProfile.data.magnets = [];
@@ -5361,6 +5446,7 @@
             return c && c.lockedBy !== 'ai';
           });
           if (bagimsiz) CengoraProfile.recordStat(w.category, 'bagimsiz');
+          checkMagnetAwards(w.category);
         }
         const cCell = cellMap[cellKey(w.clue.clueRow, w.clue.clueCol)];
         if (cCell) {
@@ -7109,6 +7195,42 @@
             row.append(name, bar, val);
             statsBox.appendChild(row);
           });
+        }
+      }
+      const fridgeGrid = document.getElementById('level-fridge-magnets');
+      if (fridgeGrid) {
+        fridgeGrid.innerHTML = '';
+        const awards = CengoraProfile.data.magnetAwards || [];
+        if (!awards.length) {
+          const empty = document.createElement('div');
+          empty.className = 'fridge-empty';
+          empty.textContent = 'Henüz magnet yok — bir kategoride 10 kelime tamamla, ilk magnet buzdolabına gelsin!';
+          fridgeGrid.appendChild(empty);
+        } else {
+          awards.forEach(m => {
+            const wrap = document.createElement('div');
+            wrap.className = 'fridge-magnet';
+            wrap.title = `${m.label} • ${m.date}`;
+            const disc = document.createElement('div');
+            disc.className = 'fm-disc';
+            disc.style.background = `radial-gradient(circle at 35% 30%, ${m.color}dd, ${m.color})`;
+            const icon = document.createElement('i');
+            icon.setAttribute('data-lucide', m.icon || 'sparkles');
+            disc.appendChild(icon);
+            wrap.appendChild(disc);
+            if (m.tier) {
+              const tierEl = document.createElement('span');
+              tierEl.className = 'fm-tier';
+              tierEl.textContent = (MAGNET_TIERS.find(t => t.tier === m.tier) || {}).label || m.tier;
+              wrap.appendChild(tierEl);
+            }
+            const lab = document.createElement('span');
+            lab.className = 'fm-label';
+            lab.textContent = m.kind === 'category' ? (MAGNET_CATEGORY_META[m.category] || {}).label || m.label : m.label;
+            wrap.appendChild(lab);
+            fridgeGrid.appendChild(wrap);
+          });
+          lucide.createIcons();
         }
       }
       const magGrid = document.getElementById('level-magnets');
