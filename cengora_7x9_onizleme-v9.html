@@ -884,6 +884,16 @@
     .placed-tile.just-locked { animation: tileLock 260ms ease-out; }
     .placed-tile.just-placed.just-locked { animation: tileDrop 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2), tileLock 260ms ease-out; }
 
+    /* Rakibin son hamlesi: değişen kareler birkaç saniye altın çerçeveyle parlar. */
+    .cell.last-move {
+      box-shadow: inset 0 0 0 3px var(--gold), 0 0 14px rgba(255, 201, 60, 0.55);
+      animation: lastMovePulse 1s ease-in-out infinite;
+    }
+    @keyframes lastMovePulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.3); }
+    }
+
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       25% { transform: translateX(-3px); }
@@ -1635,6 +1645,7 @@
       .placed-tile.wrong,
       .placed-tile.just-placed,
       .placed-tile.just-locked { animation: none !important; }
+      .cell.last-move { animation: none !important; }
     }
 
     .welcome-copy {
@@ -3285,10 +3296,8 @@
         .map(([r, c]) => K(r, c)));
     }
 
-    /* `cengel_bulmacalar.xlsx` iki ayrı şeklin 24 yuvalık omurgaları.
-       sheet1 çözümü A, sheet2 (boş) şekli B için MRV ile tamamlanmıştır.
-       Her listede önce 11/12 down, sonra 13/12 right yuvası gelir. */
-    const CENGORA_STATIC_TEMPLATES = CENGORA_ANSWERS.staticTemplates;
+    /* Hazır şablon (staticTemplates) kaldırıldı: tüm bulmacalar sözlükten
+       dinamik çözülür; şekiller CENGORA_SHAPE_LAYOUTS içindedir. */
 
     /* Boşluk doldurma varyantları: gizlenen harfler (grid cevabı) sabit kalır.
        Tam kelime ve boşluk gösterimi değişir; kesişimler bozulmaz. */
@@ -3539,7 +3548,7 @@
       const categoryByLen = new Map();
       items.forEach(w => {
         if (!w || !w.a || w.a.length < 1 || w.a.length > 8) return;
-        if (w.a.length > 1 && recentAnswers.has(w.a)) return;
+        if (w.a.length > 3 && recentAnswers.has(w.a)) return;
         if (!byLen.has(w.a.length)) byLen.set(w.a.length, []);
         byLen.get(w.a.length).push(w);
         if (IMAGE_SOURCE_IDS.has(String(w.id))) {
@@ -3715,7 +3724,7 @@
       const COLS = CENGORA_COLS;
       const K = (r, c) => `${r},${c}`;
       const theme = CengoraProfile.data.thematicClues === false ? null : getSeasonContext();
-      const layoutKeys = Object.keys(CENGORA_STATIC_TEMPLATES);
+      const layoutKeys = Object.keys(CENGORA_SHAPE_LAYOUTS);
       let layoutKey = layoutKeys[Math.floor(Math.random() * layoutKeys.length)];
       if (layoutKeys.length > 1 && layoutKey === _lastCengoraLayout) {
         // Tekrar eden düzen daima ilk düzenе kaymasın; eşit dağılım korunur.
@@ -3724,9 +3733,8 @@
       }
       _lastCengoraLayout = layoutKey;
 
-      const template = CENGORA_STATIC_TEMPLATES[layoutKey];
       const slots = cengoraSlotsForLayout(layoutKey);
-      if (slots.length !== template.a.length) return null;
+      if (slots.length !== 24) return null;
 
       const selected = selectedCategory === 'genel_kultur' ? 'hepsi' : selectedCategory;
       const categoryWanted = !!selected && selected !== 'hepsi';
@@ -3746,36 +3754,33 @@
       const quota = {};
       slots.forEach(s => { quota[s.length] = (quota[s.length] || 0) + 1; });
 
-      // Aynı 6 düzen/24 yuva korunur; kelimeler sözlükten çözülür. Çözüm
-      // bulunamazsa "Hepsi" modunda statik şablona döner; kategori modunda
-      // başka tohum denenir (aşağıda null döner).
+      // Aynı 6 düzen/24 yuva korunur; kelimeler sözlükten çözülür.
+      // Hazır şablon yedeği kaldırıldı; çözüm bulunamazsa üretim başarısız sayılır.
       let dynamic = null;
       // Örnekleme rastgele olduğu için ilk deneme bazı düzenlerde tıkanabilir;
       // taze örneklemlerle birkaç kez dener, sonra üretimi sonlandırır.
       for (let attempt = 0; attempt < 8 && !dynamic; attempt++) {
-        dynamic = solveDynamicSlots(slots, items, 3000, categoryOptions || {});
+        // Önce hızlı denemeler; zor düzenlerde derin arama.
+        const stepLimit = attempt < 4 ? 3000 : 12000;
+        dynamic = solveDynamicSlots(slots, items, stepLimit, categoryOptions || {});
       }
-      if (categoryWanted && !dynamic) return null;
-      const dynamicByIndex = dynamic ? new Map(dynamic.map((w, i) => [i, w])) : null;
+      if (!dynamic) return null;
+      const dynamicByIndex = new Map(dynamic.map((w, i) => [i, w]));
 
       /* Boşluk doldurma kuralı: kutuya yalnızca eksik harfler yazılır.
          Gizlenen harfler (grid cevabı) sabit; tam kelime ve boşluk biçimi
-         FILL_VARIANT_WORDS içinden seçilir. Hem hazır şablonda hem dinamik
-         üretimde uygulanır; dinamikte olasılık kapısındandır. */
-      const fillByIndex = new Map(template.fills.map(f => [f.i, f]));
+         FILL_VARIANT_WORDS içinden seçilir; dinamik üretimde olasılık
+         kapısındandır. */
       const usedClueKeys = new Set();
-      const usedFulls = new Set(dynamic ? [] : template.a.map(w => trUpper(w)));
+      const usedFulls = new Set();
       const words = slots.map((s, i) => {
-        const dyn = dynamicByIndex ? dynamicByIndex.get(i) : null;
-        let fill = dyn ? null : fillByIndex.get(i);
-        const hidden = dyn ? dyn.a : trUpper(fill ? fill.answer : template.a[i]);
-        if (dyn && !fill && FILL_VARIANT_WORDS[hidden] && Math.random() < 0.35) {
-          fill = { answer: hidden };
-        }
+        const dyn = dynamicByIndex.get(i);
+        const hidden = dyn.a;
+        const fill = (FILL_VARIANT_WORDS[hidden] && Math.random() < 0.35) ? { answer: hidden } : null;
         const variant = fill ? pickFillVariant(hidden, usedFulls) : null;
-        const full = dyn ? dyn.a : (variant ? variant.full : trUpper(template.a[i]));
-        const answer = dyn ? dyn.a : (variant ? variant.answer : hidden);
-        if (variant || dyn) usedFulls.add(full);
+        const full = dyn.a;
+        const answer = dyn.a;
+        usedFulls.add(full);
         const matches = byAnswer.get(full) || [];
         const imageRecord = IMAGE_CLUE_REGISTRY.entries.find(e => trUpper(e.answer) === full);
         const imageIds = new Set(imageRecord ? imageRecord.wordIds : []);
@@ -3828,8 +3833,6 @@
         };
       });
 
-      // Hazır şablonda split kareye sığmayan ipucu kalırsa bu üretim geçersizdir.
-      if (!dynamic && words.some((w, i) => slots[i].isSplit && String(w.clue.text || '').length > 12)) return null;
       if (!(typeof isDailyGame !== 'undefined' && isDailyGame)) saveRecentAnswers(words.map(w => w.answer));
 
       const board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -3845,7 +3848,7 @@
         meta: {
           title: 'Çengora Cross Up', rows: ROWS, cols: COLS,
           language: 'tr-TR', rackSize: RACK_SIZE,
-          layout: layoutKey, template: layoutKey + (dynamic ? '_dynamic' : '_excel'),
+          layout: layoutKey, template: layoutKey,
           questionCount: words.length,
           quota,
           theme,
@@ -6079,6 +6082,7 @@
        ========================================================================= */
     let friendSeat = null;        // 'host' | 'guest'
     let friendRejoinPending = false; // yenileme sonrası ilk senkron bekleniyor
+    let lastMoveTimer = null;
     let friendMatchCode = null;
     let friendUnsub = null;
     let friendInviteUnsub = null;
@@ -6601,6 +6605,16 @@
 
     function applyFriendSnapshot(s) {
       if (!s || !s.puzzle) return;
+      const sameMatchContinuation = !!friendMatchCode && currentMatchId === friendMatchCode;
+      const prevStates = new Map();
+      let hadPrev = false;
+      if (sameMatchContinuation) {
+        Object.values(cellMap).forEach(c => {
+          if (c.type !== 'letter') return;
+          if (c.placedChar || c.locked) hadPrev = true;
+          prevStates.set(c.r + ',' + c.c, (c.placedChar || '') + '|' + (c.locked ? '1' : '0'));
+        });
+      }
       gameMode = 'friend';
       const wasOver = gameOver;
       const puzzle = JSON.parse(JSON.stringify(s.puzzle));
@@ -6658,6 +6672,23 @@
       updateScoreDisplay();
       updateTurnUI();
       lucide.createIcons();
+
+      // Rakibin son hamlesi: değişen kareleri kısa süre altın çerçeveyle vurgula.
+      if (hadPrev) {
+        const changed = [];
+        Object.values(cellMap).forEach(c => {
+          if (c.type !== 'letter') return;
+          const now = (c.placedChar || '') + '|' + (c.locked ? '1' : '0');
+          if (prevStates.get(c.r + ',' + c.c) !== now) changed.push(c);
+        });
+        if (changed.length) {
+          changed.forEach(c => { if (c.el) c.el.classList.add('last-move'); });
+          if (lastMoveTimer) clearTimeout(lastMoveTimer);
+          lastMoveTimer = setTimeout(() => {
+            document.querySelectorAll('.cell.last-move').forEach(el => el.classList.remove('last-move'));
+          }, 4500);
+        }
+      }
 
       // Bitiriş hamlesi rakipten geldiyse sonuç metni/kutlama burada da görünür.
       if (gameOver && !wasOver) {
