@@ -91,6 +91,20 @@
       justify-content: space-between;
     }
 
+    /* Okunabilirlik ayarları (kullanıcı seçimi; Profil > Okunabilirlik) */
+    html[data-textsize="buyuk"] { font-size: 18px; }
+    html[data-textsize="cokbuyuk"] { font-size: 20px; }
+    html[data-spacing="sik"] body { letter-spacing: -0.02em; }
+    html[data-spacing="genis"] body { letter-spacing: 0.05em; }
+    html[data-contrast="yuksek"] {
+      --mute: #E2E9FF;
+      --clue-text: #000000;
+      --clue-border: #2c4a7c;
+      --clue-bg: #ffffff;
+    }
+    html[data-contrast="yuksek"] .cell.clue { border-width: 2px; }
+    html[data-contrast="yuksek"] .cell.clue div { font-weight: 700; }
+
     .app-shell {
       width: 100%;
       max-width: 460px;
@@ -2069,6 +2083,30 @@
       font-size: 0.82rem;
     }
 
+    /* Okunabilirlik seçim grupları + canlı önizleme */
+    .seg-group { display: flex; gap: 4px; }
+    .seg-group button {
+      min-height: 44px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.08); color: #dfe8ff;
+      font: 700 0.75rem var(--body-font); cursor: pointer;
+    }
+    .seg-group button.active { background: #f5b81c; color: #14204f; border-color: #f5b81c; }
+    .read-preview {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .read-preview-cell {
+      width: 56px; height: 56px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--clue-bg); color: var(--clue-text);
+      border: 2px solid var(--clue-border); border-radius: 8px;
+      font: 700 0.8rem var(--body-font);
+    }
+    .read-preview p { margin: 0; font-size: 0.85rem; color: #dfe8ff; }
+
     .profile-row .btn { flex: 0 0 auto; padding: 7px 10px; font-size: 0.75rem; }
 
     .level-hero {
@@ -2562,6 +2600,33 @@
         <button class="btn" id="profile-theme-btn" onclick="toggleThematicClues()">Açık</button>
       </div>
       <div class="profile-row">
+        <span>Yazı boyutu</span>
+        <div class="seg-group" id="read-size-group">
+          <button type="button" data-readsize="standart" onclick="setReadSize('standart')">Standart</button>
+          <button type="button" data-readsize="buyuk" onclick="setReadSize('buyuk')">Büyük</button>
+          <button type="button" data-readsize="cokbuyuk" onclick="setReadSize('cokbuyuk')">Çok Büyük</button>
+        </div>
+      </div>
+      <div class="profile-row">
+        <span>Kontrast</span>
+        <div class="seg-group" id="read-contrast-group">
+          <button type="button" data-readcontrast="normal" onclick="setReadContrast('normal')">Normal</button>
+          <button type="button" data-readcontrast="yuksek" onclick="setReadContrast('yuksek')">Yüksek</button>
+        </div>
+      </div>
+      <div class="profile-row">
+        <span>Harf aralığı</span>
+        <div class="seg-group" id="read-spacing-group">
+          <button type="button" data-readspacing="sik" onclick="setReadSpacing('sik')">Sık</button>
+          <button type="button" data-readspacing="normal" onclick="setReadSpacing('normal')">Normal</button>
+          <button type="button" data-readspacing="genis" onclick="setReadSpacing('genis')">Geniş</button>
+        </div>
+      </div>
+      <div class="read-preview" id="read-preview">
+        <div class="read-preview-cell"><span>KUŞ</span></div>
+        <p>Örnek soru: Deniz taşıtı — GEMİ</p>
+      </div>
+      <div class="profile-row">
         <span>İlerleme</span>
         <button class="btn" onclick="resetProfile()">Sıfırla</button>
       </div>
@@ -2776,7 +2841,9 @@
         // bağımsız çözüm (rakip katkısız), boşluk doldurma performansı.
         stats: {},
         // Buzdolabı magnetleri: kategori ustalığı ve başarı ödülleri.
-        magnetAwards: []
+        magnetAwards: [],
+        // Okunabilirlik ayarları (Profil > Okunabilirlik).
+        readSettings: { size: 'standart', contrast: 'normal', spacing: 'normal' }
       },
       load() {
         try {
@@ -2786,7 +2853,8 @@
             this.data = {
               ...this.data,
               ...parsed,
-              affinity: { ...this.data.affinity, ...(parsed.affinity || {}) }
+              affinity: { ...this.data.affinity, ...(parsed.affinity || {}) },
+              readSettings: { ...this.data.readSettings, ...(parsed.readSettings || {}) }
             };
           }
         } catch (e) {}
@@ -2812,7 +2880,8 @@
           magnets: [],
           dailyTargetToday: null,
           stats: {},
-          magnetAwards: []
+          magnetAwards: [],
+          readSettings: { size: 'standart', contrast: 'normal', spacing: 'normal' }
         };
         this.save();
         updateLevelBadge();
@@ -4176,6 +4245,47 @@
 
     let soundEnabled = true;
     let synth = null;
+
+    /* Okunabilirlik: Profil ayarlarından okuyup html özniteliklerine uygula. */
+    function applyReadSettings() {
+      const rs = CengoraProfile.data.readSettings || {};
+      const root = document.documentElement;
+      if (rs.size && rs.size !== 'standart') root.setAttribute('data-textsize', rs.size);
+      else root.removeAttribute('data-textsize');
+      if (rs.contrast && rs.contrast !== 'normal') root.setAttribute('data-contrast', rs.contrast);
+      else root.removeAttribute('data-contrast');
+      if (rs.spacing && rs.spacing !== 'normal') root.setAttribute('data-spacing', rs.spacing);
+      else root.removeAttribute('data-spacing');
+    }
+    function syncReadButtons() {
+      const rs = CengoraProfile.data.readSettings || {};
+      const mark = (groupId, attr, value) => {
+        document.querySelectorAll(`#${groupId} button`).forEach(b => {
+          b.classList.toggle('active', b.getAttribute(attr) === value);
+        });
+      };
+      mark('read-size-group', 'data-readsize', rs.size || 'standart');
+      mark('read-contrast-group', 'data-readcontrast', rs.contrast || 'normal');
+      mark('read-spacing-group', 'data-readspacing', rs.spacing || 'normal');
+    }
+    function setReadSize(v) {
+      CengoraProfile.data.readSettings.size = v;
+      CengoraProfile.save();
+      applyReadSettings();
+      syncReadButtons();
+    }
+    function setReadContrast(v) {
+      CengoraProfile.data.readSettings.contrast = v;
+      CengoraProfile.save();
+      applyReadSettings();
+      syncReadButtons();
+    }
+    function setReadSpacing(v) {
+      CengoraProfile.data.readSettings.spacing = v;
+      CengoraProfile.save();
+      applyReadSettings();
+      syncReadButtons();
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast-msg');
@@ -7134,6 +7244,7 @@
       document.getElementById('profile-name').value = CengoraProfile.data.name || 'SEN';
       document.getElementById('profile-sound-btn').textContent = soundEnabled ? 'Açık' : 'Kapalı';
       syncThematicCluesUI();
+      syncReadButtons();
       updateLevelBadge();
       document.getElementById('profile-modal').classList.add('open');
     }
@@ -7333,6 +7444,7 @@
     })();
 
     CengoraProfile.load();
+    applyReadSettings();
     updateLevelBadge();
     syncThematicCluesUI();
     document.getElementById('player-name').textContent = CengoraProfile.data.name || 'SEN';
