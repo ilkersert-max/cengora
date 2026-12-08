@@ -1096,34 +1096,35 @@
       gap: 5px;
     }
 
-    /* Joker hapları: Taktikler & Jokerler */
+    /* Joker hapları: Taktikler & Jokerler (tek satır, ince) */
     .joker-bar {
       flex: 0 0 auto;
       width: 100%;
       display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
+      flex-wrap: nowrap;
+      gap: 4px;
       justify-content: center;
-      padding-bottom: 5px;
+      padding-bottom: 4px;
     }
     .joker-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      min-height: 44px; padding: 5px 11px;
+      display: inline-flex; align-items: center; gap: 4px;
+      min-height: 36px; padding: 3px 8px;
       border-radius: 999px;
       border: 1.5px solid rgba(255, 255, 255, 0.35);
       background: rgba(255, 255, 255, 0.12);
       color: #fff;
-      font: 800 0.68rem var(--body-font);
+      font: 800 0.64rem var(--body-font);
       cursor: pointer;
+      white-space: nowrap;
       transition: transform 0.1s, filter 0.15s;
     }
     .joker-pill:active { transform: translateY(2px); }
     .joker-pill:disabled { opacity: 0.45; pointer-events: none; }
-    .joker-pill svg { width: 15px; height: 15px; }
+    .joker-pill svg { width: 14px; height: 14px; flex: 0 0 auto; }
     .joker-pill .joker-cost {
-      font-size: 0.62rem; font-weight: 900;
+      font-size: 0.58rem; font-weight: 900;
       background: rgba(255, 255, 255, 0.22);
-      border-radius: 999px; padding: 1px 6px;
+      border-radius: 999px; padding: 1px 5px;
     }
     .joker-pill.active-card {
       background: #f5b81c; color: #14204f; border-color: #ffe082;
@@ -1150,13 +1151,14 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      padding: 6px 3px;
+      gap: 1px;
+      min-height: 44px;
+      padding: 4px 3px;
       border-radius: 10px;
       border: 1.5px solid transparent;
       font-family: var(--body-font);
       font-weight: 900;
-      font-size: 0.66rem;
+      font-size: 0.64rem;
       line-height: 1.05;
       cursor: pointer;
       transition: transform 0.1s, filter 0.15s;
@@ -2514,20 +2516,20 @@
 
     <!-- Joker hapları: Taktikler & Jokerler -->
     <div class="joker-bar" id="joker-bar">
-      <button class="joker-pill" id="btn-scan" onclick="useLetterScanner()" title="Seçili kelimenin harflerini rafta parlat (-20 puan)">
-        <i data-lucide="scan-eye"></i><span>Harf Tara</span><span class="joker-cost">-20</span>
+      <button class="joker-pill" id="btn-scan" onclick="useLetterScanner()" title="Harf Tara: seçili kelimenin harflerini rafta parlat (-20 puan)">
+        <i data-lucide="scan-eye"></i><span>Tara</span><span class="joker-cost">-20</span>
       </button>
-      <button class="joker-pill" id="btn-gold" onclick="useGoldJoker()" title="Seçilen boş kareye doğru harfi koy (maçta 1)">
-        <i data-lucide="star"></i><span>Altın Joker</span><span class="joker-cost" id="badge-gold">1</span>
+      <button class="joker-pill" id="btn-gold" onclick="useGoldJoker()" title="Altın Joker: seçilen boş kareye doğru harfi koy (maçta 1)">
+        <i data-lucide="star"></i><span>Altın</span><span class="joker-cost" id="badge-gold">1</span>
       </button>
-      <button class="joker-pill" id="btn-wordopen" onclick="useWordOpen()" title="Seçili kelimenin kalan harflerini aç (maçta 1)">
-        <i data-lucide="sparkles"></i><span>Kelime Aç</span><span class="joker-cost" id="badge-wordopen">1</span>
+      <button class="joker-pill" id="btn-wordopen" onclick="useWordOpen()" title="Kelime Aç: seçili kelimenin kalan harflerini aç (maçta 1)">
+        <i data-lucide="sparkles"></i><span>Aç</span><span class="joker-cost" id="badge-wordopen">1</span>
       </button>
-      <button class="joker-pill" id="btn-double" onclick="useDoubleCard()" title="Bu turun puanını ikiye katla (maçta 1)">
-        <i data-lucide="zap"></i><span>2× Tur</span><span class="joker-cost" id="badge-double">1</span>
+      <button class="joker-pill" id="btn-double" onclick="useDoubleCard()" title="2× Tur Kartı: bu turun puanını ikiye katla (maçta 1)">
+        <i data-lucide="zap"></i><span>2×</span><span class="joker-cost" id="badge-double">1</span>
       </button>
-      <button class="joker-pill" id="btn-shield" onclick="useShieldCard()" title="Bu turda yanlış harf cezası yok (maçta 1)">
-        <i data-lucide="shield"></i><span>Hata Kalkanı</span><span class="joker-cost" id="badge-shield">1</span>
+      <button class="joker-pill" id="btn-shield" onclick="useShieldCard()" title="Hata Kalkanı: bu turda yanlış harf cezası yok (maçta 1)">
+        <i data-lucide="shield"></i><span>Kalkan</span><span class="joker-cost" id="badge-shield">1</span>
       </button>
     </div>
 
