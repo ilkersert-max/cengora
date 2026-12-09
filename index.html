@@ -2231,7 +2231,7 @@
 
     .magnet-title { margin: 2px 0 0; font: 800 0.85rem var(--home-font); color: #ffe082; }
 
-    /* Buzdolabı magnetleri: kategori/başarı rozetleri, mıknatıs görünümünde. */
+    /* Magnetler: kategori/başarı rozetleri (yuvarlak rozet tasarımı). */
     .fridge-grid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
       margin: 6px 0 2px;
@@ -2240,7 +2240,9 @@
     .fridge-magnet .fm-disc {
       width: 56px; height: 56px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
-      border: 3px solid rgba(255, 255, 255, 0.85);
+      border: 3px solid rgba(255, 255, 255, 0.9);
+      outline: 2px dashed rgba(255, 255, 255, 0.55);
+      outline-offset: -7px;
       box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), inset 0 3px 5px rgba(255, 255, 255, 0.45), 0 3px 6px rgba(0, 0, 0, 0.35);
       color: #fff;
     }
@@ -2786,7 +2788,7 @@
       <div class="level-grid" id="level-affinity"></div>
       <h4 class="magnet-title">Alan Başarısı 🎯</h4>
       <div class="level-stats" id="level-stats"></div>
-      <h4 class="magnet-title">Buzdolabı Magnetlerin</h4>
+      <h4 class="magnet-title">Magnetlerin</h4>
       <div class="fridge-grid" id="level-fridge-magnets"></div>
       <div class="magnet-grid" id="level-magnets"></div>
       <div class="magnet-note" id="magnet-count"></div>
@@ -2964,7 +2966,7 @@
         // Kategori bazında istatistik: doğru/yanlış harf, tamamlanan kelime,
         // bağımsız çözüm (rakip katkısız), boşluk doldurma performansı.
         stats: {},
-        // Buzdolabı magnetleri: kategori ustalığı ve başarı ödülleri.
+        // Magnetler: kategori ustalığı ve başarı ödülleri (rozetler).
         magnetAwards: [],
         // Okunabilirlik ayarları (Profil > Okunabilirlik).
         readSettings: { size: 'standart', contrast: 'normal', spacing: 'normal' }
@@ -3234,8 +3236,8 @@
       const rec = CengoraProfile.data.dailyTargetToday;
       return rec && rec.date === dailyKey() && rec.answer ? rec : null;
     }
-    /* Buzdolabı magnetleri: kategori ustalığı (Çırak/Kalfa/Usta) ve özel
-       başarılar. Her magnet tek seferliktir; kazanılınca buzdolabına eklenir. */
+    /* Magnetler: kategori ustalığı (Çırak/Kalfa/Usta) ve özel başarılar.
+       Her magnet tek seferliktir; kazanılınca koleksiyona rozet olarak eklenir. */
     const MAGNET_CATEGORY_META = {
       cografya: { label: 'Coğrafya', color: '#3A7BFF', icon: 'compass' },
       doga: { label: 'Doğa', color: '#4CAF50', icon: 'leaf' },
@@ -3263,7 +3265,7 @@
       list.unshift({ ...record, date: dailyKey() });
       CengoraProfile.data.magnetAwards = list.slice(0, 200);
       CengoraProfile.addXp(MAGNET_XP);
-      showToast(`Buzdolabına yeni magnet! ${record.label} — +${MAGNET_XP} XP`);
+      showToast(`Yeni magnet kazandın! ${record.label} — +${MAGNET_XP} XP`);
       playSound('win');
       if (typeof confetti === 'function') confetti({ particleCount: 45, spread: 60, origin: { y: 0.55 } });
       return true;
@@ -7864,7 +7866,7 @@
         if (!awards.length) {
           const empty = document.createElement('div');
           empty.className = 'fridge-empty';
-          empty.textContent = 'Henüz magnet yok — bir kategoride 10 kelime tamamla, ilk magnet buzdolabına gelsin!';
+          empty.textContent = 'Henüz magnet yok — bir kategoride 10 kelime tamamla, ilk magnetin gelsin!';
           fridgeGrid.appendChild(empty);
         } else {
           awards.forEach(m => {
