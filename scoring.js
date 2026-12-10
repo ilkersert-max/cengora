@@ -29,7 +29,7 @@
     'J':10
   });
   const RACK_SIZE = 5;
-  const BINGO_BONUS = 0;
+  const BINGO_BONUS = 30;
   const WRONG_PENALTY_MODE = 'LETTER_VALUE';
   const BONUS_TYPES = Object.freeze({
     H2: 'letter', H3: 'letter', K2: 'word', K3: 'word'
@@ -197,10 +197,11 @@
       });
     });
 
+    const rackBonus = (options && options.rackCleared) ? BINGO_BONUS : 0;
     const total = tiles.reduce((s, t) => s + t.points, 0)
       + completedWords.reduce((s, x) => s + x.score, 0)
-      + BINGO_BONUS;
-    return { total, tiles, completedWords };
+      + rackBonus;
+    return { total, tiles, completedWords, rackBonus };
   }
 
   function scoreBreakdown(result) {
@@ -218,7 +219,7 @@
     const ceza = (result.tiles || []).reduce(
       (s, t) => s + (t.hinted ? 0 : Math.min(0, t.points)), 0);
     if (ceza < 0) parcalar.push(`ceza ${ceza}`);
-    if (BINGO_BONUS > 0) parcalar.push(`bingo +${BINGO_BONUS}`);
+    if (result.rackBonus > 0) parcalar.push(`raf bonusu +${result.rackBonus}`);
     return parcalar.join(' • ');
   }
 

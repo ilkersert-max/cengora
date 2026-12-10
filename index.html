@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Çengora - İskandinav Çengel Bulmaca Düellosu</title>
   <!-- Harici Kütüphaneler: Google Fonts (Noto Sans Türkçe + Fredoka), Lucide Icons, Tone.js, Canvas Confetti -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -91,9 +91,8 @@
       justify-content: space-between;
     }
 
-    /* Okunabilirlik ayarları (kullanıcı seçimi; Profil > Okunabilirlik) */
-    html[data-textsize="buyuk"] { font-size: 18px; --read-scale: 1.18; }
-    html[data-textsize="cokbuyuk"] { font-size: 20px; --read-scale: 1.36; }
+    /* Okunabilirlik ayarları (kullanıcı seçimi; Profil > Okunabilirlik).
+       Yazı boyutu pinch/zoom ile değiştirildi; kontrast ve harf aralığı kaldı. */
     html[data-spacing="sik"] body { letter-spacing: -0.02em; }
     html[data-spacing="genis"] body { letter-spacing: 0.05em; }
     html[data-spacing="sik"] .cell.clue,
@@ -262,28 +261,44 @@
       color: var(--mute);
     }
 
-    /* Aktif Soru Şeridi */
+    /* Aktif Soru Şeridi: sağ/sol gezinme + tam soru */
     #active-clue-banner {
       flex: 0 0 auto;
-      min-height: 32px;
+      min-height: 58px;
       background: linear-gradient(90deg, #1b3269 0%, #24428a 50%, #1b3269 100%);
       border: 1.5px solid rgba(245, 184, 28, 0.6);
-      border-radius: 9px;
-      padding: 4px 10px;
-      display: flex;
+      border-radius: 12px;
+      padding: 5px 6px;
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 44px auto;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       font-size: 0.85rem;
       font-weight: 800;
       color: #fff;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
     }
-
-    #clue-label {
+    .clue-nav-btn {
+      width: 44px; height: 48px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.08); color: #ffe082;
+      font-size: 1.55rem; line-height: 1; cursor: pointer;
+    }
+    .clue-nav-btn:disabled { opacity: .35; cursor: default; }
+    .clue-main {
+      min-width: 0; min-height: 48px; padding: 2px 4px;
+      border: 0; background: transparent; color: inherit;
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+      gap: 1px; text-align: left; cursor: pointer; font: inherit;
+    }
+    #clue-direction {
+      font-size: .62rem; letter-spacing: .06em; color: #ffd54d; font-weight: 800;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    }
+    .clue-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:0; }
+    #clue-label {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; overflow-wrap: anywhere; line-height: 1.15;
     }
 
     #theme-badge {
@@ -316,6 +331,7 @@
 
     /* Bulmaca Grid Alanı */
     .board-stage {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       width: 100%;
@@ -323,6 +339,13 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
+      touch-action: none;
+    }
+    .board-reset-view {
+      position: absolute; right: 8px; top: 8px; z-index: 6;
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid rgba(20,32,79,.85); background: #ffc93c; color: #14204f;
+      font-size: 1.05rem; font-weight: 900; box-shadow: 0 3px 8px rgba(0,0,0,.35);
     }
 
     #grid-wrapper {
@@ -1119,6 +1142,26 @@
       padding-top: 6px;
     }
     .finished-bar .btn { flex: 1; min-height: 44px; }
+
+    /* Hamle yoksa beliren pas çubuğu */
+    .no-move-bar {
+      flex: 0 0 auto; width: 100%;
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 6px; padding: 7px 8px;
+      border-radius: 12px; border: 1.5px solid rgba(255,201,60,.8);
+      background: rgba(20,32,79,.92); color: #ffe082;
+      font-size: .8rem; font-weight: 800;
+    }
+    .no-move-bar span { flex: 1; min-width: 0; }
+    .no-move-bar .btn { min-height: 48px; padding: 8px 14px; white-space: nowrap; }
+    .clue-sheet-card { width: min(92vw, 430px); }
+    .clue-sheet-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+    .clue-sheet-dir { font: 800 .78rem var(--home-font); color:#ffd54d; letter-spacing:.04em; }
+    .clue-sheet-close { width:44px; height:44px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; font-size:1rem; }
+    .clue-sheet-text { font-size:1.25rem; line-height:1.35; font-weight:800; color:#fff; overflow-wrap:anywhere; }
+    .clue-sheet-meta { margin-top:8px; color: var(--mute); font-size:.82rem; font-weight:700; }
+    .clue-sheet-cross { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+    .clue-sheet-cross .cross-row { width:100%; }
 
     /* Joker hapları: Taktikler & Jokerler (tek satır, ince) */
     .joker-bar {
@@ -2535,14 +2578,21 @@
 
     <!-- Aktif Soru Bandı -->
     <div id="active-clue-banner">
-      <span id="theme-badge" style="display:none" title="Günün teması"></span>
-      <span id="clue-label">Taşı sürükleyip istediğiniz kareye bırakın</span>
-      <button type="button" id="cross-open-btn" style="display:none" onclick="toggleCrossPanel()" title="Kesişen kelimelerin anlamlarını göster">┼ Anlam</button>
-      <span id="clue-len">Kelime seç</span>
+      <button type="button" id="clue-prev-btn" class="clue-nav-btn" onclick="selectAdjacentWord(-1)" aria-label="Önceki soru">‹</button>
+      <button type="button" id="clue-main-btn" class="clue-main" onclick="openClueSheet()" aria-label="Sorunun tamamını göster">
+        <span id="clue-direction">SORU SEÇ</span>
+        <span id="clue-label">Taşı sürükleyip istediğiniz kareye bırakın</span>
+      </button>
+      <button type="button" id="clue-next-btn" class="clue-nav-btn" onclick="selectAdjacentWord(1)" aria-label="Sonraki soru">›</button>
+      <span class="clue-side">
+        <span id="clue-len">Kelime seç</span>
+        <button type="button" id="cross-open-btn" style="display:none" onclick="toggleCrossPanel()" title="Ortak harfteki iki soruyu göster">┼ Ortak</button>
+      </span>
     </div>
 
     <!-- Tam Dolu Sıfır Boşluklu Dinamik Grid -->
     <div class="board-stage">
+      <button type="button" id="board-reset-view" class="board-reset-view" onclick="resetBoardView()" aria-label="Yakınlaştırmayı sıfırla" style="display:none">⤾</button>
       <div id="grid-wrapper">
         <div id="grid-container" role="grid" aria-label="Bulmaca ızgarası"></div>
         <svg id="arrow-overlay" aria-hidden="true"></svg>
@@ -2571,6 +2621,11 @@
       <button class="joker-pill" id="btn-shield" onclick="useShieldCard()" title="Hata Kalkanı: bu turda yanlış harf cezası yok (maçta 1)" aria-label="Hata Kalkanı">
         <i data-lucide="shield"></i><span class="joker-cost" id="badge-shield">1</span>
       </button>
+    </div>
+
+    <div class="no-move-bar" id="no-move-bar" style="display:none" role="status">
+      <span id="no-move-text">Rafta tahtada işine yarayacak taş yok.</span>
+      <button type="button" class="btn primary" id="btn-nomove-pass" onclick="executeSimplePass()">Pas Geç</button>
     </div>
 
     <!-- 5 Görünür Kontrol Düğmesi (yalnız simge): Değiştir, Takas, Pas, İpucu, Onayla -->
@@ -2603,10 +2658,10 @@
   </div>
   </div>
 
-  <!-- Kesişim Anlamı: ortak harfe dokununca iki kelimenin anlamı birlikte açılır. -->
-  <div class="cross-panel" id="cross-panel" role="dialog" aria-label="Kesişim anlamları">
+  <!-- Ortak harf: dokununca iki soru birlikte açılır. -->
+  <div class="cross-panel" id="cross-panel" role="dialog" aria-label="Ortak harf soruları">
     <div class="cross-panel-head">
-      <span class="cross-panel-title">┼ Kesişim Anlamı</span>
+      <span class="cross-panel-title">┼ Ortak Harf</span>
       <span class="cross-panel-pos" id="cross-pos"></span>
       <button type="button" class="cross-close" onclick="closeCrossPanel()" aria-label="Kapat">✕</button>
     </div>
@@ -2615,6 +2670,24 @@
     <div class="cross-foot">
       <span id="cross-points"></span>
       <button type="button" class="cross-hint-btn" id="cross-hint-btn" onclick="crossHint()">İpucu</button>
+    </div>
+  </div>
+
+  <!-- Tam soru paneli -->
+  <div class="modal-backdrop" id="clue-sheet" onclick="closeClueSheet()">
+    <div class="modal-card clue-sheet-card" onclick="event.stopPropagation()" role="dialog" aria-label="Sorunun tamamı">
+      <div class="clue-sheet-head">
+        <span class="clue-sheet-dir" id="clue-sheet-dir">SORU</span>
+        <button type="button" class="clue-sheet-close" onclick="closeClueSheet()" aria-label="Kapat">✕</button>
+      </div>
+      <div class="clue-sheet-text" id="clue-sheet-text">İpucu seçilmedi</div>
+      <div class="clue-sheet-meta" id="clue-sheet-meta"></div>
+      <div class="clue-sheet-cross" id="clue-sheet-cross"></div>
+      <div class="trade-actions" style="margin-top:14px;">
+        <button type="button" class="btn" onclick="selectAdjacentWord(-1)">‹ Önceki</button>
+        <button type="button" class="btn primary" onclick="closeClueSheet()">Tamam</button>
+        <button type="button" class="btn" onclick="selectAdjacentWord(1)">Sonraki ›</button>
+      </div>
     </div>
   </div>
 
@@ -2698,7 +2771,7 @@
       <h3 class="modal-title">Liderlik Tablosu</h3>
       <div class="lb-list" id="leaderboard-list"></div>
       <div class="lb-empty" id="my-best-score" style="padding:6px 0 0;">Senin skorun yükleniyor…</div>
-      <div class="lb-empty" style="padding:0;">Misafir skorları kaydedilir; sıralamaya girmek için Gmail ile bağlan. Bağlanırken tarayıcı bir güvenlik penceresi açar.</div>
+      <div class="lb-empty" style="padding:0;">Tablo oyuncu başına en iyi skoru gösterir. Misafir skorları kaydedilir; sıralamaya girmek için Google ile bağlan.</div>
       <button class="btn primary" onclick="document.getElementById('leaderboard-modal').classList.remove('open')">Kapat</button>
     </div>
   </div>
@@ -2723,14 +2796,6 @@
       <div class="profile-row">
         <span>Tematik ipuçları</span>
         <button class="btn" id="profile-theme-btn" onclick="toggleThematicClues()">Açık</button>
-      </div>
-      <div class="profile-row">
-        <span>Yazı boyutu</span>
-        <div class="seg-group" id="read-size-group">
-          <button type="button" data-readsize="standart" onclick="setReadSize('standart')">Standart</button>
-          <button type="button" data-readsize="buyuk" onclick="setReadSize('buyuk')">Büyük</button>
-          <button type="button" data-readsize="cokbuyuk" onclick="setReadSize('cokbuyuk')">Çok Büyük</button>
-        </div>
       </div>
       <div class="profile-row">
         <span>Kontrast</span>
@@ -2765,12 +2830,12 @@
     <div class="modal-card howto-card" onclick="event.stopPropagation()">
       <h3 class="modal-title">Nasıl Oynanır?</h3>
       <div class="howto-steps">
-        <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Kare seç, harfi koy.</b><br>Alttaki raftan bir harfe dokun, sonra tahtada istediğin boş kareye dokun. Harf anında yerleşir.</p></div>
-        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla.</b><br>Doğru harfler kilitlenir, yanlışlar rafa döner ve puan düşer. Puan yalnızca kelime tamamlanınca gelir!</p></div>
-        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonusları yakala.</b><br>H2/H3 harf puanını, K2/K3 kelime puanını çarpar. Kelime tamamlayınca ek puan gelir.</p></div>
-        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>Takılırsan:</b> İpucu bir harfi açar (az puan düşer), Pas sırayı rakibe verir, Yenile rafını değiştirir.</p></div>
+        <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Kare seç, harfi koy.</b><br>Alttaki raftan bir harfe dokun ya da sürükle, sonra tahtada istediğin boş kareye bırak. Yanlış koyduğunu aynı kareye dokunarak geri alabilirsin.</p></div>
+        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla.</b><br>Doğru harf anında A puanı verir (harf × H × kelime etkisi). Kelime tamamlanınca ayrıca B puanı (toplam × K) gelir. Yanlış taşlar rafa döner ve harf puanı kadar düşürür.</p></div>
+        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonusları yakala.</b><br>H2/H3 harf puanını, K2/K3 kelime puanını çarpar. Raftaki 5 taşın tamamını aynı hamlede doğru koyarsan +30 Raf Bonusu alırsın. Taşların tamamen biterse oyun biter; rakibin elindeki taşların puanı sana ödül yazılır.</p></div>
+        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>Takılırsan:</b> Taşın var ama işe yaramıyorsa “Pas Geç” belirir. İpucu bir harfi açar; Yenile (2 hak) rafı değiştirir ve sırayı rakibe verir; Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir.</p></div>
         <div class="howto-step"><i data-lucide="zap"></i><p><b>Jokerler:</b> Harf Tara (-20) raftaki uygun harfleri parlatır, Altın Joker boş kareye doğru harfi koyar, Kelime Aç kelimeyi tamamlar, 2× Tur puanı ikiye katlar, Hata Kalkanı cezayı siler. Butona basınca açıklaması çıkar.</p></div>
-        <div class="howto-step"><i data-lucide="users"></i><p><b>Arkadaşla ve günlük:</b> Davet koduyla arkadaşınla oyna; Günün Bulmacası'nda hedef kelimeyi tamamla, magnet kazan.</p></div>
+        <div class="howto-step"><i data-lucide="users"></i><p><b>Arkadaşla ve günlük:</b> Davet koduyla arkadaşınla oyna; Günün Bulmacası herkes için aynıdır, günde bir kez oynanır, hedefi tamamlayınca magnet kazanırsın.</p></div>
       </div>
       <button class="btn primary" type="button" onclick="closeHowTo()">Anladım, Başlayalım</button>
     </div>
@@ -2840,9 +2905,10 @@
       </div>
 
       <div class="friend-section" id="friend-tab-auto">
-        <div class="lb-empty" style="padding:4px 0;">Bekleyen bir oda varsa hemen katılırız; yoksa uyarı gösterip botla oyun açılır.</div>
+        <div class="lb-empty" style="padding:4px 0;">Bekleyen oda varsa hemen katılırız; yoksa oda açıp kısa süre rakip bekleriz, bulunamazsa botla oyun açılır.</div>
         <div class="profile-row">
           <button class="btn primary" id="friend-auto-btn" onclick="autoMatch()">Otomatik Eşleş</button>
+          <button class="btn" id="friend-auto-cancel" onclick="cancelAutoMatch()" style="display:none">Beklemeyi İptal Et</button>
         </div>
       </div>
 
@@ -3202,6 +3268,16 @@
     function markDailyPlayed(date = new Date()) {
       try { localStorage.setItem(dailyPlayedKey(date), '1'); } catch (_) {}
     }
+    function dailyFinishedKey(date = new Date()) {
+      return 'cengoraDailyFinished_' + dailyKey(date);
+    }
+    function hasFinishedDaily(date = new Date()) {
+      try { return localStorage.getItem(dailyFinishedKey(date)) === '1'; } catch (_) { return false; }
+    }
+    function markDailyFinished(date = new Date()) {
+      try { localStorage.setItem(dailyFinishedKey(date), '1'); } catch (_) {}
+      updateDailyCard();
+    }
     /* Günün hedef kelimesi + magnet ödülü: hedef günün bulmacasından
        deterministik seçilir (4-7 harf) ve oyuncuya açıkça gösterilir;
        oyuncu tamamlayınca gün başına tek magnet (+100 XP) ve ilk
@@ -3326,20 +3402,34 @@
         return;
       }
       const played = hasPlayedDaily();
+      const finished = hasFinishedDaily();
       const foundToday = FEATURE_DAILY_TARGET && dailyTargetFoundToday();
       const storedTarget = FEATURE_DAILY_TARGET ? storedDailyTargetToday() : null;
-      if (sub) sub.textContent = foundToday ? 'Hedef tamam magneti kazandın'
+      if (sub) sub.textContent = finished ? 'Bugünün bulmacası tamamlandı — yarın yeni bulmaca'
+        : foundToday ? 'Hedef tamam magneti kazandın'
         : storedTarget ? `🎯 Hedef kelime: ${storedTarget.answer}`
-        : played ? 'Bugünün bulmacasını oynadın, tekrar deneyebilirsin'
+        : played ? 'Bugünün bulmacası yarım kaldı, kaldığın yerden devam et'
         : 'Herkes için aynı bulmaca';
-      if (pill) { pill.textContent = played ? 'TEKRAR' : 'OYNA'; pill.classList.remove('soon-pill'); }
-      card.title = played ? 'Günün Bulmacasını tekrar oyna' : 'Günün Bulmacasını oyna';
+      if (pill) { pill.textContent = finished ? 'TAMAM' : played ? 'DEVAM' : 'OYNA'; pill.classList.remove('soon-pill'); }
+      card.title = finished ? 'Günün Bulmacası tamamlandı' : played ? 'Günün Bulmacasına devam et' : 'Günün Bulmacasını oyna';
     }
     function startDailyGame() {
       if (!FEATURE_DAILY) { showToast('Günün Bulmacası yakında yayında.'); return; }
       closeHomeModals();
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
+      if (hasFinishedDaily()) {
+        const fin = loadFinishedGame();
+        if (fin && fin.isDailyGame && fin.dailyDate === dailyKey()) { viewFinishedGame(); return; }
+        showToast('Günün bulmacası tamamlandı; yarın yeni bulmaca seni bekliyor.');
+        updateDailyCard();
+        return;
+      }
+      const savedDaily = loadSavedGame();
+      if (savedDaily && savedDaily.isDailyGame && savedDaily.dailyDate === dailyKey()) {
+        resumeSavedGame();
+        return;
+      }
       gameMode = 'ai';
       isDailyGame = true;
       const cat = 'hepsi';
@@ -4373,6 +4463,7 @@
     let gameOver = false;
     let currentMatchId = null;
     let moveNotice = null;
+    let consecutiveNoMovePasses = 0;
 
     let soundEnabled = true;
     let synth = null;
@@ -4381,8 +4472,7 @@
     function applyReadSettings() {
       const rs = CengoraProfile.data.readSettings || {};
       const root = document.documentElement;
-      if (rs.size && rs.size !== 'standart') root.setAttribute('data-textsize', rs.size);
-      else root.removeAttribute('data-textsize');
+      root.removeAttribute('data-textsize');
       if (rs.contrast && rs.contrast !== 'normal') root.setAttribute('data-contrast', rs.contrast);
       else root.removeAttribute('data-contrast');
       if (rs.spacing && rs.spacing !== 'normal') root.setAttribute('data-spacing', rs.spacing);
@@ -4395,15 +4485,8 @@
           b.classList.toggle('active', b.getAttribute(attr) === value);
         });
       };
-      mark('read-size-group', 'data-readsize', rs.size || 'standart');
       mark('read-contrast-group', 'data-readcontrast', rs.contrast || 'normal');
       mark('read-spacing-group', 'data-readspacing', rs.spacing || 'normal');
-    }
-    function setReadSize(v) {
-      CengoraProfile.data.readSettings.size = v;
-      CengoraProfile.save();
-      applyReadSettings();
-      syncReadButtons();
     }
     function setReadContrast(v) {
       CengoraProfile.data.readSettings.contrast = v;
@@ -4699,6 +4782,8 @@
       rivalBagSwapsRemaining = 2;
       rivalBlindTradeRemaining = 1;
       resetJokerRights();
+      consecutiveNoMovePasses = 0;
+      resetBoardViewSilent();
       setFinishedBarVisible(false);
       gameOver = false;
       bagEmptyNotified = false;
@@ -4889,6 +4974,79 @@
        kısıtlıyken aspect-ratio tek başına taşmayı engellemez. Mobil
        görünümde yatay taşma, tarayıcının sayfayı küçültüp büyütmesine
        yol açar; ölçü burada açıkça hesaplanır. */
+    const boardView = { scale: 1, x: 0, y: 0 };
+    const boardPointers = new Map();
+    let boardPinch = null;
+    function applyBoardView() {
+      const wrapper = document.getElementById('grid-wrapper');
+      if (!wrapper) return;
+      wrapper.style.transform = `translate(${boardView.x}px, ${boardView.y}px) scale(${boardView.scale})`;
+      const btn = document.getElementById('board-reset-view');
+      if (btn) btn.style.display = boardView.scale > 1.02 ? '' : 'none';
+    }
+    function clampBoardView() {
+      const wrapper = document.getElementById('grid-wrapper');
+      if (!wrapper) return;
+      const maxX = Math.max(0, wrapper.clientWidth * (boardView.scale - 1) / 2 + 24);
+      const maxY = Math.max(0, wrapper.clientHeight * (boardView.scale - 1) / 2 + 24);
+      boardView.x = Math.max(-maxX, Math.min(maxX, boardView.x));
+      boardView.y = Math.max(-maxY, Math.min(maxY, boardView.y));
+    }
+    function resetBoardView() {
+      boardView.scale = 1; boardView.x = 0; boardView.y = 0;
+      applyBoardView();
+    }
+    function resetBoardViewSilent() {
+      boardView.scale = 1; boardView.x = 0; boardView.y = 0;
+      boardPointers.clear(); boardPinch = null;
+      applyBoardView();
+    }
+    function initBoardZoom() {
+      const stage = document.querySelector('.board-stage');
+      if (!stage || stage.dataset.zoomInit) return;
+      stage.dataset.zoomInit = '1';
+      stage.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        boardPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (boardPointers.size === 2) {
+          const pts = [...boardPointers.values()];
+          boardPinch = {
+            dist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+            cx: (pts[0].x + pts[1].x) / 2, cy: (pts[0].y + pts[1].y) / 2,
+            scale: boardView.scale, x: boardView.x, y: boardView.y
+          };
+        }
+      });
+      window.addEventListener('pointermove', e => {
+        if (!boardPointers.has(e.pointerId)) return;
+        boardPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (boardPinch && boardPointers.size >= 2) {
+          const pts = [...boardPointers.values()].slice(0, 2);
+          const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+          const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+          boardView.scale = Math.max(1, Math.min(2.75, boardPinch.scale * dist / boardPinch.dist));
+          boardView.x = boardPinch.x + (cx - boardPinch.cx);
+          boardView.y = boardPinch.y + (cy - boardPinch.cy);
+          clampBoardView();
+          applyBoardView();
+          e.preventDefault();
+        }
+      }, { passive: false });
+      const endPointer = e => {
+        boardPointers.delete(e.pointerId);
+        if (boardPointers.size < 2) boardPinch = null;
+      };
+      window.addEventListener('pointerup', endPointer);
+      window.addEventListener('pointercancel', endPointer);
+      stage.addEventListener('gesturestart', e => e.preventDefault());
+      stage.addEventListener('gesturechange', e => e.preventDefault());
+      const wrapper = document.getElementById('grid-wrapper');
+      if (wrapper) wrapper.addEventListener('dblclick', () => {
+        if (boardView.scale > 1.05) resetBoardView();
+        else { boardView.scale = 1.8; clampBoardView(); applyBoardView(); }
+      });
+    }
+
     function fitBoard() {
       const stage = document.querySelector('.board-stage');
       const wrapper = document.getElementById('grid-wrapper');
@@ -4900,6 +5058,7 @@
       const h = Math.floor(w * 9 / 7);
       wrapper.style.width = `${w}px`;
       wrapper.style.height = `${h}px`;
+      applyBoardView();
     }
 
     function renderArrows() {
@@ -4912,8 +5071,8 @@
       if (!wr.width || !wr.height) return;
       svg.setAttribute('viewBox', `0 0 ${wrapper.clientWidth} ${wrapper.clientHeight}`);
 
-      const X = v => v - wr.left - wrapper.clientLeft;
-      const Y = v => v - wr.top - wrapper.clientTop;
+      const X = v => (v - wr.left) / (boardView.scale || 1) - wrapper.clientLeft;
+      const Y = v => (v - wr.top) / (boardView.scale || 1) - wrapper.clientTop;
       const color = ARROW_COLOR;
 
       document.querySelectorAll('#grid-container .arrow-anchor').forEach(anchor => {
@@ -5048,7 +5207,7 @@
           topC.domEl = td;
           td.addEventListener('click', e => {
             e.stopPropagation();
-            if (!topC.wordRef.solved) selectWord(topC.wordRef);
+            if (!topC.wordRef.solved) { selectWord(topC.wordRef); openClueSheet(); }
           });
           div.appendChild(td);
         }
@@ -5064,7 +5223,7 @@
           botC.domEl = bd;
           bd.addEventListener('click', e => {
             e.stopPropagation();
-            if (!botC.wordRef.solved) selectWord(botC.wordRef);
+            if (!botC.wordRef.solved) { selectWord(botC.wordRef); openClueSheet(); }
           });
           div.appendChild(bd);
         }
@@ -5078,7 +5237,7 @@
         const ordered = assigned.ordered;
         const fallback = assigned.top?.wordRef?.direction === 'down' ? 'down' : 'right';
         div.appendChild(buildSegmentedHint(ordered, fallback, c => {
-          if (c.wordRef && !c.wordRef.solved) selectWord(c.wordRef);
+          if (c.wordRef && !c.wordRef.solved) { selectWord(c.wordRef); openClueSheet(); }
         }));
         div.title = ordered.map(c =>
           `${c.wordRef?.direction === 'down' ? '↓' : '→'} ${c.text || c.altText || ''}`).join(' | ');
@@ -5091,12 +5250,15 @@
       if (!cObj) return;
       div._clue = cObj;
       cObj.domEl = div;
-      div.title = cObj.text || cObj.altText || 'İpucu';
+      const isImageClue = cell.type === 'image-clue' && !!cObj.imageUrl;
+      div.title = isImageClue ? 'Görsel ipucu' : (cObj.text || cObj.altText || 'İpucu');
+      if (isImageClue) div.setAttribute('aria-label', 'Görsel ipucu');
       if (hasFillBlank(cObj.text)) div.classList.add('fill-blank-clue');
-      if (cell.type === 'image-clue' && cObj.imageUrl) {
+      if (isImageClue) {
         const img = document.createElement('img');
         img.src = cObj.imageUrl;
-        img.alt = cObj.altText || 'İpucu';
+        img.alt = '';
+        img.setAttribute('aria-hidden', 'true');
         img.onerror = () => {
           img.remove();
           if (IMAGE_POLICY.fallbackToText) {
@@ -5114,14 +5276,19 @@
       }
       div.appendChild(createArrow(cObj.arrow));
       div.addEventListener('click', () => {
-        if (!cObj.wordRef.solved) selectWord(cObj.wordRef);
-        if (cObj.imageUrl) openImageLightbox(cObj.imageUrl, cObj.altText);
+        if (cObj.imageUrl) {
+          if (!cObj.wordRef.solved) selectWord(cObj.wordRef);
+          openImageLightbox(cObj.imageUrl, 'Görsel İpucu');
+        } else if (!cObj.wordRef.solved) {
+          selectWord(cObj.wordRef);
+          openClueSheet();
+        }
       });
     }
 
     function openImageLightbox(url, title) {
       document.getElementById('img-modal-src').src = url;
-      document.getElementById('img-modal-title').textContent = title || 'Görsel İpucu';
+      document.getElementById('img-modal-title').textContent = 'Görsel İpucu';
       document.getElementById('image-modal').classList.add('open');
     }
 
@@ -5358,6 +5525,77 @@
       else closeCrossPanel();
     }
 
+    function unsolvedWordsInOrder() {
+      if (!currentPuzzle || !Array.isArray(currentPuzzle.words)) return [];
+      return currentPuzzle.words.filter(w => w && !w.solved).slice().sort((a, b) =>
+        (a.startRow - b.startRow) || (a.startCol - b.startCol)
+        || ((a.direction === 'across' ? 0 : 1) - (b.direction === 'across' ? 0 : 1)));
+    }
+
+    function clueDirectionLabel(w) {
+      return w && w.direction === 'across' ? '→ SAĞA DOĞRU' : '↓ AŞAĞI DOĞRU';
+    }
+
+    function selectAdjacentWord(delta) {
+      const list = unsolvedWordsInOrder();
+      if (!list.length) { showToast('Çözülecek soru kalmadı.'); return; }
+      const idx = list.findIndex(w => activeWord && w.id === activeWord.id);
+      let next;
+      if (idx < 0) next = delta < 0 ? list[list.length - 1] : list[0];
+      else next = list[(idx + delta + list.length) % list.length];
+      selectWord(next);
+      const sheet = document.getElementById('clue-sheet');
+      if (sheet && sheet.classList.contains('open')) refreshClueSheet();
+    }
+
+    function refreshClueSheet() {
+      if (!activeWord || activeWord.solved) return;
+      const cells = getPlayableCells(activeWord);
+      const filled = cells.filter(p => {
+        const c = cellMap[cellKey(p.r, p.c)];
+        return c && c.locked;
+      }).length;
+      const dirEl = document.getElementById('clue-sheet-dir');
+      if (dirEl) dirEl.textContent = `${clueDirectionLabel(activeWord)} · ${cells.length} HARF`;
+      const textEl = document.getElementById('clue-sheet-text');
+      if (textEl) textEl.textContent = clueTextOf(activeWord);
+      const metaEl = document.getElementById('clue-sheet-meta');
+      if (metaEl) {
+        const catLabel = (MAGNET_CATEGORY_META[activeWord.category] || {}).label || '';
+        metaEl.textContent = `${filled}/${cells.length} harf doldu${catLabel ? ' • ' + catLabel : ''}`;
+      }
+      const crossEl = document.getElementById('clue-sheet-cross');
+      if (crossEl) {
+        crossEl.innerHTML = '';
+        if (activeCell && activeCell.words && activeCell.words.length >= 2) {
+          activeCell.words.forEach(w => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cross-row' + (w.id === activeWord.id ? ' active' : '') + (w.solved ? ' solved' : '');
+            const head = document.createElement('span');
+            head.className = 'cross-row-head';
+            head.textContent = `${w.direction === 'across' ? '→' : '↓'} ${clueTextOf(w)}`;
+            const meta = document.createElement('span');
+            meta.className = 'cross-row-meta';
+            meta.textContent = w.solved ? '✓ Tamamlandı' : 'Bu soruya geç';
+            btn.append(head, meta);
+            btn.addEventListener('click', () => { selectWord(w); refreshClueSheet(); });
+            crossEl.appendChild(btn);
+          });
+        }
+      }
+    }
+
+    function openClueSheet() {
+      if (!activeWord || activeWord.solved) { showToast('Önce bir soru seç.'); return; }
+      refreshClueSheet();
+      document.getElementById('clue-sheet')?.classList.add('open');
+    }
+
+    function closeClueSheet() {
+      document.getElementById('clue-sheet')?.classList.remove('open');
+    }
+
     function handleLetterCellClick(r, c) {
       if (turn !== 'player' || gameOver) return;
       const cell = cellMap[`${r},${c}`];
@@ -5377,6 +5615,8 @@
         playSound('lock');
         const completed = collectCompletedWords();
         markWordsSolved(completed, 'player');
+        consecutiveNoMovePasses = 0;
+        if (checkRackOut('player')) return;
         showToast(`Altın Joker: ${cell.expected} yerleştirildi!`);
         updateJokerUI();
         updateTurnUI();
@@ -5476,7 +5716,7 @@
       const sym = (hasAcross && hasDown) ? '┼' : '×';
       const meanings = cell.words.map(w =>
         `${w.direction === 'across' ? '→' : '↓'} ${clueTextOf(w)}`).join('  ┼  ');
-      return `<span class="cross-divider" title="Kesişim anlamı — ${escAttr(meanings)}">${sym}</span>`;
+      return `<span class="cross-divider" title="${escAttr(meanings)}">${sym}</span>`;
     }
 
     /* Studio'daki "ipucu | ipucu" modeli: yüzde bölmeler (seps), bölme başına
@@ -5574,7 +5814,7 @@
         : '';
       const shownChar = cell.locked && cell.placedChar ? cell.placedChar : '?';
       document.getElementById('cross-shared').textContent =
-        `Ortak harf: ${shownChar} — ${idxTexts} — ${pts} puan${multNote}`;
+        `${shownChar} • ${idxTexts} • ${pts} puan${multNote}`;
 
       const rows = document.getElementById('cross-rows');
       rows.innerHTML = '';
@@ -5694,19 +5934,33 @@
         }
       });
       const crossBtn = document.getElementById('cross-open-btn');
+      const prevBtn = document.getElementById('clue-prev-btn');
+      const nextBtn = document.getElementById('clue-next-btn');
+      const mainBtn = document.getElementById('clue-main-btn');
       if (!activeWord || activeWord.solved) {
         if (crossBtn) crossBtn.style.display = 'none';
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+        if (mainBtn) mainBtn.disabled = true;
+        const dirEl = document.getElementById('clue-direction');
+        if (dirEl) dirEl.textContent = 'SORU SEÇ';
         closeCrossPanel();
         return;
       }
+      const navDisabled = unsolvedWordsInOrder().length <= 1;
+      if (prevBtn) prevBtn.disabled = navDisabled;
+      if (nextBtn) nextBtn.disabled = navDisabled;
+      if (mainBtn) mainBtn.disabled = false;
       const activeClueCell = activeWord.clue
         ? cellMap[cellKey(activeWord.clue.clueRow, activeWord.clue.clueCol)]
         : null;
       if (activeClueCell && activeClueCell.el) activeClueCell.el.classList.add('active-clue');
 
       const clueText = activeWord.clue.text || activeWord.clue.altText || 'Görsel İpucu';
-      const arrowSym = activeWord.direction === 'across' ? '→' : '↓';
-      document.getElementById('clue-label').textContent = `${arrowSym} ${clueText}`;
+      const playableCountEarly = getPlayableIndices(activeWord).length;
+      const dirEl = document.getElementById('clue-direction');
+      if (dirEl) dirEl.textContent = `${clueDirectionLabel(activeWord)} · ${playableCountEarly} HARF`;
+      document.getElementById('clue-label').textContent = clueText;
       const isCross = !!(crossBtn && activeCell && activeCell.words && activeCell.words.length >= 2);
       if (crossBtn) {
         crossBtn.style.display = isCross ? '' : 'none';
@@ -5731,6 +5985,8 @@
         activeCell.el.classList.add('active');
         activeCell.el.setAttribute('aria-selected', 'true');
       }
+      const sheet = document.getElementById('clue-sheet');
+      if (sheet && sheet.classList.contains('open')) refreshClueSheet();
     }
 
     /* =========================================================================
@@ -5944,11 +6200,16 @@
         return;
       }
 
+      const placedTileIds = [...new Set(placedCells.map(c => c.tileId).filter(Boolean))];
+      const rackCleared = placedTileIds.length === RACK_SIZE
+        && placedCells.every(c => c.placedChar === c.expected);
       // Saf puanlama: tahtayı değiştirmeden ÖNCE hesaplanır, her taş bir kez sayılır.
       const result = scoreMove(
         { cells: cellMap, words: currentPuzzle.words },
-        placedCells.map(cell => ({ cell, letter: cell.placedChar }))
+        placedCells.map(cell => ({ cell, letter: cell.placedChar })),
+        { rackCleared }
       );
+      if (result.tiles.some(t => t.correct)) consecutiveNoMovePasses = 0;
 
       const wrongCells = [];
 
@@ -5992,11 +6253,12 @@
       // 2× Tur Kartı: turun toplam puanı ikiye katlanır.
       if (activeDoubleCard) finalTotal *= 2;
       applyScoreDelta('player', finalTotal, {
-        bingo: BINGO_BONUS > 0,
+        bingo: result.rackBonus > 0,
         breakdown: scoreBreakdown(result) + (activeDoubleCard ? ' • 2× Tur Kartı' : '') + (activeShield && ceza < 0 ? ' • Hata Kalkanı' : ''),
         cell: placedCells[placedCells.length - 1]
       });
       showMoveNotice('player', placedCells.length);
+      if (result.rackBonus > 0) showToast(`Raf Bonusu +${result.rackBonus}!`);
 
       if (wrongCells.length > 0) {
         playSound('wrong');
@@ -6013,13 +6275,13 @@
             renderLetterCell(cell);
           });
           refillRack(false);
-          if (!checkWinCondition('player')) finishTurn();
+          if (!checkWinCondition('player') && !checkRackOut('player')) finishTurn();
           saveGame();
         }, 550);
       } else {
         playSound('lock');
         refillRack(false);
-        if (!checkWinCondition('player')) finishTurn();
+        if (!checkWinCondition('player') && !checkRackOut('player')) finishTurn();
         saveGame();
       }
     }
@@ -6146,8 +6408,9 @@
         renderLetterCell(cell);
       });
       markWordsSolved(result.completedWords.map(x => x.word), 'player');
+      consecutiveNoMovePasses = 0;
       applyScoreDelta('player', result.total, {
-        bingo: BINGO_BONUS > 0,
+        bingo: result.rackBonus > 0,
         breakdown: scoreBreakdown(result),
         cell: emptyCells[emptyCells.length - 1]
       });
@@ -6155,7 +6418,7 @@
       showToast(`Kelime Aç: ${w.answer} tamamlandı!`);
       updateJokerUI();
       refillRack(false);
-      if (!checkWinCondition('player')) finishTurn();
+      if (!checkWinCondition('player') && !checkRackOut('player')) finishTurn();
       saveGame();
     }
     function recalcPendingPlaced(cells) {
@@ -6243,8 +6506,9 @@
         : `İpucu: "${targetCell.expected}" açıldı (-${hintCost} puan)`);
 
       markWordsSolved(collectCompletedWords(), 'player');
+      consecutiveNoMovePasses = 0;
       refillRack(false);
-      checkWinCondition('player');
+      if (!checkWinCondition('player') && checkRackOut('player')) return;
       updateTurnUI();
       commitFriendMove();   // ipucu sırayı değiştirmez; yalnızca durumu senkronize eder
       saveGame();
@@ -6254,6 +6518,18 @@
       if (turn !== 'player' || gameOver) return;
       recallUnconfirmedTiles();
       turnPlacedTileIds.clear();
+      if (unusedRackCount(rackTiles) === 0 && checkRackOut('player')) { saveGame(); return; }
+      if (!playerHasUsableMove() && !aiHasUsableMove()) {
+        consecutiveNoMovePasses++;
+        if (consecutiveNoMovePasses >= 2) {
+          showToast('İki taraf da hamle yapamıyor; maç skorla bitiyor.');
+          endGameByNoMoves();
+          saveGame();
+          return;
+        }
+      } else {
+        consecutiveNoMovePasses = 0;
+      }
       showToast('Pas geçildi, sıra rakipte.');
       finishTurn();
       saveGame();
@@ -6267,6 +6543,8 @@
       updateTurnUI();
       playSound('remove');
       refillRack(true);
+      consecutiveNoMovePasses = 0;
+      if (checkRackOut('player')) { saveGame(); return; }
       showToast('Torbadan yeni taşlar çekildi! Sıra rakipte.');
       finishTurn();
       saveGame();
@@ -6320,6 +6598,7 @@
           updateTurnUI();
           playSound('lock');
           showToast('Takas kabul edildi! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
+          consecutiveNoMovePasses = 0;
           done = true;
         }
       }
@@ -6381,6 +6660,7 @@
       renderAiRack();
       playSound('lock');
       showToast('Rakip kabul etti! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
+      consecutiveNoMovePasses = 0;
       commitFriendMove();   // sıra değişmez; raflar senkronize edilir
       saveGame();
     }
@@ -6444,6 +6724,122 @@
         c.type === 'letter' && !c.locked && !!c.placedChar);
     }
 
+    function rackHasUsableMove(tiles) {
+      const chars = new Set((tiles || []).filter(t => t && !t.used).map(t => t.char));
+      if (!chars.size) return false;
+      return Object.values(cellMap).some(c =>
+        c.type === 'letter' && !c.locked && !c.placedChar && c.expected && chars.has(c.expected));
+    }
+
+    function playerHasUsableMove() { return rackHasUsableMove(rackTiles); }
+    function aiHasUsableMove() { return rackHasUsableMove(aiRackTiles); }
+
+    function submitLeaderboardScore(payload) {
+      if (window.CengoraLeaderboard && typeof CengoraLeaderboard.submitScore === 'function') {
+        CengoraLeaderboard.submitScore(payload).then(ok => {
+          if (ok === false) console.warn('[Çengora] Liderlik skoru yazılamadı.');
+        }).catch(e => console.warn('[Çengora] Liderlik skoru yazılamadı:', e && e.message));
+      }
+    }
+
+    function endGameByNoMoves() {
+      if (gameOver) return;
+      consecutiveNoMovePasses = 0;
+      gameOver = true;
+      if (isDailyGame) markDailyFinished();
+      const matchResult = playerScore > aiScore ? 'win' : playerScore < aiScore ? 'loss' : 'draw';
+      const resultText = matchResult === 'win'
+        ? `🏆 İki taraf da hamle yapamadı, kazandın (${playerScore} - ${aiScore})`
+        : matchResult === 'draw'
+          ? `İki taraf da hamle yapamadı, berabere (${playerScore} - ${aiScore})`
+          : `İki taraf da hamle yapamadı. Rakip önde (${playerScore} - ${aiScore})`;
+      document.getElementById('clue-label').textContent = resultText;
+      document.getElementById('clue-len').textContent = 'Bitti';
+      finishedResultText = resultText;
+      submitLeaderboardScore({
+        matchId: currentMatchId,
+        playerName: CengoraProfile.data.name || 'SEN',
+        score: playerScore,
+        opponentScore: aiScore,
+        result: matchResult,
+        level: CengoraProfile.data.level,
+        puzzleCount: (CengoraProfile.data.solvedCount || 0),
+        createdAt: new Date().toISOString()
+      });
+      playSound('win');
+      saveFinishedGame(resultText);
+      showGameOver(resultText);
+      updateTurnUI();
+      if (gameMode === 'friend') { commitFriendMove(); clearFriendSessionStorage(); }
+      else clearSavedGame();
+    }
+
+    function unusedRackCount(tiles) {
+      return (tiles || []).filter(t => t && !t.used).length;
+    }
+
+    function rackLeftoverPoints(tiles) {
+      return (tiles || []).filter(t => t && !t.used)
+        .reduce((sum, t) => sum + (LETTER_VALUES[t.char] ?? 0), 0);
+    }
+
+    function rackOutFinisher(lastActor) {
+      if (!currentPuzzle) return null;
+      const playerOut = unusedRackCount(rackTiles) === 0;
+      const aiOut = unusedRackCount(aiRackTiles) === 0;
+      if (playerOut && aiOut) return lastActor === 'ai' ? 'ai' : 'player';
+      if (playerOut) return 'player';
+      if (aiOut) return 'ai';
+      return null;
+    }
+
+    function endGameByRackOut(finisher) {
+      if (gameOver || !finisher) return false;
+      const opponentTiles = finisher === 'player' ? aiRackTiles : rackTiles;
+      const award = rackLeftoverPoints(opponentTiles);
+      consecutiveNoMovePasses = 0;
+      gameOver = true;
+      if (isDailyGame) markDailyFinished();
+      if (award > 0) {
+        applyScoreDelta(finisher, award, { breakdown: `Rakip kalan taşları +${award}` });
+      }
+      const matchResult = playerScore > aiScore ? 'win' : playerScore < aiScore ? 'loss' : 'draw';
+      const finisherText = finisher === 'player' ? 'Taşların bitti' : 'Rakibin taşları bitti';
+      const resultText = matchResult === 'win'
+        ? `🏆 ${finisherText}! Rakip taşları +${award} (${playerScore} - ${aiScore})`
+        : matchResult === 'draw'
+          ? `${finisherText}; berabere (${playerScore} - ${aiScore})`
+          : `${finisherText}. Rakip önde (${playerScore} - ${aiScore})`;
+      document.getElementById('clue-label').textContent = resultText;
+      document.getElementById('clue-len').textContent = 'Bitti';
+      finishedResultText = resultText;
+      submitLeaderboardScore({
+        matchId: currentMatchId,
+        playerName: CengoraProfile.data.name || 'SEN',
+        score: playerScore,
+        opponentScore: aiScore,
+        result: matchResult,
+        level: CengoraProfile.data.level,
+        puzzleCount: (CengoraProfile.data.solvedCount || 0),
+        createdAt: new Date().toISOString()
+      });
+      playSound('win');
+      if (matchResult === 'win' && typeof confetti === 'function') {
+        confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+      }
+      saveFinishedGame(resultText);
+      showGameOver(resultText);
+      updateTurnUI();
+      if (gameMode === 'friend') { commitFriendMove(); clearFriendSessionStorage(); }
+      else clearSavedGame();
+      return true;
+    }
+
+    function checkRackOut(lastActor) {
+      const finisher = rackOutFinisher(lastActor);
+      return finisher ? endGameByRackOut(finisher) : false;
+    }
+
     function updateTurnUI() {
       const pCard = document.getElementById('player-card');
       const aCard = document.getElementById('ai-card');
@@ -6458,6 +6854,15 @@
       document.getElementById('btn-hint').disabled = disabled;
       document.getElementById('btn-confirm').disabled = disabled || !hasPendingMove();
       updateJokerUI();
+
+      const playerUnusedCount = unusedRackCount(rackTiles);
+      const showNoMove = !disabled && !hasPendingMove() && playerUnusedCount > 0 && !playerHasUsableMove();
+      const noMoveBar = document.getElementById('no-move-bar');
+      if (noMoveBar) noMoveBar.style.display = showNoMove ? '' : 'none';
+      const noMoveText = document.getElementById('no-move-text');
+      if (noMoveText && showNoMove) {
+        noMoveText.textContent = 'Raftaki taşlar tahtada işe yaramıyor. İpucu/Joker kullanabilir ya da pas geçebilirsin.';
+      }
 
       const rackEl = document.getElementById('rack-container');
       if (rackEl) {
@@ -6474,6 +6879,10 @@
         aCard.classList.add('active-turn');
       }
       renderStatuses();
+      if (showNoMove && pCard) {
+        const st = document.getElementById('player-status-text');
+        if (st) st.textContent = 'Hamlen yok — Pas geç';
+      }
       refreshCrossPanel();
     }
 
@@ -6490,11 +6899,16 @@
           return;
         }
 
-        const moveCount = Math.min(openCells.length, Math.random() < 0.65 ? 2 : 1);
-        const candidates = shuffleInPlace([...openCells]);
+        const matchingCells = shuffleInPlace(openCells.filter(cell =>
+          aiRackTiles.some(t => !t.used && t.char === cell.expected)));
+        const aiUnusedCount = aiRackTiles.filter(t => !t.used).length;
+        let moveCount = Math.min(openCells.length, Math.random() < 0.65 ? 2 : 1);
+        const wantRackClear = aiUnusedCount === RACK_SIZE
+          && matchingCells.length >= RACK_SIZE && Math.random() < 0.35;
+        if (wantRackClear) moveCount = RACK_SIZE;
         const chosen = [];
 
-        for (const cell of candidates) {
+        for (const cell of matchingCells) {
           if (chosen.length >= moveCount) break;
           // Bot yalnızca rafında gerçekten bulunan harfi kullanabilir;
           // eşleşen taş yoksa uydurma yapılmaz, hamle atlanır.
@@ -6505,17 +6919,26 @@
         }
 
         if (!chosen.length) {
+          if (unusedRackCount(aiRackTiles) === 0 && checkRackOut('ai')) return;
+          if (!playerHasUsableMove() && !aiHasUsableMove()) {
+            consecutiveNoMovePasses++;
+            if (consecutiveNoMovePasses >= 2) { endGameByNoMoves(); return; }
+          } else {
+            consecutiveNoMovePasses = 0;
+          }
           turn = 'player';
           turnPlacedTileIds.clear();
           updateTurnUI();
           return;
         }
+        consecutiveNoMovePasses = 0;
 
         // Aynı saf fonksiyon bot için de kullanılır; önce puan, sonra kilit.
         // Gösterim kademeli: taşlar sırayla yerleşir (hareket azaltma açıksa anında).
         const aiResult = scoreMove(
           { cells: cellMap, words: currentPuzzle.words },
-          chosen.map(cell => ({ cell, letter: cell.expected }))
+          chosen.map(cell => ({ cell, letter: cell.expected })),
+          { rackCleared: chosen.length === RACK_SIZE }
         );
 
         const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -6538,7 +6961,7 @@
           }
           markWordsSolved(aiResult.completedWords.map(x => x.word), 'ai');
           applyScoreDelta('ai', aiResult.total, {
-            bingo: BINGO_BONUS > 0,
+            bingo: aiResult.rackBonus > 0,
             breakdown: scoreBreakdown(aiResult),
             cell: chosen[chosen.length - 1]
           });
@@ -6546,7 +6969,7 @@
 
           refillRack(false);
           refillAiRack(false);
-          if (!checkWinCondition('ai')) {
+          if (!checkWinCondition('ai') && !checkRackOut('ai')) {
             turn = 'player';
             turnPlacedTileIds.clear();
             updateTurnUI();
@@ -6562,6 +6985,7 @@
       if (!allLetters.every(c => c.locked)) return false;
 
       gameOver = true;
+      if (isDailyGame) markDailyFinished();
       const leftoverPts = CengoraProfile.isMasterMode()
         ? rackTiles.filter(t => !t.used).reduce((acc, t) => acc + (LETTER_VALUES[t.char] ?? 0), 0)
         : 0;
@@ -6588,21 +7012,16 @@
       const matchResult = playerScore > aiScore ? 'win'
         : playerScore < aiScore ? 'loss' : 'draw';
 
-      /* Liderlik alt yapısı: şu an oturum içi mock adapter kullanılır.
-         Firebase adapter takıldığında bu çağrı aynen çalışır; liderlik
-         arayüzü yalnızca ana ekranda, bulmaca sayfasında değil. */
-      if (window.CengoraLeaderboard && typeof CengoraLeaderboard.submitScore === 'function') {
-        CengoraLeaderboard.submitScore({
-          matchId: currentMatchId,
-          playerName: CengoraProfile.data.name || 'SEN',
-          score: playerScore,
-          opponentScore: aiScore,
-          result: matchResult,
-          level: CengoraProfile.data.level,
-          puzzleCount: (CengoraProfile.data.solvedCount || 0),
-          createdAt: new Date().toISOString()
-        }).catch(() => {});
-      }
+      submitLeaderboardScore({
+        matchId: currentMatchId,
+        playerName: CengoraProfile.data.name || 'SEN',
+        score: playerScore,
+        opponentScore: aiScore,
+        result: matchResult,
+        level: CengoraProfile.data.level,
+        puzzleCount: (CengoraProfile.data.solvedCount || 0),
+        createdAt: new Date().toISOString()
+      });
 
       playSound('win');
       confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
@@ -6636,10 +7055,12 @@
     }
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeCrossPanel(); closeFriendModal(); closeGameOver(); return; }
+      if (e.key === 'Escape') { closeClueSheet(); closeCrossPanel(); closeFriendModal(); closeGameOver(); return; }
       // Davet kodu/input odaktayken harf ve Enter kısayolları oyuna gitmesin.
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') { selectAdjacentWord(-1); return; }
+      if (e.key === 'ArrowRight') { selectAdjacentWord(1); return; }
       if (turn !== 'player' || gameOver || !activeCell || activeCell.locked) return;
       const key = trUpper(e.key);
       const matchingTile = rackTiles.find(t => !t.used && t.char === key);
@@ -6773,7 +7194,7 @@
           });
         });
         const snap = {
-          v: 1, savedAt: Date.now(), isDailyGame: !!isDailyGame,
+          v: 1, savedAt: Date.now(), isDailyGame: !!isDailyGame, dailyDate: isDailyGame ? dailyKey() : null,
           gameMode: gameMode, resultText: resultText || '',
           puzzle: JSON.parse(JSON.stringify(currentPuzzle)),
           cells,
@@ -6784,7 +7205,8 @@
           playerScore: playerScore || 0, aiScore: aiScore || 0,
           bagSwapsRemaining: bagSwapsRemaining || 0, blindTradeRemaining: blindTradeRemaining || 0,
           rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
-          rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0
+          rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0,
+          swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0
         };
         localStorage.setItem(FINISHED_GAME_KEY, JSON.stringify(snap));
         updateResumeCards();
@@ -6847,6 +7269,7 @@
         decoyBag = (s.decoyBag || []).slice();
         playerScore = Number(s.playerScore) || 0;
         aiScore = Number(s.aiScore) || 0;
+        swappedTileIds = new Set(s.swappedTileIds || []);
         finishedResultText = s.resultText || 'Maç Bitti';
         gameOver = true;
         renderRack();
@@ -6981,7 +7404,19 @@
       if (el) el.textContent = text;
     }
 
+    let autoMatchTimer = null;
+    let autoMatchRoomCode = null;
+    function setAutoCancelVisible(visible) {
+      const btn = document.getElementById('friend-auto-cancel');
+      if (btn) btn.style.display = visible ? '' : 'none';
+    }
+    function stopAutoMatchTimer() {
+      if (autoMatchTimer) { clearTimeout(autoMatchTimer); autoMatchTimer = null; }
+      setAutoCancelVisible(false);
+    }
+
     function closeFriendModal() {
+      stopAutoMatchTimer();
       const el = document.getElementById('friend-modal');
       if (el) el.classList.remove('open');
     }
@@ -7005,11 +7440,51 @@
     /* Gerçek oyuncularla oynama: bekleyen odaya katıl, yoksa uyarı verip
        bilgisayara karşı oyun aç. Kategori seçimi korunur. */
     function botFallback(message) {
+      stopAutoMatchTimer();
       setFriendStatus(message);
       setInviteStatus(message);
       showToast(message);
       closeFriendModal();
       selectGameMode('ai');
+    }
+
+    function cancelAutoMatch() {
+      botFallback('Rakip arama iptal edildi; bot ile oyun açılıyor.');
+    }
+
+    function isFreshWaitingRoom(row) {
+      const ts = Number(row && row.createdAt) || 0;
+      return !ts || (Date.now() - ts < 120000);
+    }
+
+    function createAutoWaitingRoom() {
+      stopAutoMatchTimer();
+      setAutoCancelVisible(true);
+      setFriendStatus('Rakip aranıyor…');
+      gameMode = 'friend';
+      friendSeat = 'host';
+      isDailyGame = false;
+      if (!startNewDynamicGame()) {
+        botFallback('Bulmaca hazırlanamadı; bot ile oyun açılıyor.');
+        return Promise.resolve();
+      }
+      return CengoraMatch.create(friendSnapshot()).then(code => {
+        friendMatchCode = code;
+        autoMatchRoomCode = code;
+        friendLastVersion = 0;
+        saveFriendSession(code, 'host');
+        watchFriendMatch(code);
+        setFriendStatus('Rakip aranıyor… Bulunamazsa botla devam edilecek.');
+        setInviteStatus('');
+        showToast('Rakip aranıyor…');
+        autoMatchTimer = setTimeout(() => {
+          autoMatchTimer = null;
+          setAutoCancelVisible(false);
+          botFallback('Rakip bulunamadı; bot ile oyun açılıyor.');
+        }, 20000);
+      }).catch(() => {
+        botFallback('Oda oluşturulamadı; bot ile oyun açılıyor.');
+      });
     }
 
     function autoMatch() {
@@ -7019,13 +7494,14 @@
         botFallback('Gerçek oyuncu bulunamadı; uyarı: bot ile oyun açılıyor.');
         return;
       }
+      openFriendModal();
+      switchFriendTab('auto');
+      setAutoCancelVisible(true);
       setFriendStatus('Gerçek oyuncular aranıyor…');
       fb.listWaitingMatches().then(rows => {
-        const match = (rows || []).find(r => r.code && r.hostUid !== uid);
-        if (!match) {
-          botFallback('Şu anda bekleyen gerçek oyuncu yok; bot ile oyun açılıyor.');
-          return;
-        }
+        const match = (rows || []).find(r => r.code && r.hostUid !== uid && isFreshWaitingRoom(r));
+        if (!match) return createAutoWaitingRoom();
+        stopAutoMatchTimer();
         setFriendStatus(`${match.hostName || 'OYUNCU'} bulundu, odaya katılıyor…`);
         return joinMatchByCode(match.code, match.hostName);
       }).catch(() => {
@@ -7281,7 +7757,8 @@
           playerScore: playerScore || 0, aiScore: aiScore || 0, turn: turn,
           bagSwapsRemaining: bagSwapsRemaining || 0, blindTradeRemaining: blindTradeRemaining || 0,
           rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
-          rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0
+          rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0,
+          swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0
         };
         localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(snap));
       } catch (_) { /* depolama kapalı/dolu olabilir */ }
@@ -7335,6 +7812,8 @@
         blindTradeRemaining = Number(s.blindTradeRemaining) || 0;
         rivalBagSwapsRemaining = Number(s.rivalBagSwapsRemaining) || 0;
         rivalBlindTradeRemaining = Number(s.rivalBlindTradeRemaining) || 0;
+        swappedTileIds = new Set(s.swappedTileIds || []);
+        consecutiveNoMovePasses = Number(s.consecutiveNoMovePasses) || 0;
         turn = s.turn === 'ai' ? 'ai' : 'player';
         gameOver = false;
         dailyTarget = (isDailyGame && FEATURE_DAILY_TARGET) ? pickDailyTarget() : null;
@@ -7490,6 +7969,8 @@
         opponentBlindTradeRemaining: rivalBlindTradeRemaining || 0,
         jokerRights: Object.assign({}, jokerRights),
         opponentJokerRights: Object.assign({}, rivalJokerRights),
+        swappedTileIds: [...swappedTileIds],
+        consecutiveNoMovePasses: consecutiveNoMovePasses || 0,
         turn: turn === 'player' ? friendSeat : otherSeat(friendSeat),
         gameOver: !!gameOver,
         // Kör takas teklifi (arkadaş maçı): Firestore iç içe dizi kabul
@@ -7554,6 +8035,8 @@
       blindTradeRemaining = Number(sameAuthor ? s.blindTradeRemaining : s.opponentBlindTradeRemaining) || 0;
       rivalBagSwapsRemaining = Number(sameAuthor ? s.opponentBagSwapsRemaining : s.bagSwapsRemaining) || 0;
       rivalBlindTradeRemaining = Number(sameAuthor ? s.opponentBlindTradeRemaining : s.blindTradeRemaining) || 0;
+      if (sameAuthor) swappedTileIds = new Set(s.swappedTileIds || []);
+      consecutiveNoMovePasses = Number(s.consecutiveNoMovePasses) || 0;
       if (s.jokerRights || s.opponentJokerRights) {
         jokerRights = Object.assign({ altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 }, sameAuthor ? s.jokerRights : s.opponentJokerRights);
         rivalJokerRights = Object.assign({ altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 }, sameAuthor ? s.opponentJokerRights : s.jokerRights);
@@ -7585,6 +8068,8 @@
         pendingTradeOffer = null;
         if (accepted) {
           blindTradeRemaining = Math.max(0, blindTradeRemaining - 1);
+          String(to.answerTiles || '').split(',').filter(Boolean).forEach(id => swappedTileIds.add(id));
+          renderRack();
           showToast('Rakip takası kabul etti! 2şer taş geçti; yeni taşlar mor çerçeveyle işaretli.');
           playSound('lock');
           commitFriendMove();
@@ -7742,12 +8227,19 @@
       }
       CengoraLeaderboard.fetchTop5().then(rows => {
         if (!rows || !rows.length) {
-          list.innerHTML = '<div class="lb-empty">Henüz skor yok. İlk oyuncu sen ol!</div>';
+          const fb = window.CengoraFirebase;
+          const verified = !!(fb && fb.status().emailVerified);
+          list.innerHTML = `<div class="lb-empty">${verified
+            ? 'Henüz sıralama skoru yok. İlk oyuncu sen ol!'
+            : 'Henüz doğrulanmış sıralama skoru yok. Misafir skorların kaydediliyor; sıralama için Profil’den Google ile bağlan.'}</div>`;
           return;
         }
+        const fbNow = window.CengoraFirebase;
+        const myUid = fbNow && fbNow.status ? fbNow.status().uid : null;
         const me = String(CengoraProfile.data.name || 'SEN').toLocaleUpperCase('tr-TR');
         list.innerHTML = rows.map((r, i) => {
-          const isMe = String(r.playerName || '').toLocaleUpperCase('tr-TR') === me;
+          const isMe = (myUid && r.uid === myUid)
+            || String(r.playerName || '').toLocaleUpperCase('tr-TR') === me;
           const row = document.createElement('div');
           row.className = 'lb-row' + (isMe ? ' me' : '');
           const rank = document.createElement('span');
@@ -7762,8 +8254,9 @@
           row.append(rank, name, score);
           return row.outerHTML;
         }).join('');
-      }).catch(() => {
-        list.innerHTML = '<div class="lb-empty">Skorlar yüklenemedi.</div>';
+      }).catch(e => {
+        console.warn('[Çengora] Liderlik okunamadı:', e && e.message);
+        list.innerHTML = '<div class="lb-empty">Skorlar yüklenemedi. Bağlantıyı ve Firebase kurallarını kontrol et.</div>';
       });
     }
 
@@ -7989,6 +8482,7 @@
     syncCategoryChips(selectedCategory);
     updateDailyCard();
     updateResumeCards();
+    initBoardZoom();
     initWelcome();
     lucide.createIcons();
   </script>

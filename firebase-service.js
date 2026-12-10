@@ -181,6 +181,22 @@
           }).then(emitAuth);
         });
 
+        if (m.auth.getRedirectResult) {
+          m.auth.getRedirectResult(state.auth).then(function (cred) {
+            if (!cred || !cred.user) return null;
+            return ensureUserDoc(cred.user).then(function () {
+              return syncProfileName(cred.user);
+            }).then(function () {
+              return promoteGuestScores();
+            }).then(function () {
+              emitAuth();
+              return cred.user;
+            });
+          }).catch(function (e) {
+            console.warn('[CengoraFirebase] Redirect sonucu işlenemedi:', e && e.message);
+          });
+        }
+
         return true;
       }).catch(function (e) {
         console.warn('[CengoraFirebase] SDK yüklenemedi, yerel mod kullanılıyor:', e && e.message);
@@ -217,14 +233,37 @@
         });
       }
 
-      if (!user) return m.auth.signInWithPopup(state.auth, provider).then(finish);
+      function shouldUseRedirect(e) {
+        var code = e && e.code ? e.code : '';
+        return ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment',
+          'auth/web-storage-unsupported', 'auth/internal-error'].indexOf(code) >= 0;
+      }
+
+      function redirectGoogle(current) {
+        var p = new m.auth.GoogleAuthProvider();
+        if (current && current.isAnonymous && m.auth.linkWithRedirect) {
+          return m.auth.linkWithRedirect(current, p);
+        }
+        return m.auth.signInWithRedirect(state.auth, p);
+      }
+
+      if (!user) {
+        return m.auth.signInWithPopup(state.auth, provider).then(finish).catch(function (e) {
+          if (shouldUseRedirect(e)) return redirectGoogle(null);
+          throw e;
+        });
+      }
       if (!user.isAnonymous) return finish();
 
       return m.auth.linkWithPopup(user, provider).then(finish).catch(function (e) {
         // Google hesabı zaten başka bir UID ile kayıtlıysa mevcut hesaba geçilir.
         if (e && e.code === 'auth/credential-already-in-use') {
-          return m.auth.signInWithPopup(state.auth, provider).then(finish);
+          return m.auth.signInWithPopup(state.auth, provider).then(finish).catch(function (e2) {
+            if (shouldUseRedirect(e2)) return redirectGoogle(null);
+            throw e2;
+          });
         }
+        if (shouldUseRedirect(e)) return redirectGoogle(user);
         throw e;
       });
     });
@@ -304,12 +343,15 @@
       var lbRef = m.fs.doc(state.db, 'leaderboard', user.uid);
       return m.fs.getDoc(lbRef).then(function (lbSnap) {
         if (!best) return;
-        if (lbSnap.exists() && Number(lbSnap.data().score || 0) >= best.score) return;
+        var existing = lbSnap.exists() ? lbSnap.data() || {} : {};
+        var existingScore = Number(existing.score || 0);
+        var keepExisting = lbSnap.exists() && existingScore >= best.score;
         batch.set(lbRef, {
           uid: user.uid,
-          score: best.score,
-          level: best.level,
-          puzzleCount: best.puzzleCount,
+          name: cleanName(existing.name || nameFromUser(user)),
+          score: keepExisting ? existingScore : best.score,
+          level: keepExisting ? (Number(existing.level) || best.level) : best.level,
+          puzzleCount: keepExisting ? (Number(existing.puzzleCount) || best.puzzleCount) : best.puzzleCount,
           updatedAt: m.fs.serverTimestamp()
         }, { merge: true });
       }).then(function () {
@@ -352,13 +394,16 @@
           createdAt: m.fs.serverTimestamp()
         });
 
-        var oldScore = lbSnap.exists() ? Number(lbSnap.data().score || 0) : -1;
-        if (verified && score > oldScore) {
+        var oldData = lbSnap.exists() ? lbSnap.data() || {} : {};
+        var oldScore = lbSnap.exists() ? Number(oldData.score || 0) : -1;
+        if (verified) {
+          var displayName = cleanName((entry && entry.playerName) || oldData.name || nameFromUser(user));
           batch.set(lbRef, {
             uid: user.uid,
-            score: score,
-            level: Math.max(1, Math.round(Number(entry.level) || 1)),
-            puzzleCount: Math.max(0, Math.round(Number(entry.puzzleCount) || 0)),
+            name: displayName,
+            score: Math.max(oldScore, score),
+            level: Math.max(1, Math.round(Number(entry.level) || Number(oldData.level) || 1)),
+            puzzleCount: Math.max(0, Math.round(Number(entry.puzzleCount) || Number(oldData.puzzleCount) || 0)),
             updatedAt: m.fs.serverTimestamp()
           }, { merge: true });
         }
@@ -395,7 +440,7 @@
       }).catch(function () { return { uid: uid, name: null }; });
     })).then(function (pairs) {
       var names = {};
-      pairs.forEach(function (p) { if (p.name) names[p.uid] = p.name; });
+      pairs.forEach(function (p) { if (p.name && p.name !== 'OYUNCU') names[p.uid] = p.name; });
       return rows.map(function (r) {
         r.playerName = names[r.uid] || r.playerName || 'OYUNCU';
         return r;
@@ -416,7 +461,10 @@
     return init().then(function (ok) {
       if (!ok) return [];
       return state.m.fs.getDocs(leaderboardQuery()).then(rowsFromSnapshot).then(hydrateNames);
-    }).catch(function () { return []; });
+    }).catch(function (e) {
+      console.warn('[CengoraFirebase] Liderlik okunamadı:', e && e.message);
+      throw e;
+    });
   }
 
   function subscribeTop5(callback) {
@@ -614,7 +662,11 @@
         snap.forEach(function (d) {
           var data = d.data() || {};
           if (data.guestUid || data.hostUid === me) return;
-          rows.push({ code: d.id, hostUid: data.hostUid || null, hostName: 'OYUNCU' });
+          var createdAtMs = 0;
+          if (data.createdAt && data.createdAt.toDate) {
+            try { createdAtMs = data.createdAt.toDate().getTime(); } catch (e) { createdAtMs = 0; }
+          }
+          rows.push({ code: d.id, hostUid: data.hostUid || null, hostName: 'OYUNCU', createdAt: createdAtMs });
         });
         return rows;
       }).then(function (rows) {
