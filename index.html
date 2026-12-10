@@ -303,6 +303,13 @@
       line-height: 1.1;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .clue-dir-arrow {
+      display: inline-block;
+      font-size: 1.3em; font-weight: 900; line-height: .95;
+      color: #14204f; background: #ffc93c;
+      border-radius: 6px; padding: 0 4px 1px; margin-right: 3px;
+      vertical-align: -1px;
+    }
     #clue-label {
       display: block;
       font-size: .74rem;
@@ -5998,7 +6005,17 @@
         ? `🎯 HEDEF: ${dailyTarget.answer}`
         : `${clueDirectionLabel(activeWord)} · ${playableCount} HARF${isCross ? ` · ${crossIndex}. ORTAK` : ''}`;
       const dirEl = document.getElementById('clue-direction');
-      if (dirEl) dirEl.textContent = headerText;
+      if (dirEl) {
+        const arrowMatch = headerText.match(/^(→|↓)\s+(.*)$/);
+        if (arrowMatch) {
+          const arrowEl = document.createElement('span');
+          arrowEl.className = 'clue-dir-arrow';
+          arrowEl.textContent = arrowMatch[1];
+          dirEl.replaceChildren(arrowEl, document.createTextNode(' ' + arrowMatch[2]));
+        } else {
+          dirEl.textContent = headerText;
+        }
+      }
       const lenEl = document.getElementById('clue-len');
       if (lenEl) lenEl.textContent = headerText;
       document.getElementById('clue-label').textContent = clueText;
