@@ -29,7 +29,7 @@
     'J':10
   });
   const RACK_SIZE = 5;
-  const BINGO_BONUS = 30;
+  const BINGO_BONUS = 10;
   const WRONG_PENALTY_MODE = 'LETTER_VALUE';
   const BONUS_TYPES = Object.freeze({
     H2: 'letter', H3: 'letter', K2: 'word', K3: 'word'
