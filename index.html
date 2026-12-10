@@ -2950,9 +2950,9 @@
       <div class="matchmaking-spinner" aria-hidden="true"></div>
       <h3 class="modal-title" id="matchmaking-title">Rakip aranıyor…</h3>
       <div class="matchmaking-count" id="matchmaking-count" aria-label="Kalan bekleme süresi">20 sn</div>
-      <div class="lb-empty" id="matchmaking-text">Bulunamazsa botla oyun açılacak.</div>
+      <div class="lb-empty" id="matchmaking-text">Süre dolarsa botla oyun başlar. Vazgeçersen ana ekrana dönersin.</div>
       <div class="trade-actions" style="margin-top:12px;">
-        <button type="button" class="btn" onclick="cancelAutoMatch()">İptal</button>
+        <button type="button" class="btn" onclick="cancelAutoMatch()" aria-label="Aramayı bırak ve ana ekrana dön">✕ Vazgeç</button>
       </div>
     </div>
   </div>
@@ -7545,7 +7545,7 @@
         clearFriendSessionStorage();
         friendMatchCode = null;
       }
-      if (wasSearching) showToast('Rakip arama iptal edildi.');
+      if (wasSearching) showToast('Aramadan vazgeçildi; ana ekrandasın.');
     }
 
     function isFreshWaitingRoom(row) {
@@ -7556,7 +7556,7 @@
     function createAutoWaitingRoom() {
       if (autoMatchCancelled) return Promise.resolve();
       if (autoMatchTimer) { clearTimeout(autoMatchTimer); autoMatchTimer = null; }
-      showMatchmaking('Rakip aranıyor… Bulunamazsa botla oyun açılacak.');
+      showMatchmaking('Süre dolarsa botla oyun başlar. Vazgeçersen ana ekrana dönersin.');
       startMatchmakingCountdown();
       setFriendStatus('Rakip aranıyor…');
       gameMode = 'friend';
@@ -7596,7 +7596,7 @@
       closeFriendModal();
       autoMatchCancelled = false;
       autoMatchDeadline = Date.now() + AUTO_MATCH_WAIT_MS;
-      showMatchmaking('Gerçek oyuncular aranıyor…');
+      showMatchmaking('Süre dolarsa botla oyun başlar. Vazgeçersen ana ekrana dönersin.');
       startMatchmakingCountdown();
       setFriendStatus('Gerçek oyuncular aranıyor…');
       fb.listWaitingMatches().then(rows => {
