@@ -3414,6 +3414,14 @@
       { tier: 'usta', need: 75, label: 'Usta' }
     ];
     const MAGNET_XP = 50;
+    let lastCelebrationConfettiAt = 0;
+    function fireCelebrationConfetti(particleCount, spread, originY) {
+      if (typeof confetti !== 'function') return;
+      const now = Date.now();
+      if (now - lastCelebrationConfettiAt < 900) return;
+      lastCelebrationConfettiAt = now;
+      confetti({ particleCount, spread, origin: { y: originY } });
+    }
     function awardFridgeMagnet(record) {
       if (!Array.isArray(CengoraProfile.data.magnetAwards)) CengoraProfile.data.magnetAwards = [];
       const list = CengoraProfile.data.magnetAwards;
@@ -3423,7 +3431,7 @@
       CengoraProfile.addXp(MAGNET_XP);
       showToast(`Yeni magnet kazandın! ${record.label} — +${MAGNET_XP} XP`);
       playSound('win');
-      if (typeof confetti === 'function') confetti({ particleCount: 45, spread: 60, origin: { y: 0.55 } });
+      fireCelebrationConfetti(45, 60, 0.55);
       return true;
     }
     function checkMagnetAwards(category) {
@@ -3466,7 +3474,7 @@
       applyScoreDelta('player', DAILY_TARGET_BONUS, { breakdown: `Günün hedefi bonusu +${DAILY_TARGET_BONUS}`, popLabel: 'Günün hedefi' });
       showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet +${DAILY_MAGNET_XP} XP ve ilk tamamlama bonusu +${DAILY_TARGET_BONUS} puan`);
       playSound('win');
-      if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
+      fireCelebrationConfetti(60, 65, 0.6);
       updateDailyCard();
     }
     function updateDailyCard() {
@@ -7240,7 +7248,9 @@
       });
 
       playSound('win');
-      confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+      if (matchResult === 'win' && typeof confetti === 'function') {
+        confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+      }
 
       const resultText = matchResult === 'win'
         ? `🏆 Tebrikler! Kazandın (${playerScore} - ${aiScore})`
@@ -8391,7 +8401,9 @@
         document.getElementById('clue-label').textContent = resultText;
         document.getElementById('clue-direction').textContent = 'BİTTİ';
         document.getElementById('clue-len').textContent = 'Bitti';
-        confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+        if (playerScore > aiScore && typeof confetti === 'function') {
+          confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+        }
         showGameOver(resultText);
       }
     }
