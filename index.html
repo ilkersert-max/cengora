@@ -264,41 +264,47 @@
     /* Aktif Soru Şeridi: sağ/sol gezinme + tam soru */
     #active-clue-banner {
       flex: 0 0 auto;
-      min-height: 58px;
       background: linear-gradient(90deg, #1b3269 0%, #24428a 50%, #1b3269 100%);
       border: 1.5px solid rgba(245, 184, 28, 0.6);
       border-radius: 12px;
-      padding: 5px 6px;
+      padding: 5px 6px 6px;
       display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      grid-template-rows: auto 44px;
       align-items: center;
-      gap: 6px;
+      column-gap: 6px;
+      row-gap: 2px;
       font-size: 0.85rem;
       font-weight: 800;
       color: #fff;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
     }
+    .clue-top {
+      grid-column: 1 / -1;
+      min-width: 0;
+      display: flex; align-items: center; justify-content: flex-start;
+    }
     .clue-nav-btn {
-      width: 44px; height: 48px; border-radius: 10px;
+      width: 44px; height: 44px; border-radius: 10px;
       border: 1px solid rgba(255,255,255,.18);
       background: rgba(255,255,255,.08); color: #ffe082;
       font-size: 1.55rem; line-height: 1; cursor: pointer;
     }
     .clue-nav-btn:disabled { opacity: .35; cursor: default; }
     .clue-main {
-      min-width: 0; min-height: 48px; padding: 2px 4px;
+      min-width: 0; min-height: 44px; padding: 2px 4px;
       border: 0; background: transparent; color: inherit;
-      display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-      gap: 1px; text-align: left; cursor: pointer; font: inherit;
+      display: flex; align-items: center;
+      text-align: left; cursor: pointer; font: inherit;
     }
     #clue-direction {
-      font-size: .62rem; letter-spacing: .06em; color: #ffd54d; font-weight: 800;
-      white-space: nowrap;
+      font-size: .68rem; letter-spacing: .05em; color: #ffd54d; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .clue-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:0; }
     #clue-label {
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden; overflow-wrap: anywhere; line-height: 1.15;
+      display: block;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 1.15;
     }
 
     #theme-badge {
@@ -2578,16 +2584,15 @@
 
     <!-- Aktif Soru Bandı -->
     <div id="active-clue-banner">
+      <div class="clue-top">
+        <span id="clue-direction">SORU SEÇ</span>
+        <span id="clue-len" style="display:none">Kelime seç</span>
+      </div>
       <button type="button" id="clue-prev-btn" class="clue-nav-btn" onclick="selectAdjacentWord(-1)" aria-label="Önceki soru">‹</button>
       <button type="button" id="clue-main-btn" class="clue-main" onclick="openClueSheet()" aria-label="Sorunun tamamını göster">
-        <span id="clue-direction">SORU SEÇ</span>
         <span id="clue-label">Taşı sürükleyip istediğiniz kareye bırakın</span>
       </button>
       <button type="button" id="clue-next-btn" class="clue-nav-btn" onclick="selectAdjacentWord(1)" aria-label="Sonraki soru">›</button>
-      <span class="clue-side">
-        <span id="clue-len">Kelime seç</span>
-        <button type="button" id="cross-open-btn" style="display:none" onclick="toggleCrossPanel()" title="Ortak harfteki iki soruyu göster">┼ Ortak</button>
-      </span>
     </div>
 
     <!-- Tam Dolu Sıfır Boşluklu Dinamik Grid -->
@@ -5933,12 +5938,10 @@
           c.el.removeAttribute('aria-selected');
         }
       });
-      const crossBtn = document.getElementById('cross-open-btn');
       const prevBtn = document.getElementById('clue-prev-btn');
       const nextBtn = document.getElementById('clue-next-btn');
       const mainBtn = document.getElementById('clue-main-btn');
       if (!activeWord || activeWord.solved) {
-        if (crossBtn) crossBtn.style.display = 'none';
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
         if (mainBtn) mainBtn.disabled = true;
@@ -5957,25 +5960,19 @@
       if (activeClueCell && activeClueCell.el) activeClueCell.el.classList.add('active-clue');
 
       const clueText = activeWord.clue.text || activeWord.clue.altText || 'Görsel İpucu';
-      const playableCountEarly = getPlayableIndices(activeWord).length;
-      const dirEl = document.getElementById('clue-direction');
-      if (dirEl) dirEl.textContent = `${clueDirectionLabel(activeWord)} · ${playableCountEarly} HARF`;
-      document.getElementById('clue-label').textContent = clueText;
-      const isCross = !!(crossBtn && activeCell && activeCell.words && activeCell.words.length >= 2);
-      if (crossBtn) {
-        crossBtn.style.display = isCross ? '' : 'none';
-        if (isCross) crossBtn.title = activeCell.words.map(w =>
-          `${w.direction === 'across' ? '→' : '↓'} ${clueTextOf(w)}`).join(' | ');
-      }
-      const crossIndex = isCross ? Math.max(0, wordIndexAtCell(activeWord, activeCell)) + 1 : 0;
       const playableCount = getPlayableIndices(activeWord).length;
-      const lenText = isCross
-        ? `${playableCount} harf • ${crossIndex}. ortak`
-        : `${playableCount} harf`;
+      const isCross = !!(activeCell && activeCell.words && activeCell.words.length >= 2);
+      const crossIndex = isCross ? Math.max(0, wordIndexAtCell(activeWord, activeCell)) + 1 : 0;
       const isDailyTargetWord = FEATURE_DAILY_TARGET && dailyTarget && !dailyTargetFoundToday()
         && trUpper(activeWord.answer) === dailyTarget.answer;
-      document.getElementById('clue-len').textContent = isDailyTargetWord
-        ? `🎯 Hedef: ${dailyTarget.answer}` : lenText;
+      const headerText = isDailyTargetWord
+        ? `🎯 HEDEF: ${dailyTarget.answer}`
+        : `${clueDirectionLabel(activeWord)} · ${playableCount} HARF${isCross ? ` · ${crossIndex}. ORTAK` : ''}`;
+      const dirEl = document.getElementById('clue-direction');
+      if (dirEl) dirEl.textContent = headerText;
+      const lenEl = document.getElementById('clue-len');
+      if (lenEl) lenEl.textContent = headerText;
+      document.getElementById('clue-label').textContent = clueText;
 
       for (const p of getPlayableCells(activeWord)) {
         const t = cellMap[`${p.r},${p.c}`];
@@ -6754,6 +6751,7 @@
           ? `İki taraf da hamle yapamadı, berabere (${playerScore} - ${aiScore})`
           : `İki taraf da hamle yapamadı. Rakip önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
+      document.getElementById('clue-direction').textContent = 'BİTTİ';
       document.getElementById('clue-len').textContent = 'Bitti';
       finishedResultText = resultText;
       submitLeaderboardScore({
@@ -6811,6 +6809,7 @@
           ? `${finisherText}; berabere (${playerScore} - ${aiScore})`
           : `${finisherText}. Rakip önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
+      document.getElementById('clue-direction').textContent = 'BİTTİ';
       document.getElementById('clue-len').textContent = 'Bitti';
       finishedResultText = resultText;
       submitLeaderboardScore({
@@ -7032,6 +7031,7 @@
           ? `Berabere (${playerScore} - ${aiScore})`
           : `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
+      document.getElementById('clue-direction').textContent = 'BİTTİ';
       document.getElementById('clue-len').textContent = 'Bitti';
       finishedResultText = resultText;
       renderRack();
@@ -8106,6 +8106,7 @@
             ? `Maç Bitti! Rakip Önde (${playerScore} - ${aiScore})`
             : `Berabere (${playerScore} - ${aiScore})`;
         document.getElementById('clue-label').textContent = resultText;
+        document.getElementById('clue-direction').textContent = 'BİTTİ';
         document.getElementById('clue-len').textContent = 'Bitti';
         confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
         showGameOver(resultText);
