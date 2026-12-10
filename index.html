@@ -266,15 +266,15 @@
       flex: 0 0 auto;
       background: linear-gradient(90deg, #1b3269 0%, #24428a 50%, #1b3269 100%);
       border: 1.5px solid rgba(245, 184, 28, 0.6);
-      border-radius: 12px;
-      padding: 5px 6px 6px;
+      border-radius: 10px;
+      padding: 3px 6px 4px;
       display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) 44px;
-      grid-template-rows: auto 44px;
+      grid-template-columns: 40px minmax(0, 1fr) 40px;
+      grid-template-rows: auto 34px;
       align-items: center;
-      column-gap: 6px;
-      row-gap: 2px;
-      font-size: 0.85rem;
+      column-gap: 5px;
+      row-gap: 1px;
+      font-size: 0.8rem;
       font-weight: 800;
       color: #fff;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
@@ -285,26 +285,27 @@
       display: flex; align-items: center; justify-content: flex-start;
     }
     .clue-nav-btn {
-      width: 44px; height: 44px; border-radius: 10px;
+      width: 40px; height: 34px; border-radius: 9px;
       border: 1px solid rgba(255,255,255,.18);
       background: rgba(255,255,255,.08); color: #ffe082;
-      font-size: 1.55rem; line-height: 1; cursor: pointer;
+      font-size: 1.3rem; line-height: 1; cursor: pointer;
     }
     .clue-nav-btn:disabled { opacity: .35; cursor: default; }
     .clue-main {
-      min-width: 0; min-height: 44px; padding: 2px 4px;
+      min-width: 0; min-height: 34px; padding: 1px 3px;
       border: 0; background: transparent; color: inherit;
       display: flex; align-items: center;
       text-align: left; cursor: pointer; font: inherit;
     }
     #clue-direction {
-      font-size: .68rem; letter-spacing: .05em; color: #ffd54d; font-weight: 800;
+      font-size: .6rem; letter-spacing: .04em; color: #ffd54d; font-weight: 800;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     #clue-label {
       display: block;
+      font-size: .8rem;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      line-height: 1.15;
+      line-height: 1.1;
     }
 
     #theme-badge {
@@ -1168,6 +1169,14 @@
     .clue-sheet-meta { margin-top:8px; color: var(--mute); font-size:.82rem; font-weight:700; }
     .clue-sheet-cross { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
     .clue-sheet-cross .cross-row { width:100%; }
+    .matchmaking-card { width: min(92vw, 340px); text-align:center; }
+    .matchmaking-spinner {
+      width: 44px; height: 44px; margin: 4px auto 12px; border-radius: 50%;
+      border: 5px solid rgba(255,255,255,.18); border-top-color: #ffc93c;
+      animation: matchSpin .8s linear infinite;
+    }
+    @keyframes matchSpin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .matchmaking-spinner { animation: none; } }
 
     /* Joker hapları: Taktikler & Jokerler (tek satır, ince) */
     .joker-bar {
@@ -2563,7 +2572,7 @@
       <div class="brand-center">
         <div class="brand-logo">ÇENGORA</div>
         <div class="mini-controls">
-          <span class="top-bag-count" title="Torbada kalan harf sayısı">Torba: <b id="bag-count">0</b></span>
+          <span class="top-bag-count" title="Kalan harf sayısı">Harf: <b id="bag-count">0</b></span>
           <button class="mini-btn home-icon-btn" onclick="askExitGame()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
             <i data-lucide="home" style="width:11px;height:11px;"></i>
           </button>
@@ -2918,6 +2927,18 @@
       </div>
 
       <div class="profile-row"><button class="btn" onclick="closeFriendModal()">Kapat</button></div>
+    </div>
+  </div>
+
+  <!-- Otomatik eşleşme: sade arama katmanı -->
+  <div class="modal-backdrop" id="matchmaking-modal" onclick="cancelAutoMatch()">
+    <div class="modal-card matchmaking-card" onclick="event.stopPropagation()" role="dialog" aria-label="Rakip aranıyor">
+      <div class="matchmaking-spinner" aria-hidden="true"></div>
+      <h3 class="modal-title" id="matchmaking-title">Rakip aranıyor…</h3>
+      <div class="lb-empty" id="matchmaking-text">Bulunamazsa botla oyun açılacak.</div>
+      <div class="trade-actions" style="margin-top:12px;">
+        <button type="button" class="btn" onclick="cancelAutoMatch()">İptal</button>
+      </div>
     </div>
   </div>
 
@@ -5332,7 +5353,7 @@
       if (pill) pill.classList.toggle('is-empty', remaining === 0);
       if (remaining === 0 && !bagEmptyNotified && !gameOver && currentPuzzle) {
         bagEmptyNotified = true;
-        showToast('Torba bitti! Tahtadaki harflerle devam ediliyor.');
+        showToast('Harfler bitti! Tahtadaki harflerle devam ediliyor.');
       }
     }
 
@@ -7055,7 +7076,10 @@
     }
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeClueSheet(); closeCrossPanel(); closeFriendModal(); closeGameOver(); return; }
+      if (e.key === 'Escape') {
+        if (document.getElementById('matchmaking-modal')?.classList.contains('open')) { cancelAutoMatch(); return; }
+        closeClueSheet(); closeCrossPanel(); closeFriendModal(); closeGameOver(); return;
+      }
       // Davet kodu/input odaktayken harf ve Enter kısayolları oyuna gitmesin.
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -7406,13 +7430,27 @@
 
     let autoMatchTimer = null;
     let autoMatchRoomCode = null;
+    let autoMatchCancelled = false;
     function setAutoCancelVisible(visible) {
       const btn = document.getElementById('friend-auto-cancel');
       if (btn) btn.style.display = visible ? '' : 'none';
     }
+    function hideMatchmaking() {
+      document.getElementById('matchmaking-modal')?.classList.remove('open');
+    }
+    function showMatchmaking(text) {
+      const modal = document.getElementById('matchmaking-modal');
+      if (!modal) return;
+      if (text) {
+        const textEl = document.getElementById('matchmaking-text');
+        if (textEl) textEl.textContent = text;
+      }
+      modal.classList.add('open');
+    }
     function stopAutoMatchTimer() {
       if (autoMatchTimer) { clearTimeout(autoMatchTimer); autoMatchTimer = null; }
       setAutoCancelVisible(false);
+      hideMatchmaking();
     }
 
     function closeFriendModal() {
@@ -7449,7 +7487,18 @@
     }
 
     function cancelAutoMatch() {
-      botFallback('Rakip arama iptal edildi; bot ile oyun açılıyor.');
+      const modal = document.getElementById('matchmaking-modal');
+      const wasSearching = !!autoMatchTimer || !!autoMatchRoomCode
+        || !!(modal && modal.classList.contains('open'));
+      autoMatchCancelled = true;
+      stopAutoMatchTimer();
+      if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+      autoMatchRoomCode = null;
+      if (friendMatchCode && gameMode === 'friend') {
+        clearFriendSessionStorage();
+        friendMatchCode = null;
+      }
+      if (wasSearching) showToast('Rakip arama iptal edildi.');
     }
 
     function isFreshWaitingRoom(row) {
@@ -7458,8 +7507,9 @@
     }
 
     function createAutoWaitingRoom() {
+      if (autoMatchCancelled) return Promise.resolve();
       stopAutoMatchTimer();
-      setAutoCancelVisible(true);
+      showMatchmaking('Rakip aranıyor… Bulunamazsa botla oyun açılacak.');
       setFriendStatus('Rakip aranıyor…');
       gameMode = 'friend';
       friendSeat = 'host';
@@ -7469,6 +7519,7 @@
         return Promise.resolve();
       }
       return CengoraMatch.create(friendSnapshot()).then(code => {
+        if (autoMatchCancelled) return;
         friendMatchCode = code;
         autoMatchRoomCode = code;
         friendLastVersion = 0;
@@ -7494,11 +7545,12 @@
         botFallback('Gerçek oyuncu bulunamadı; uyarı: bot ile oyun açılıyor.');
         return;
       }
-      openFriendModal();
-      switchFriendTab('auto');
-      setAutoCancelVisible(true);
+      closeFriendModal();
+      autoMatchCancelled = false;
+      showMatchmaking('Gerçek oyuncular aranıyor…');
       setFriendStatus('Gerçek oyuncular aranıyor…');
       fb.listWaitingMatches().then(rows => {
+        if (autoMatchCancelled) return;
         const match = (rows || []).find(r => r.code && r.hostUid !== uid && isFreshWaitingRoom(r));
         if (!match) return createAutoWaitingRoom();
         stopAutoMatchTimer();
