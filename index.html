@@ -264,17 +264,16 @@
     /* Aktif Soru Şeridi: sağ/sol gezinme + tam soru */
     #active-clue-banner {
       flex: 0 0 auto;
-      width: min(94%, 390px);
-      margin-inline: auto;
+      width: 100%;
       background: linear-gradient(90deg, #1b3269 0%, #24428a 50%, #1b3269 100%);
       border: 1.5px solid rgba(245, 184, 28, 0.6);
       border-radius: 10px;
-      padding: 2px 5px 3px;
+      padding: 2px 6px;
       display: grid;
-      grid-template-columns: 36px minmax(0, 1fr) 36px;
-      grid-template-rows: auto 30px;
+      grid-template-columns: 38px minmax(0, 1fr) 38px;
+      grid-template-rows: auto 24px;
       align-items: center;
-      column-gap: 4px;
+      column-gap: 5px;
       row-gap: 1px;
       font-size: 0.76rem;
       font-weight: 800;
@@ -287,27 +286,28 @@
       display: flex; align-items: center; justify-content: flex-start;
     }
     .clue-nav-btn {
-      width: 36px; height: 30px; border-radius: 8px;
+      width: 38px; height: 24px; border-radius: 8px;
       border: 1px solid rgba(255,255,255,.18);
       background: rgba(255,255,255,.08); color: #ffe082;
-      font-size: 1.15rem; line-height: 1; cursor: pointer;
+      font-size: 1.05rem; line-height: 1; cursor: pointer;
     }
     .clue-nav-btn:disabled { opacity: .35; cursor: default; }
     .clue-main {
-      min-width: 0; min-height: 30px; padding: 1px 2px;
+      min-width: 0; min-height: 24px; padding: 0 2px;
       border: 0; background: transparent; color: inherit;
       display: flex; align-items: center;
       text-align: left; cursor: pointer; font: inherit;
     }
     #clue-direction {
-      font-size: .56rem; letter-spacing: .03em; color: #ffd54d; font-weight: 800;
+      font-size: .54rem; letter-spacing: .03em; color: #ffd54d; font-weight: 800;
+      line-height: 1.1;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     #clue-label {
       display: block;
-      font-size: .75rem;
+      font-size: .74rem;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      line-height: 1.05;
+      line-height: 1;
     }
 
     #theme-badge {
