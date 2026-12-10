@@ -363,6 +363,26 @@
       border: 2px solid rgba(20,32,79,.85); background: #ffc93c; color: #14204f;
       font-size: 1.05rem; font-weight: 900; box-shadow: 0 3px 8px rgba(0,0,0,.35);
     }
+    .pinch-hint {
+      position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+      z-index: 7; pointer-events: none;
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(20,32,79,.9); border: 1.5px solid rgba(255,201,60,.85);
+      color: #ffe082; font-size: .72rem; font-weight: 800; white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0,0,0,.4);
+    }
+    .pinch-hint-arrows {
+      display: inline-block; color: #ffc93c; font-size: 1rem; line-height: 1;
+      animation: pinchHintPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pinchHintPulse {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(1.45); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pinch-hint-arrows { animation: none; }
+    }
 
     #grid-wrapper {
       position: relative;
@@ -1466,6 +1486,7 @@
 
     .score-float {
       position: absolute;
+      display: flex; flex-direction: column; align-items: center; gap: 1px;
       font-family: 'Fredoka', sans-serif;
       font-size: clamp(1rem, 4.5vw, 1.4rem);
       font-weight: 800;
@@ -1475,6 +1496,11 @@
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
       will-change: transform, opacity;
       /* Hareket Web Animations API ile sürülür; süre ve iptal JS'te yönetilir. */
+    }
+    .score-float-label {
+      font-family: var(--body-font);
+      font-size: .62rem; font-weight: 800; line-height: 1.1;
+      color: #fff; opacity: .95;
     }
 
     .score-float.negative { color: #ff9a9a; }
@@ -2621,6 +2647,9 @@
     <!-- Tam Dolu Sıfır Boşluklu Dinamik Grid -->
     <div class="board-stage">
       <button type="button" id="board-reset-view" class="board-reset-view" onclick="resetBoardView()" aria-label="Yakınlaştırmayı sıfırla" style="display:none">⤾</button>
+      <div id="pinch-hint" class="pinch-hint" style="display:none" aria-hidden="true">
+        <span class="pinch-hint-arrows">↔</span><span>İki parmakla büyüt</span>
+      </div>
       <div id="grid-wrapper">
         <div id="grid-container" role="grid" aria-label="Bulmaca ızgarası"></div>
         <svg id="arrow-overlay" aria-hidden="true"></svg>
@@ -2858,12 +2887,13 @@
     <div class="modal-card howto-card" onclick="event.stopPropagation()">
       <h3 class="modal-title">Nasıl Oynanır?</h3>
       <div class="howto-steps">
-        <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Kare seç, harfi koy.</b><br>Alttaki raftan bir harfe dokun ya da sürükle, sonra tahtada istediğin boş kareye bırak. Yanlış koyduğunu aynı kareye dokunarak geri alabilirsin.</p></div>
-        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla.</b><br>Doğru harf anında A puanı verir (harf × H × kelime etkisi). Kelime tamamlanınca ayrıca B puanı (toplam × K) gelir. Yanlış taşlar rafa döner ve harf puanı kadar düşürür.</p></div>
-        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonusları yakala.</b><br>H2/H3 harf puanını, K2/K3 kelime puanını çarpar. Raftaki 5 taşın tamamını aynı hamlede doğru koyarsan +30 Raf Bonusu alırsın. Taşların tamamen biterse oyun biter; rakibin elindeki taşların puanı sana ödül yazılır.</p></div>
-        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>Takılırsan:</b> Taşın var ama işe yaramıyorsa “Pas Geç” belirir. İpucu bir harfi açar; Yenile (2 hak) rafı değiştirir ve sırayı rakibe verir; Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir.</p></div>
-        <div class="howto-step"><i data-lucide="zap"></i><p><b>Jokerler:</b> Harf Tara (-20) raftaki uygun harfleri parlatır, Altın Joker boş kareye doğru harfi koyar, Kelime Aç kelimeyi tamamlar, 2× Tur puanı ikiye katlar, Hata Kalkanı cezayı siler. Butona basınca açıklaması çıkar.</p></div>
-        <div class="howto-step"><i data-lucide="users"></i><p><b>Arkadaşla ve günlük:</b> Davet koduyla arkadaşınla oyna; Günün Bulmacası herkes için aynıdır, günde bir kez oynanır, hedefi tamamlayınca magnet kazanırsın.</p></div>
+        <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Taş koy.</b><br>Raftan bir harfe dokun ya da sürükle, boş kareye bırak. Yanlış koyduğunu aynı kareye dokunarak geri alabilirsin.</p></div>
+        <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla ve puanla.</b><br>Doğru harf anında A puanı verir. Kelime tamamlanınca B puanı ayrıca gelir. H2/H3 harfi, K2/K3 kelimeyi çarpar. Yanlış taş ceza yazar ve rafa döner.</p></div>
+        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonuslar ve soru bandı.</b><br>5 taşın tamamını aynı hamlede doğru koyarsan +30 Raf Bonusu alırsın. Soru bandındaki ‹ › oklarıyla soru değiştir; ortaya dokununca sorunun tamamını gör. Ortak harfte iki soru birlikte açılır.</p></div>
+        <div class="howto-step"><i data-lucide="move-horizontal"></i><p><b>4. Büyüt.</b><br>Tahtaya iki parmakla pinch yaparak büyütüp kaydırabilirsin. Çift dokunma görünümü sıfırlar.</p></div>
+        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>5. Takılırsan ve bitiş.</b><br>Taşın var ama işe yaramıyorsa Pas Geç belirir. Taşların tamamen biterse oyun biter; rakibin elinde kalan taşların puanı bitiren oyuncuya yazılır ve balonda gösterilir. İpucu bir harfi açar.</p></div>
+        <div class="howto-step"><i data-lucide="zap"></i><p><b>6. Jokerler ve takas.</b><br>Yenile (2 hak) rafı değiştirir. Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir. Harf Tara (-20), Altın Joker, Kelime Aç, 2× Tur ve Hata Kalkanı maçta birer kezdir; ilk kullanımda açıklaması çıkar.</p></div>
+        <div class="howto-step"><i data-lucide="users"></i><p><b>7. Modlar.</b><br>HEMEN OYNA gerçek rakibi arar; 20 sn geri sayımda Vazgeçebilirsin, bulunamazsa botla başlarsın. Arkadaşla Oyna davet kodu/isimle davettir. Günün Bulmacası herkes için aynıdır ve günde bir kez oynanır.</p></div>
       </div>
       <button class="btn primary" type="button" onclick="closeHowTo()">Anladım, Başlayalım</button>
     </div>
@@ -3424,7 +3454,7 @@
       list.unshift({ date: dailyKey(), answer: dailyTarget.answer, len: dailyTarget.length });
       CengoraProfile.data.magnets = list.slice(0, 366);
       CengoraProfile.addXp(DAILY_MAGNET_XP);
-      applyScoreDelta('player', DAILY_TARGET_BONUS, { breakdown: `Günün hedefi bonusu +${DAILY_TARGET_BONUS}` });
+      applyScoreDelta('player', DAILY_TARGET_BONUS, { breakdown: `Günün hedefi bonusu +${DAILY_TARGET_BONUS}`, popLabel: 'Günün hedefi' });
       showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet +${DAILY_MAGNET_XP} XP ve ilk tamamlama bonusu +${DAILY_TARGET_BONUS} puan`);
       playSound('win');
       if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
@@ -5015,6 +5045,26 @@
        kısıtlıyken aspect-ratio tek başına taşmayı engellemez. Mobil
        görünümde yatay taşma, tarayıcının sayfayı küçültüp büyütmesine
        yol açar; ölçü burada açıkça hesaplanır. */
+    let pinchHintTimer = null;
+    function hidePinchHint(markSeen = false) {
+      const el = document.getElementById('pinch-hint');
+      if (el) el.style.display = 'none';
+      if (pinchHintTimer) { clearTimeout(pinchHintTimer); pinchHintTimer = null; }
+      if (markSeen) {
+        try { localStorage.setItem('cengora_seen_pinch_hint_v1', '1'); } catch (_) {}
+      }
+    }
+    function maybeShowPinchHint() {
+      let seen = false;
+      try { seen = localStorage.getItem('cengora_seen_pinch_hint_v1') === '1'; } catch (_) { seen = true; }
+      if (seen) return;
+      const el = document.getElementById('pinch-hint');
+      if (!el) return;
+      el.style.display = '';
+      if (pinchHintTimer) clearTimeout(pinchHintTimer);
+      pinchHintTimer = setTimeout(() => hidePinchHint(false), 2800);
+    }
+
     const boardView = { scale: 1, x: 0, y: 0 };
     const boardPointers = new Map();
     let boardPinch = null;
@@ -5022,6 +5072,7 @@
       const wrapper = document.getElementById('grid-wrapper');
       if (!wrapper) return;
       wrapper.style.transform = `translate(${boardView.x}px, ${boardView.y}px) scale(${boardView.scale})`;
+      if (boardView.scale > 1.02) hidePinchHint(true);
       const btn = document.getElementById('board-reset-view');
       if (btn) btn.style.display = boardView.scale > 1.02 ? '' : 'none';
     }
@@ -6145,18 +6196,19 @@
       if (live) live.textContent = String(breakdown);
     }
 
-    function renderScoreFloat(actor, delta) {
+    function renderScoreFloat(actor, entry) {
       const scoreEl = document.getElementById(actor === 'ai' ? 'ai-score' : 'player-score');
       if (!scoreEl) return;
       const box = scoreEl.getBoundingClientRect();
       if (!box.width && !box.height) return;
 
+      const delta = typeof entry === 'number' ? entry : Number(entry && entry.delta) || 0;
+      const labels = entry && Array.isArray(entry.labels) ? entry.labels : [];
       const layer = ensureScoreLayer();
-      // Tek balon kuralı: eski balon iptal edilir, tutarı yeni delta'ya eklenir.
+      // Tek balon kuralı: eski balon yeni hamleyle değiştirilir; ayrı turların tutarları karışmaz.
       const old = layer.querySelector(actor === 'ai' ? '.score-float.ai' : '.score-float:not(.ai)');
-      let amount = delta;
+      const amount = delta;
       if (old) {
-        amount += Number(old.dataset.amount || 0) || 0;
         const timer = scoreFloatTimers.get(old);
         if (timer) clearTimeout(timer);
         if (old.getAnimations) old.getAnimations().forEach(a => a.cancel());
@@ -6169,7 +6221,15 @@
       const pop = document.createElement('div');
       pop.className = 'score-float' + (actor === 'ai' ? ' ai' : '') + (amount < 0 ? ' negative' : '');
       pop.dataset.amount = String(amount);
-      pop.textContent = (amount > 0 ? '+' : '−') + Math.abs(amount);
+      const amountEl = document.createElement('span');
+      amountEl.textContent = (amount > 0 ? '+' : '−') + Math.abs(amount);
+      pop.appendChild(amountEl);
+      if (labels.length) {
+        const labelEl = document.createElement('span');
+        labelEl.className = 'score-float-label';
+        labelEl.textContent = labels.join(' • ');
+        pop.appendChild(labelEl);
+      }
       layer.appendChild(pop);
 
       const w = pop.offsetWidth || 44;
@@ -6206,15 +6266,20 @@
 
     function flushScoreFloats() {
       scoreFlushScheduled = false;
-      pendingScoreDeltas.forEach((delta, actor) => {
-        if (delta !== 0) renderScoreFloat(actor, delta);
+      pendingScoreDeltas.forEach((entry, actor) => {
+        if (entry && entry.delta !== 0) renderScoreFloat(actor, entry);
       });
       pendingScoreDeltas.clear();
     }
 
     function showBoardScorePop(actor, delta, options = {}) {
       if (!Number.isFinite(delta) || delta === 0) return;
-      pendingScoreDeltas.set(actor, (pendingScoreDeltas.get(actor) || 0) + delta);
+      const entry = pendingScoreDeltas.get(actor) || { delta: 0, labels: [] };
+      entry.delta += delta;
+      if (options.popLabel && !entry.labels.includes(options.popLabel)) {
+        entry.labels.push(options.popLabel);
+      }
+      pendingScoreDeltas.set(actor, entry);
       if (!scoreFlushScheduled) {
         scoreFlushScheduled = true;
         queueMicrotask(flushScoreFloats);
@@ -6297,6 +6362,7 @@
       if (activeDoubleCard) finalTotal *= 2;
       applyScoreDelta('player', finalTotal, {
         bingo: result.rackBonus > 0,
+        popLabel: result.rackBonus > 0 ? 'Raf bonusu' : undefined,
         breakdown: scoreBreakdown(result) + (activeDoubleCard ? ' • 2× Tur Kartı' : '') + (activeShield && ceza < 0 ? ' • Hata Kalkanı' : ''),
         cell: placedCells[placedCells.length - 1]
       });
@@ -6410,7 +6476,7 @@
         showToast(`${w.answer} için raftaki harfler yetmiyor.`);
         return;
       }
-      applyScoreDelta('player', -20, { breakdown: 'Harf Tarayıcı -20' });
+      applyScoreDelta('player', -20, { breakdown: 'Harf Tarayıcı -20', popLabel: 'Harf Tara' });
       renderRack();
       playSound('place');
       showToast(`Harf Tarayıcı: ${scanHitTileIds.size} taş parlıyor (-20 puan).`);
@@ -6841,19 +6907,25 @@
       if (gameOver || !finisher) return false;
       const opponentTiles = finisher === 'player' ? aiRackTiles : rackTiles;
       const award = rackLeftoverPoints(opponentTiles);
+      const leftoverCount = unusedRackCount(opponentTiles);
       consecutiveNoMovePasses = 0;
       gameOver = true;
       if (isDailyGame) markDailyFinished();
       if (award > 0) {
-        applyScoreDelta(finisher, award, { breakdown: `Rakip kalan taşları +${award}` });
+        applyScoreDelta(finisher, award, {
+          breakdown: `Rakip kalan taşları +${award}`,
+          popLabel: 'Kalan taşlar'
+        });
       }
       const matchResult = playerScore > aiScore ? 'win' : playerScore < aiScore ? 'loss' : 'draw';
-      const finisherText = finisher === 'player' ? 'Taşların bitti' : 'Rakibin taşları bitti';
+      const transferText = finisher === 'player'
+        ? `Rakibin kalan ${leftoverCount} taşının ${award} puanı sana yazıldı`
+        : `Elinde kalan ${leftoverCount} taşın ${award} puanı rakibe yazıldı`;
       const resultText = matchResult === 'win'
-        ? `🏆 ${finisherText}! Rakip taşları +${award} (${playerScore} - ${aiScore})`
+        ? `🏆 ${transferText} (${playerScore} - ${aiScore})`
         : matchResult === 'draw'
-          ? `${finisherText}; berabere (${playerScore} - ${aiScore})`
-          : `${finisherText}. Rakip önde (${playerScore} - ${aiScore})`;
+          ? `${transferText}; berabere (${playerScore} - ${aiScore})`
+          : `${transferText}. Rakip önde (${playerScore} - ${aiScore})`;
       document.getElementById('clue-label').textContent = resultText;
       document.getElementById('clue-direction').textContent = 'BİTTİ';
       document.getElementById('clue-len').textContent = 'Bitti';
@@ -7007,6 +7079,7 @@
           markWordsSolved(aiResult.completedWords.map(x => x.word), 'ai');
           applyScoreDelta('ai', aiResult.total, {
             bingo: aiResult.rackBonus > 0,
+            popLabel: aiResult.rackBonus > 0 ? 'Raf bonusu' : undefined,
             breakdown: scoreBreakdown(aiResult),
             cell: chosen[chosen.length - 1]
           });
@@ -7177,6 +7250,7 @@
       document.getElementById('home-screen').classList.remove('active');
       document.getElementById('game-screen').classList.add('active');
       renderArrows();
+      maybeShowPinchHint();
       lucide.createIcons();
     }
 
