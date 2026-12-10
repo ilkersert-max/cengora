@@ -264,17 +264,19 @@
     /* Aktif Soru Şeridi: sağ/sol gezinme + tam soru */
     #active-clue-banner {
       flex: 0 0 auto;
+      width: min(94%, 390px);
+      margin-inline: auto;
       background: linear-gradient(90deg, #1b3269 0%, #24428a 50%, #1b3269 100%);
       border: 1.5px solid rgba(245, 184, 28, 0.6);
       border-radius: 10px;
-      padding: 3px 6px 4px;
+      padding: 2px 5px 3px;
       display: grid;
-      grid-template-columns: 40px minmax(0, 1fr) 40px;
-      grid-template-rows: auto 34px;
+      grid-template-columns: 36px minmax(0, 1fr) 36px;
+      grid-template-rows: auto 30px;
       align-items: center;
-      column-gap: 5px;
+      column-gap: 4px;
       row-gap: 1px;
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       font-weight: 800;
       color: #fff;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
@@ -285,27 +287,27 @@
       display: flex; align-items: center; justify-content: flex-start;
     }
     .clue-nav-btn {
-      width: 40px; height: 34px; border-radius: 9px;
+      width: 36px; height: 30px; border-radius: 8px;
       border: 1px solid rgba(255,255,255,.18);
       background: rgba(255,255,255,.08); color: #ffe082;
-      font-size: 1.3rem; line-height: 1; cursor: pointer;
+      font-size: 1.15rem; line-height: 1; cursor: pointer;
     }
     .clue-nav-btn:disabled { opacity: .35; cursor: default; }
     .clue-main {
-      min-width: 0; min-height: 34px; padding: 1px 3px;
+      min-width: 0; min-height: 30px; padding: 1px 2px;
       border: 0; background: transparent; color: inherit;
       display: flex; align-items: center;
       text-align: left; cursor: pointer; font: inherit;
     }
     #clue-direction {
-      font-size: .6rem; letter-spacing: .04em; color: #ffd54d; font-weight: 800;
+      font-size: .56rem; letter-spacing: .03em; color: #ffd54d; font-weight: 800;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     #clue-label {
       display: block;
-      font-size: .8rem;
+      font-size: .75rem;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      line-height: 1.1;
+      line-height: 1.05;
     }
 
     #theme-badge {
@@ -1171,9 +1173,14 @@
     .clue-sheet-cross .cross-row { width:100%; }
     .matchmaking-card { width: min(92vw, 340px); text-align:center; }
     .matchmaking-spinner {
-      width: 44px; height: 44px; margin: 4px auto 12px; border-radius: 50%;
+      width: 44px; height: 44px; margin: 4px auto 10px; border-radius: 50%;
       border: 5px solid rgba(255,255,255,.18); border-top-color: #ffc93c;
       animation: matchSpin .8s linear infinite;
+    }
+    .matchmaking-count {
+      margin-top: 6px;
+      font: 800 1.7rem/1 var(--home-font); color: #ffc93c;
+      font-variant-numeric: tabular-nums;
     }
     @keyframes matchSpin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .matchmaking-spinner { animation: none; } }
@@ -2935,6 +2942,7 @@
     <div class="modal-card matchmaking-card" onclick="event.stopPropagation()" role="dialog" aria-label="Rakip aranıyor">
       <div class="matchmaking-spinner" aria-hidden="true"></div>
       <h3 class="modal-title" id="matchmaking-title">Rakip aranıyor…</h3>
+      <div class="matchmaking-count" id="matchmaking-count" aria-label="Kalan bekleme süresi">20 sn</div>
       <div class="lb-empty" id="matchmaking-text">Bulunamazsa botla oyun açılacak.</div>
       <div class="trade-actions" style="margin-top:12px;">
         <button type="button" class="btn" onclick="cancelAutoMatch()">İptal</button>
@@ -7428,12 +7436,31 @@
       if (el) el.textContent = text;
     }
 
+    const AUTO_MATCH_WAIT_MS = 20000;
     let autoMatchTimer = null;
+    let autoMatchCountdownTimer = null;
+    let autoMatchDeadline = 0;
     let autoMatchRoomCode = null;
     let autoMatchCancelled = false;
     function setAutoCancelVisible(visible) {
       const btn = document.getElementById('friend-auto-cancel');
       if (btn) btn.style.display = visible ? '' : 'none';
+    }
+    function updateMatchmakingCountdown() {
+      const el = document.getElementById('matchmaking-count');
+      if (!el) return;
+      const remaining = autoMatchDeadline
+        ? Math.max(0, Math.ceil((autoMatchDeadline - Date.now()) / 1000))
+        : Math.round(AUTO_MATCH_WAIT_MS / 1000);
+      el.textContent = `${remaining} sn`;
+    }
+    function startMatchmakingCountdown() {
+      if (autoMatchCountdownTimer) { clearInterval(autoMatchCountdownTimer); autoMatchCountdownTimer = null; }
+      if (!autoMatchDeadline || autoMatchDeadline < Date.now()) {
+        autoMatchDeadline = Date.now() + AUTO_MATCH_WAIT_MS;
+      }
+      updateMatchmakingCountdown();
+      autoMatchCountdownTimer = setInterval(updateMatchmakingCountdown, 250);
     }
     function hideMatchmaking() {
       document.getElementById('matchmaking-modal')?.classList.remove('open');
@@ -7445,10 +7472,13 @@
         const textEl = document.getElementById('matchmaking-text');
         if (textEl) textEl.textContent = text;
       }
+      updateMatchmakingCountdown();
       modal.classList.add('open');
     }
     function stopAutoMatchTimer() {
       if (autoMatchTimer) { clearTimeout(autoMatchTimer); autoMatchTimer = null; }
+      if (autoMatchCountdownTimer) { clearInterval(autoMatchCountdownTimer); autoMatchCountdownTimer = null; }
+      autoMatchDeadline = 0;
       setAutoCancelVisible(false);
       hideMatchmaking();
     }
@@ -7488,7 +7518,7 @@
 
     function cancelAutoMatch() {
       const modal = document.getElementById('matchmaking-modal');
-      const wasSearching = !!autoMatchTimer || !!autoMatchRoomCode
+      const wasSearching = !!autoMatchTimer || !!autoMatchCountdownTimer || !!autoMatchDeadline || !!autoMatchRoomCode
         || !!(modal && modal.classList.contains('open'));
       autoMatchCancelled = true;
       stopAutoMatchTimer();
@@ -7508,8 +7538,9 @@
 
     function createAutoWaitingRoom() {
       if (autoMatchCancelled) return Promise.resolve();
-      stopAutoMatchTimer();
+      if (autoMatchTimer) { clearTimeout(autoMatchTimer); autoMatchTimer = null; }
       showMatchmaking('Rakip aranıyor… Bulunamazsa botla oyun açılacak.');
+      startMatchmakingCountdown();
       setFriendStatus('Rakip aranıyor…');
       gameMode = 'friend';
       friendSeat = 'host';
@@ -7528,11 +7559,11 @@
         setFriendStatus('Rakip aranıyor… Bulunamazsa botla devam edilecek.');
         setInviteStatus('');
         showToast('Rakip aranıyor…');
+        const remainingMs = Math.max(1000, (autoMatchDeadline || (Date.now() + AUTO_MATCH_WAIT_MS)) - Date.now());
         autoMatchTimer = setTimeout(() => {
           autoMatchTimer = null;
-          setAutoCancelVisible(false);
           botFallback('Rakip bulunamadı; bot ile oyun açılıyor.');
-        }, 20000);
+        }, remainingMs);
       }).catch(() => {
         botFallback('Oda oluşturulamadı; bot ile oyun açılıyor.');
       });
@@ -7547,7 +7578,9 @@
       }
       closeFriendModal();
       autoMatchCancelled = false;
+      autoMatchDeadline = Date.now() + AUTO_MATCH_WAIT_MS;
       showMatchmaking('Gerçek oyuncular aranıyor…');
+      startMatchmakingCountdown();
       setFriendStatus('Gerçek oyuncular aranıyor…');
       fb.listWaitingMatches().then(rows => {
         if (autoMatchCancelled) return;
