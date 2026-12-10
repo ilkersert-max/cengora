@@ -2900,7 +2900,7 @@
         <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. Onayla ve puanla.</b><br>Doğru harf anında A puanı verir. Kelime tamamlanınca B puanı ayrıca gelir. H2/H3 harfi, K2/K3 kelimeyi çarpar. Yanlış taş ceza yazar ve rafa döner.</p></div>
         <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonuslar ve soru bandı.</b><br>Raftaki 5 taşın tamamını aynı hamlede doğru koyarsan +10 Raf Bonusu alırsın. Soru bandındaki ‹ › oklarıyla soru değiştir; ortaya dokununca sorunun tamamını gör. Ortak harfte iki soru birlikte açılır.</p></div>
         <div class="howto-step"><i data-lucide="move-horizontal"></i><p><b>4. Büyüt.</b><br>Tahtaya iki parmakla pinch yaparak büyütüp kaydırabilirsin. Çift dokunma görünümü sıfırlar.</p></div>
-        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>5. Takılırsan ve bitiş.</b><br>Taşın var ama işe yaramıyorsa Pas Geç belirir. Taşların tamamen biterse oyun biter; rakibin elinde kalan taşların puanı bitiren oyuncuya yazılır ve balonda gösterilir. İpucu bir harfi açar.</p></div>
+        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>5. Takılırsan ve bitiş.</b><br>Taşın var ama işe yaramıyorsa Pas Geç belirir. Taşların tamamen biterse oyun biter; rakibin elinde kalan taşların puanı bitiren oyuncuya eklenir, rakibinden düşülür ve balonda gösterilir. İpucu bir harfi açar.</p></div>
         <div class="howto-step"><i data-lucide="zap"></i><p><b>6. Jokerler ve takas.</b><br>Yenile (2 hak) rafı değiştirir. Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir. Harf Tara (-20), Altın Joker, Kelime Aç, 2× Tur ve Hata Kalkanı maçta birer kezdir; ilk kullanımda açıklaması çıkar.</p></div>
         <div class="howto-step"><i data-lucide="users"></i><p><b>7. Modlar.</b><br>HEMEN OYNA gerçek rakibi arar; 20 sn geri sayımda Vazgeçebilirsin, bulunamazsa botla başlarsın. Arkadaşla Oyna davet kodu/isimle davettir. Günün Bulmacası herkes için aynıdır ve günde bir kez oynanır.</p></div>
       </div>
@@ -5425,12 +5425,28 @@
       return [...getBoardPool(), ...(Array.isArray(decoyBag) ? decoyBag : [])];
     }
 
+    // Dağıtılmamış harf sayısı: tahtada gereken harflerden raflarda tutulan kopyalar düşülür.
+    function undrawnLetterCount() {
+      const needed = new Map();
+      getBoardPool().forEach(ch => needed.set(ch, (needed.get(ch) || 0) + 1));
+      const held = new Map();
+      [...(Array.isArray(rackTiles) ? rackTiles : []), ...(Array.isArray(aiRackTiles) ? aiRackTiles : [])]
+        .forEach(t => {
+          if (t && !t.used) held.set(t.char, (held.get(t.char) || 0) + 1);
+        });
+      let total = Array.isArray(decoyBag) ? decoyBag.length : 0;
+      needed.forEach((count, ch) => {
+        total += Math.max(0, count - (held.get(ch) || 0));
+      });
+      return total;
+    }
+
     // Torbada kalan: henüz dağıtılmamış gerçek + decoy taşlar.
     let bagEmptyNotified = false;
     function updateBagCount() {
       const el = document.getElementById('bag-count');
       if (!el) return;
-      const remaining = getRemainingPool().length;
+      const remaining = undrawnLetterCount();
       el.textContent = String(remaining);
       const pill = el.parentElement;
       if (pill) pill.classList.toggle('is-empty', remaining === 0);
@@ -5725,6 +5741,7 @@
         const completed = collectCompletedWords();
         markWordsSolved(completed, 'player');
         consecutiveNoMovePasses = 0;
+        if (checkWinCondition('player')) return;
         if (checkRackOut('player')) return;
         showToast(`Altın Joker: ${cell.expected} yerleştirildi!`);
         updateJokerUI();
@@ -7017,15 +7034,20 @@
       gameOver = true;
       if (isDailyGame) markDailyFinished();
       if (award > 0) {
+        const opponentActor = finisher === 'player' ? 'ai' : 'player';
         applyScoreDelta(finisher, award, {
           breakdown: `Rakip kalan taşları +${award}`,
+          popLabel: 'Kalan taşlar'
+        });
+        applyScoreDelta(opponentActor, -award, {
+          breakdown: `Kalan taşları rakibe geçti -${award}`,
           popLabel: 'Kalan taşlar'
         });
       }
       const matchResult = playerScore > aiScore ? 'win' : playerScore < aiScore ? 'loss' : 'draw';
       const transferText = finisher === 'player'
-        ? `Rakibin kalan ${leftoverCount} taşının ${award} puanı sana yazıldı`
-        : `Elinde kalan ${leftoverCount} taşın ${award} puanı rakibe yazıldı`;
+        ? `Rakibin kalan ${leftoverCount} taşının ${award} puanı sana eklendi, rakibinden düşüldü`
+        : `Elinde kalan ${leftoverCount} taşın ${award} puanı rakibe eklendi, senden düşüldü`;
       const resultText = matchResult === 'win'
         ? `🏆 ${transferText} (${playerScore} - ${aiScore})`
         : matchResult === 'draw'
