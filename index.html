@@ -1498,6 +1498,8 @@
       /* Hareket Web Animations API ile sürülür; süre ve iptal JS'te yönetilir. */
     }
     .score-float-label {
+      display: block; max-width: 62vw;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       font-family: var(--body-font);
       font-size: .62rem; font-weight: 800; line-height: 1.1;
       color: #fff; opacity: .95;
@@ -6222,12 +6224,12 @@
       pop.className = 'score-float' + (actor === 'ai' ? ' ai' : '') + (amount < 0 ? ' negative' : '');
       pop.dataset.amount = String(amount);
       const amountEl = document.createElement('span');
-      amountEl.textContent = (amount > 0 ? '+' : '−') + Math.abs(amount);
+      amountEl.textContent = amount === 0 ? '0' : (amount > 0 ? '+' : '−') + Math.abs(amount);
       pop.appendChild(amountEl);
       if (labels.length) {
         const labelEl = document.createElement('span');
         labelEl.className = 'score-float-label';
-        labelEl.textContent = labels.join(' • ');
+        labelEl.textContent = labels.slice(0, 2).join(' • ') + (labels.length > 2 ? ' • …' : '');
         pop.appendChild(labelEl);
       }
       layer.appendChild(pop);
@@ -6267,13 +6269,14 @@
     function flushScoreFloats() {
       scoreFlushScheduled = false;
       pendingScoreDeltas.forEach((entry, actor) => {
-        if (entry && entry.delta !== 0) renderScoreFloat(actor, entry);
+        if (entry && (entry.delta !== 0 || entry.labels.length)) renderScoreFloat(actor, entry);
       });
       pendingScoreDeltas.clear();
     }
 
     function showBoardScorePop(actor, delta, options = {}) {
-      if (!Number.isFinite(delta) || delta === 0) return;
+      if (!Number.isFinite(delta)) return;
+      if (delta === 0 && !options.popLabel) return;
       const entry = pendingScoreDeltas.get(actor) || { delta: 0, labels: [] };
       entry.delta += delta;
       if (options.popLabel && !entry.labels.includes(options.popLabel)) {
@@ -6292,7 +6295,12 @@
     function applyScoreDelta(actor, delta, options = {}) {
       if (!Number.isFinite(delta)) return;
       announceScore(options.breakdown);
-      if (delta === 0) return;
+      if (delta === 0) {
+        if (options.breakdown) {
+          showBoardScorePop(actor, 0, { popLabel: options.popLabel || 'Puan' });
+        }
+        return;
+      }
       if (actor === 'ai') aiScore += delta;
       else playerScore += delta;
       updateScoreDisplay();
@@ -6607,7 +6615,7 @@
       );
       const hintCost = Math.abs((result.tiles.find(t => t.hinted) || { points: 0 }).points);
       const kelimePuani = result.completedWords.reduce((s, x) => s + x.score, 0);
-      applyScoreDelta('player', result.total, { breakdown: scoreBreakdown(result) });
+      applyScoreDelta('player', result.total, { breakdown: scoreBreakdown(result), popLabel: 'İpucu' });
       renderLetterCell(targetCell);
       playSound('lock');
       showToast(kelimePuani > 0
@@ -7115,13 +7123,13 @@
       selectedRackId = null;
       scanHitTileIds = new Set();
       if (lastActor === 'player') {
-        applyScoreDelta('player', 15 - leftoverPts);
+        applyScoreDelta('player', 15 - leftoverPts, { popLabel: 'Bitiş bonusu' });
         CengoraProfile.data.solvedCount = (CengoraProfile.data.solvedCount || 0) + 1;
         CengoraProfile.save();
         CengoraProfile.addXp(40);
       } else {
-        applyScoreDelta('ai', 15);
-        if (leftoverPts > 0) applyScoreDelta('player', -leftoverPts);
+        applyScoreDelta('ai', 15, { popLabel: 'Bitiş bonusu' });
+        if (leftoverPts > 0) applyScoreDelta('player', -leftoverPts, { popLabel: 'Kalan taşlar' });
       }
 
       updateScoreDisplay();
@@ -8155,8 +8163,10 @@
       };
     }
 
-    function applyFriendSnapshot(s) {
+    function applyFriendSnapshot(s, options = {}) {
       if (!s || !s.puzzle) return;
+      const prevPlayerScore = playerScore;
+      const prevAiScore = aiScore;
       const sameMatchContinuation = !!friendMatchCode && currentMatchId === friendMatchCode;
       const prevStates = new Map();
       let hadPrev = false;
@@ -8230,6 +8240,13 @@
       updateScoreDisplay();
       updateTurnUI();
       lucide.createIcons();
+
+      if (hadPrev && !options.suppressScorePops && !sameAuthor) {
+        const deltaPlayer = playerScore - prevPlayerScore;
+        const deltaAi = aiScore - prevAiScore;
+        if (deltaAi !== 0) showBoardScorePop('ai', deltaAi, { popLabel: 'Arkadaş hamlesi' });
+        if (deltaPlayer !== 0) showBoardScorePop('player', deltaPlayer, { popLabel: 'Puan' });
+      }
 
       /* Kör takas teklifi: rakip verdiyse modal açılır; ben verdiysem ve
          cevap geldiyse hak düşülür/bildirim gösterilir. */
@@ -8349,7 +8366,7 @@
         if (!match.state) return;
         const gameEl = document.getElementById('game-screen');
         const inGame = gameEl && gameEl.classList.contains('active');
-        applyFriendSnapshot(match.state);
+        applyFriendSnapshot(match.state, { suppressScorePops: isRejoinSync });
         if (!inGame) {
           closeFriendModal();
           showGame();
