@@ -8806,13 +8806,13 @@
           return;
         }
         btn.disabled = false;
-        btn.title = 'Gmail: tarayıcıda açılan pencerede izin verin.';
+        btn.title = 'Gmail: Google giriş sayfası açılır.';
         if (!s.uid) {
           btn.textContent = 'Misafir girişi';
           note.textContent = 'Misafir olarak oyna; skorlar kaydedilir.';
         } else if (!s.emailVerified) {
           btn.textContent = 'Gmail ile bağlan';
-          note.textContent = 'Misafir • açılan pencerede izin verin, sonra geri dönün.';
+          note.textContent = 'Misafir • Google giriş sayfası açılır; girişten sonra oyuna dönersin.';
         } else {
           btn.textContent = 'Çıkış yap';
           note.textContent = 'Google bağlı' + (s.name ? ' • ' + s.name : '') + '.';

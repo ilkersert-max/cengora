@@ -247,6 +247,18 @@
         return m.auth.signInWithRedirect(state.auth, p);
       }
 
+      var preferRedirect = false;
+      try {
+        preferRedirect = (typeof window !== 'undefined' && window.matchMedia
+          && window.matchMedia('(pointer: coarse)').matches)
+          || /Android|iPhone|iPad|iPod|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      } catch (e) { preferRedirect = false; }
+      if (preferRedirect && m.auth.signInWithRedirect) {
+        if (!user) return redirectGoogle(null);
+        if (user.isAnonymous) return redirectGoogle(user);
+        return finish();
+      }
+
       if (!user) {
         return m.auth.signInWithPopup(state.auth, provider).then(finish).catch(function (e) {
           if (shouldUseRedirect(e)) return redirectGoogle(null);
