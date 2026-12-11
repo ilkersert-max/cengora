@@ -477,13 +477,17 @@
         var oldData = lbSnap.exists() ? lbSnap.data() || {} : {};
         var oldScore = lbSnap.exists() ? Number(oldData.score || 0) : -1;
         if (verified) {
-          var displayName = cleanName((entry && entry.playerName) || oldData.name || nameFromUser(user));
+          var entryName = cleanName(entry && entry.playerName);
+          var oldName = cleanName(oldData.name);
+          var displayName = (entryName && entryName !== 'SEN' && entryName !== 'OYUNCU')
+            ? entryName
+            : ((oldName && oldName !== 'OYUNCU') ? oldName : nameFromUser(user));
           batch.set(lbRef, {
             uid: user.uid,
             name: displayName,
             score: Math.max(oldScore, score),
-            level: Math.max(1, Math.round(Number(entry.level) || Number(oldData.level) || 1)),
-            puzzleCount: Math.max(0, Math.round(Number(entry.puzzleCount) || Number(oldData.puzzleCount) || 0)),
+            level: Math.max(1, Math.round(Number(entry.level) || 1), Math.round(Number(oldData.level) || 1)),
+            puzzleCount: Math.max(0, Math.round(Number(entry.puzzleCount) || 0), Math.round(Number(oldData.puzzleCount) || 0)),
             updatedAt: m.fs.serverTimestamp()
           }, { merge: true });
         }
