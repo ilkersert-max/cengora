@@ -1268,6 +1268,16 @@
       outline-offset: 1px;
       box-shadow: 0 0 10px rgba(255, 201, 60, 0.85);
     }
+    /* Aday kare vurgusu: seçili (veya son kalan) taşın uyduğu boş kareler.
+       Oyuncu taşı doğru kareye kendisi bırakır; vurgulama yalnızca aramayı kolaylaştırır. */
+    .cell.candidate-hit {
+      box-shadow: inset 0 0 0 3px #FFC93C, 0 0 10px rgba(255, 201, 60, 0.85);
+      animation: candidate-pulse 1.1s ease-in-out infinite;
+    }
+    @keyframes candidate-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+    @media (prefers-reduced-motion: reduce) {
+      .cell.candidate-hit { animation: none; }
+    }
     @media (prefers-reduced-motion: reduce) {
       .joker-pill.targeting { animation: none; }
     }
@@ -5771,6 +5781,23 @@
       refillRacks(forceNew);
     }
 
+    /* Seçili taşın (ya da tek kalan taşın) uyduğu boş kareleri vurgula.
+       Amaç: son taşın gideceği yeri gözden kaçırmayı azaltmak. */
+    function refreshCandidateHighlights() {
+      document.querySelectorAll('#grid-container .cell.candidate-hit')
+        .forEach(el => el.classList.remove('candidate-hit'));
+      if (turn !== 'player' || gameOver || !cellMap) return;
+      const unused = rackTiles.filter(t => t && !t.used);
+      let tile = rackTiles.find(t => t.id === selectedRackId && !t.used) || null;
+      if (!tile && unused.length === 1) tile = unused[0];
+      if (!tile) return;
+      Object.values(cellMap).forEach(c => {
+        if (c.type === 'letter' && !c.locked && !c.placedChar && c.expected === tile.char && c.el) {
+          c.el.classList.add('candidate-hit');
+        }
+      });
+    }
+
     function renderRack() {
       const rackEl = document.getElementById('rack-container');
       rackEl.classList.toggle('rack-passive', turn !== 'player' || gameOver);
@@ -5798,6 +5825,7 @@
         rackEl.appendChild(div);
       });
       updateBagCount();
+      refreshCandidateHighlights();
     }
 
     function recallUnconfirmedTiles() {
