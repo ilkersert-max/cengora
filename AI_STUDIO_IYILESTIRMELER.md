@@ -382,6 +382,63 @@ bağlıdır; ücretsiz hak korunur.
   Şüpheli kelimeler ayrıca `tools/tdk-check.mjs` ile TDK’dan doğrulanır
   (yerel araç; anlam metinleri repoya girmez).
 
+### 17.1 Dosya haritası ve kodlama biçimi (Android’de de aynen)
+
+| Dosya | Rol | Boyut (yak.) |
+|---|---|---|
+| `cengora-dictionary.js` | Sözlük kayıtları (`CENGORA_ENCODED_DICT`) | 3,5 MB |
+| `cengora-answers.js` | Cevap havuzları + varyantlar (`CENGORA_ENCODED_ANSWERS`) | 0,4 MB |
+| `cengora-images.js` | Görsel ipucu sicili (`CENGORA_ENCODED_IMAGES`) | 1,1 MB |
+| `cengora-data-decoder.js` | Runtime çözücü | 0,5 KB |
+| `scoring.js` | Saf puanlama (düz JS, kodlamasız) | 8 KB |
+
+- Kodlama: JSON → UTF-8 baytları, yinelenen anahtar `cengora-2026-gts` ile
+  XOR → base64. **Amaç gizlemedir, güvenlik değildir.** Android WebView aynı
+  JavaScript’i çalıştırır; çözücü ve dosyalar **değiştirilmeden** pakete
+  girer. Native’e çevirme, sıkıştırma formatı değiştirme YOKTUR.
+- Kayıt biçimi: `{ id, answer, clue, difficulty, lisan, category,
+  categories[] }`. Aktif kayıt sayısı (11 Ara 2026): **18.266**;
+  `allowedAnswers` (benzersiz cevap): **18.219**.
+- `answers.js` içeriği: `allowedAnswers`, `clueVariants` (kısa/uzun ipucu
+  varyantları), `fillVariants` (boşluk doldurma). Sözlük ve answers dosyaları
+  **aynı export’tan** gelir; biri yenilenip diğeri eskide bırakılamaz.
+
+### 17.2 Android paketine uygulama adımları (AI Studio görevi)
+
+1. **Olduğu gibi göm:** Yukarıdaki beş dosyayı paketin web köküne
+   (`assets/www` veya eşdeğeri) aynen kopyala. Dosya adı ve global adları
+   (`CENGORA_ENCODED_DICT` vb.) değiştirme; `index.html` bunları bu adlarla
+   yükler.
+2. **Paket öncesi kapı:** Sözlük denetimi hatasız değilse paketleme durur.
+   Yerel araçlar (`audit-dictionary.mjs --check`) çıktısı hata 0 olmalı.
+   AI Studio bu araçları çalıştıramıyorsa bile kural geçerlidir: kapıdan
+   geçmemiş sözlük pakete girmez.
+3. **Sürüm manifesti:** Her paket sürümüne sözlük sürümünü işle:
+   aktif kayıt sayısı + export tarihi (öneri: uygulama içi sürüm bilgisinde
+   “Sözlük: 18.266 kayıt • <tarih>” satırı). Kodlu dosyalar değiştiğinde
+   paket sürümü de artar.
+4. **Açılış performansı:** ~5 MB kodlu veri çözülür. Soğuk açılışta splash
+   arkasında decode edilir (mevcut web akışı zaten ~2,2 sn açılış ekranına
+   sahiptir). Performans sorunu çözümü sözlük budamak DEĞİLDİR.
+5. **Çevrimdışı:** Sözlük paketin içinde gömülüdür; ağ gerekmez. Bot oyunu
+   internetsiz de açılır. Arkadaş maçı elbette bağlantı ister.
+6. **Güncelleme politikası:** Sözlük güncellemesi = uygulama sürümü
+   güncellemesi (hot-push yok). Yeni kelime partisi önce Bölüm 17 hattından
+   (alım → kapı → TDK kontrolü → export) geçer, sonra yeni paket sürümüyle
+   yayınlanır. Eski sürüme dönüş: önceki paketin kodlu dosyaları çiftiyle
+   birlikte geri yüklenir.
+
+### 17.3 Değiştirilemezler
+
+- Kodlu dosya içerikleri cihazda ya da Studio’da elle düzenlenmez.
+- Silinen kayıtlar (`_deleted`) export’a girmez; paketteki sayı aktif
+  sayıdır, silinenler pakete taşınmaz.
+- Kısa (1–2 harf) cevaplar küratörlü havuzdur: layout’lar her bulmacada
+  4×1-harf + 4×2-harf yuva ister. Bu havuza silme/ekleme, Bölüm 19’daki
+  çözülebilirlik doğrulamasıyla yapılır.
+- TDK kontrolü (`tools/tdk-check.mjs`) yalnızca şüpheli kelimelerde
+  kullanılır; anlam metinleri repoya/pakete gömülmez.
+
 ## 18. Kullanılan skill’ler ve araçlar (dürüst envanter)
 
 Bu iyileştirmeler geliştirilirken kullanılanlar:
@@ -434,6 +491,13 @@ uygulaması; yeni framework/motor/skill **eklememesi**.
     taşmaz; tam metin soru bandında okunur.
 15. `prefers-reduced-motion` açıkken: balonlar yükselmez/büyümez, açılış
     1sn sürer.
+16. **Android paketi:** uygulama açılışında gömülü sözlük yüklenir;
+    `AMİR|BUYURAN` ve `LR|LORENTİYUM (SİMGE)` bulunur; `RUN|III-XIII`,
+    `NANOMETRE` ve yasaklı kayıtlar bulunamaz.
+17. Paket öncesi `audit --check` hata sayısı 0; manifestteki aktif kayıt
+    sayısı ile oyunun yüklediği havuz tutarlı.
+18. İnternetsiz modda bot oyunu açılır (sözlük paket içindedir); sözlük
+    sürümü uygulama sürüm bilgisinde görünür.
 
 ## 20. Bilinen sınırlar (yapılmayanlar — uydurma)
 
