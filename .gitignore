@@ -1,1 +1,10 @@
 *.bak.*
+.env
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.ppk
+*service-account*.json
+firebase-adminsdk*.json
