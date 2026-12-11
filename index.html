@@ -3723,6 +3723,9 @@
 
     // Split (iki soruluk) kare şartı: ≤12 karakter ipucu adayı olan cevaplar.
     // Adayı olmayan kelime split yuvaya yerleşmez; kırpık metin gösterilmez.
+    // NOT: eşik 12 olmalı (split hücre metni de 12 karakter kırpılır).
+    // 8 yapılırsa 1 harfli split yuvalarda yalnızca 'A' adayı kalır ve
+    // A ailesi layout'ları pratikte çözülemez hâle gelir.
     const SHORT_CLUE_ANSWERS = (() => {
       const set = new Set();
       const consider = (ans, texts) => {
@@ -3730,7 +3733,7 @@
         if (!A) return;
         for (const t of texts || []) {
           const s = String(t || '').trim();
-          if (s && s.length <= 8) { set.add(A); return; }
+          if (s && s.length <= 12) { set.add(A); return; }
         }
       };
       ACTIVE_QUESTION_POOL.forEach(q => consider(q.answer, [q.text, q.altText]));
@@ -3953,6 +3956,17 @@
       B: {
         down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,6],[3,3],[4,5],[5,2],[6,4],[7,6]],
         right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [3,3],[4,5],[5,2],[6,4]]
+      },
+      /* A7/B7: A/B'nin 7 harfli varyantları. Tek fark: 8. satır yatay ipucu
+         hücresi (8,0) yerine (8,1); 1. sütun dikey koşu 7 harf olur, 8. satır
+         yatay yuvası kısalır. Yuva sayısı 24, split hücreler aynı. */
+      A7: {
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[7,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,1], [2,2],[3,4],[4,5],[7,3],[8,4]]
+      },
+      B7: {
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,6],[3,3],[4,5],[5,2],[6,4],[7,6]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,1], [3,3],[4,5],[5,2],[6,4]]
       }
     };
 
@@ -3964,6 +3978,7 @@
       E: CENGORA_SHAPE_LAYOUTS.A,
       F: CENGORA_SHAPE_LAYOUTS.B
     });
+
 
     // İki yönün aynı karede ipucu taşıdığı yerler tek kaynaktan hesaplanır.
     // Üreteç ve doğrulayıcı aynı kuralı kullansın diye yardımcı fonksiyon.
