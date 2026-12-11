@@ -371,8 +371,9 @@ bağlıdır; ücretsiz hak korunur.
 - Silme modeli: kaynak kayıt **silinmez**; `_deleted: true` +
   `_deleteReason` ile işaretlenir, gerekçe kaydedilir.
 - Bilinen düzeltilmiş vakalar: `RUN|III-XIII` (silindi),
-  `ŞANKR/YENİRCE` ipucu → `FRENGİ YARASI`, `LR` ipucu → `LORENSİYUM
-  (SİMGE)`, 9-harf `NANOMETRE` (silindi), 21 yasaklı kayıt (silindi).
+  `ŞANKR/YENİRCE` ipucu → `FRENGİ YARASI`, `LR` ipucu → `LORENTİYUM
+  (SİMGE)` (TDK maddesi “lorentiyum”; “lorensiyum” TDK’da yok), 9-harf
+  `NANOMETRE` (silindi), 21 yasaklı kayıt (silindi).
 - Kodlu dosyalar (`cengora-dictionary.js` vb.) elle düzenlenmez; export
   hattı yerelde kalır, AI Studio bu dosyaları olduğu gibi kullanır.
 
@@ -424,7 +425,7 @@ uygulaması; yeni framework/motor/skill **eklememesi**.
     bitmemişse “serin tehlikede” metni çıkar.
 13. Match kazan / magnet kazan / günlük hedef tamamla: konfeti yalnızca
     bu üçünde patlar; kaybetmede patlamaz.
-14. 360px genişlikte uzun ipuçları (örn. `LORENSİYUM (SİMGE)`) hücreden
+14. 360px genişlikte uzun ipuçları (örn. `LORENTİYUM (SİMGE)`) hücreden
     taşmaz; tam metin soru bandında okunur.
 15. `prefers-reduced-motion` açıkken: balonlar yükselmez/büyümez, açılış
     1sn sürer.
