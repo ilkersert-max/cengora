@@ -5783,19 +5783,32 @@
       refillRacks(forceNew);
     }
 
-    /* Seçili taşın (ya da tek kalan taşın) uyduğu boş kareleri vurgula.
-       Amaç: son taşın gideceği yeri gözden kaçırmayı azaltmak. */
+    /* Seçili taşın uyduğu boş kareleri vurgula.
+       Suistimal sınırı: seçim/sürükleme vurgusu yalnızca SEÇİLİ sorunun
+       kareleriyle sınırlıdır (tahtayı tarayarak bedava bilgi toplanamaz).
+       Tahtanın tamamını kapsayan tek durum, tek taş kaldığındaki oyun-sonu
+       yardımıdır (bilgi değeri düşük: elde tek harf kalmıştır). */
     function refreshCandidateHighlights(overrideTileId) {
       document.querySelectorAll('#grid-container .cell.candidate-hit')
         .forEach(el => el.classList.remove('candidate-hit'));
       if (turn !== 'player' || gameOver || !cellMap) return;
       const unused = rackTiles.filter(t => t && !t.used);
       let tile = null;
+      let boardWide = false;
       if (overrideTileId) tile = rackTiles.find(t => t.id === overrideTileId && !t.used) || null;
       if (!tile) tile = rackTiles.find(t => t.id === selectedRackId && !t.used) || null;
-      if (!tile && unused.length === 1) tile = unused[0];
+      if (!tile && unused.length === 1) { tile = unused[0]; boardWide = true; }
       if (!tile) return;
-      Object.values(cellMap).forEach(c => {
+      let cells;
+      if (boardWide) {
+        cells = Object.values(cellMap);
+      } else {
+        const w = activeWord && !activeWord.solved ? activeWord : null;
+        if (!w) return;
+        const keys = new Set(getPlayableCells(w).map(p => cellKey(p.r, p.c)));
+        cells = Object.values(cellMap).filter(c => keys.has(cellKey(c.r, c.c)));
+      }
+      cells.forEach(c => {
         if (c.type === 'letter' && !c.locked && !c.placedChar && c.expected === tile.char && c.el) {
           c.el.classList.add('candidate-hit');
         }
