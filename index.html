@@ -451,7 +451,8 @@
       color: var(--clue-text);
       padding: 2px 4px;
       text-align: center;
-      font-size: clamp(7px, 1.8vw, 9.4px);
+      /* Punto tek kaynaktan gelir: satır 104 --clue-scale çarpanlı kural.
+         Buraya sabit font-size EKLENMEZ (ölçekli kuralı ezer). */
       font-weight: 600;
       line-height: 1.0;
       letter-spacing: -0.15px;
@@ -530,7 +531,7 @@
       justify-content: center;
       padding: 0 4px;
       text-align: center;
-      font-size: clamp(7px, 1.8vw, 9.4px);
+      /* Punto: satır 105 --clue-scale çarpanlı kural (burada ezme yok). */
       font-weight: 600;
       line-height: 0.98;
       letter-spacing: -0.15px;
@@ -2449,7 +2450,7 @@
       .cell.clue,
       .split-half,
       .clue-seg {
-        font-size: clamp(6px, calc(var(--app-vh) * 1.7), 8px);
+        font-size: calc(clamp(6px, calc(var(--app-vh) * 1.7), 8px) * var(--read-scale, 1) * var(--clue-scale, 1));
         line-height: 0.96;
       }
 
@@ -5188,6 +5189,7 @@
       refillAiRack(true);
       lucide.createIcons();
       renderArrows();
+      scheduleClueFit();
     }
 
     /* Yön okları: hedef her zaman kelimenin ilk harf karesidir. İki ipuculu
@@ -5327,6 +5329,7 @@
       wrapper.style.width = `${w}px`;
       wrapper.style.height = `${h}px`;
       applyBoardView();
+      scheduleClueFit();
     }
 
     function renderArrows() {
@@ -5423,6 +5426,34 @@
       return 0.62;
     }
 
+    /* Piksel ölçümlü sığdırma (Aşama 2): uzunluk kovasının üstüne ikinci
+       katman. Hücre içeriği hücresinden taşıyorsa puntuyu 5.5px tabanına
+       kadar küçültür. Pinch zoom transform ölçeğidir; oranları değiştirmez,
+       bu yüzden sığma varsayılan (scale=1) görünümde sağlanmalıdır. */
+    function shrinkClueCellsToFit() {
+      const cells = document.querySelectorAll(
+        '#grid-container .cell.clue, #grid-container .split-half, #grid-container .clue-seg');
+      cells.forEach(el => {
+        if (!el.clientHeight || !el.clientWidth) return;
+        el.style.fontSize = '';
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        if (!Number.isFinite(size)) return;
+        let guard = 0;
+        while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+          && size > 5.5 && guard++ < 10) {
+          size = Math.max(5.5, size - 0.5);
+          el.style.fontSize = size + 'px';
+        }
+      });
+    }
+    function scheduleClueFit() {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => shrinkClueCellsToFit());
+      } else {
+        shrinkClueCellsToFit();
+      }
+    }
+
     // İki ipucu aynı karedeyse üst/alt bölme eşleşmesini, bölme merkezlerinin
     // hangi cevap başlangıç karesine daha yakın olduğuna göre yaparız. Böylece
     // ok yönü ipucu metniyle çakışmaz ve yanıltıcı kırık rota gerekmez.
@@ -5466,6 +5497,7 @@
         if (topC) {
           const td = document.createElement('div');
           td.className = 'split-half top';
+          td.style.setProperty('--clue-scale', clueScaleFor(topC.text || topC.altText || ''));
           if (hasFillBlank(topC.text)) td.classList.add('fill-blank-clue');
           td.title = topC.text || topC.altText || 'İpucu';
           td.setAttribute('aria-label', td.title);
@@ -5482,6 +5514,7 @@
         if (botC && botC !== topC) {
           const bd = document.createElement('div');
           bd.className = 'split-half bottom';
+          bd.style.setProperty('--clue-scale', clueScaleFor(botC.text || botC.altText || ''));
           if (hasFillBlank(botC.text)) bd.classList.add('fill-blank-clue');
           bd.title = botC.text || botC.altText || 'İpucu';
           bd.setAttribute('aria-label', bd.title);
