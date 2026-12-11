@@ -1,0 +1,9 @@
+{
+  "appId": "com.cengora.app",
+  "appName": "Çengora",
+  "webDir": "www",
+  "backgroundColor": "#14204F",
+  "android": {
+    "backgroundColor": "#14204F"
+  }
+}

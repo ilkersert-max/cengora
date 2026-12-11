@@ -1,0 +1,19 @@
+{
+  "name": "cengora-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Çengora Android kabugu (Capacitor 8). Web oyun kodları repo kökünden sync edilir; bu klasör yalnızca native kabuk + derleme hattıdır.",
+  "scripts": {
+    "sync:assets": "node scripts/sync-web-assets.mjs",
+    "cap:sync": "node scripts/sync-web-assets.mjs && cap sync android",
+    "build:debug": "node scripts/sync-web-assets.mjs && cap sync android && cd android && gradlew.bat assembleDebug",
+    "build:release": "node scripts/sync-web-assets.mjs && cap sync android && cd android && gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0"
+  }
+}

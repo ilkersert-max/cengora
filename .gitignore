@@ -8,3 +8,9 @@
 *.ppk
 *service-account*.json
 firebase-adminsdk*.json
+# Capacitor/Android uretim cikti ve agaclari (kaynak: mobile/)
+mobile/node_modules/
+mobile/www/
+mobile/android/local.properties
+*.aab
+*.apk

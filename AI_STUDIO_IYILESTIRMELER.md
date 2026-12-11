@@ -438,6 +438,20 @@ bağlıdır; ücretsiz hak korunur.
   çözülebilirlik doğrulamasıyla yapılır.
 - TDK kontrolü (`tools/tdk-check.mjs`) yalnızca şüpheli kelimelerde
   kullanılır; anlam metinleri repoya/pakete gömülmez.
+- **Uygulanan durum (12 Ara 2026):** Capacitor 8.6.3 + AGP 8.13.0,
+  `appId: com.cengora.app`, targetSdk 36, minSdk 24, JDK 21. Web
+  varlıkları `mobile/scripts/sync-web-assets.mjs` ile kökten `www/`’ye
+  kopyalanır ve sözlük mini kapısından geçer (hata → senkron durur);
+  `www/dict-manifest.json` kayıt sayısı + SHA-256 üretir. Release derlemede
+  R8 açıktır (`proguard-android-optimize.txt`; geniş keep yok — Capacitor
+  8.6.3 annotation kuralını consumer rules ile getirir): DEX 0,76 MB,
+  optimizasyon yüzdeleri obfuscation %83,8 / optimization %81,3 /
+  shrinking %83,1 (Play şartı %25). AAB kalıcı testi: her yükleme öncesi
+  release derlemesi + cihazda açılış kontrolü koşulur;
+  `mapping.txt` her sürümde arşivlenir (AAB içinde gömülüdür). CI:
+  `.github/workflows/android.yml` (sözlük kapısı → sync → AAB;
+  upload key secret’ları tanımlı değilse debug imzalı test artifaktı).
+  Play Games entegrasyonu v1’de YOKTUR (faz 2); birincil kimlik Firebase’dir.
 
 ## 18. Kullanılan skill’ler ve araçlar (dürüst envanter)
 
