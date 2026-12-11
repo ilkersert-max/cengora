@@ -7794,12 +7794,13 @@
     }
 
     function resetFriendSession() {
+      const code = friendMatchCode;
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       friendSeat = null;
       friendMatchCode = null;
       friendLastVersion = 0;
-      clearFriendSessionStorage();
+      if (code) removeFriendSession(code);
       updateResumeCards();
     }
 
@@ -7981,9 +7982,44 @@
       if (el) el.textContent = text;
     }
 
+    /* Otomatik eşleşme bekleme odası: vazgeçme/zaman aşımında hem yerel
+       oturum hem bulut belgesi temizlenir; yetim oda keşfedilemez. */
+    function deleteFriendRoomRemote(code) {
+      try {
+        if (code && window.CengoraMatch && typeof CengoraMatch.delete === 'function') {
+          CengoraMatch.delete(code).catch(() => {});
+        }
+      } catch (_) {}
+    }
+    function cleanupAutoWaitingRoom() {
+      const code = autoMatchRoomCode;
+      autoMatchRoomCode = null;
+      if (!code) return;
+      if (friendMatchCode === code) {
+        if (friendUnsub) { friendUnsub(); friendUnsub = null; }
+        friendMatchCode = null;
+      }
+      removeFriendSession(code);
+      updateResumeCards();
+      if (window.CengoraMatch && typeof CengoraMatch.hazir === 'function' && CengoraMatch.hazir()
+          && typeof inspectFriendMatchOnce === 'function') {
+        inspectFriendMatchOnce(code).then(result => {
+          if (result.kind === 'match' && result.match.status === 'active') {
+            saveFriendSession(code, 'host');
+            updateResumeCards();
+            return;
+          }
+          if (result.kind === 'match' || result.kind === 'missing') deleteFriendRoomRemote(code);
+        }).catch(() => {});
+      } else {
+        deleteFriendRoomRemote(code);
+      }
+    }
+
     /* Gerçek oyuncularla oynama: bekleyen odaya katıl, yoksa uyarı verip
        bilgisayara karşı oyun aç. Kategori seçimi korunur. */
     function botFallback(message) {
+      cleanupAutoWaitingRoom();
       stopAutoMatchTimer();
       setFriendStatus(message);
       setInviteStatus(message);
@@ -7999,7 +8035,7 @@
       autoMatchCancelled = true;
       stopAutoMatchTimer();
       if (friendUnsub) { friendUnsub(); friendUnsub = null; }
-      autoMatchRoomCode = null;
+      cleanupAutoWaitingRoom();
       if (friendMatchCode && gameMode === 'friend') {
         clearFriendSessionStorage();
         friendMatchCode = null;
@@ -8030,7 +8066,7 @@
         return Promise.resolve();
       }
       return CengoraMatch.create(friendSnapshot()).then(code => {
-        if (autoMatchCancelled) return;
+        if (autoMatchCancelled) { deleteFriendRoomRemote(code); return; }
         friendMatchCode = code;
         autoMatchRoomCode = code;
         friendLastVersion = 0;
@@ -8466,33 +8502,80 @@
     function clearFriendSessionStorage(code) {
       removeFriendSession(code || friendMatchCode);
     }
-    function openFriendMatches() {
+    function renderFriendMatchRows(sessions) {
       const listEl = document.getElementById('friend-match-list');
-      const sessions = loadFriendSessions();
-      if (listEl) {
-        if (!sessions.length) {
-          listEl.textContent = 'Aktif arkadaş maçın yok.';
-        } else {
-          listEl.innerHTML = '';
-          sessions.forEach(s => {
-            const row = document.createElement('div');
-            row.className = 'invite-row';
-            const label = document.createElement('span');
-            const when = s.at ? new Date(s.at) : null;
-            const whenText = when ? ` • ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}` : '';
-            label.textContent = `${s.opponentName || 'Arkadaş'} • ${s.code}${whenText}`;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'btn primary';
-            btn.textContent = 'Katıl';
-            btn.addEventListener('click', () => joinStoredFriendMatch(s.code, s.seat));
-            row.append(label, btn);
-            listEl.appendChild(row);
-          });
-        }
+      if (!listEl) return;
+      if (!sessions.length) {
+        listEl.textContent = 'Aktif arkadaş maçın yok.';
+        return;
       }
+      listEl.innerHTML = '';
+      sessions.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'invite-row';
+        const label = document.createElement('span');
+        const when = s.at ? new Date(s.at) : null;
+        const whenText = when ? ` • ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}` : '';
+        const turnText = s.status === 'waiting'
+          ? ' • Rakip bekleniyor'
+          : (s.turnSeat === s.seat ? ' • Sıra sende' : (s.turnSeat ? ' • Sıra rakipte' : ''));
+        label.textContent = `${s.opponentName || 'Arkadaş'} • ${s.code}${whenText}${turnText}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn primary';
+        btn.textContent = 'Katıl';
+        btn.addEventListener('click', () => joinStoredFriendMatch(s.code, s.seat));
+        row.append(label, btn);
+        listEl.appendChild(row);
+      });
+    }
+    function inspectFriendMatchOnce(code) {
+      return new Promise(resolve => {
+        if (!window.CengoraMatch || !CengoraMatch.hazir()) { resolve({ kind: 'unknown' }); return; }
+        let done = false;
+        let unsub = null;
+        const finish = value => {
+          if (done) return;
+          done = true;
+          try { if (unsub) unsub(); } catch (_) {}
+          resolve(value);
+        };
+        try {
+          unsub = CengoraMatch.subscribe(code, (match, err) => {
+            if (err) finish({ kind: 'unknown' });
+            else if (!match) finish({ kind: 'missing' });
+            else finish({ kind: 'match', match });
+          });
+          if (done && unsub) { try { unsub(); } catch (_) {} }
+        } catch (_) { finish({ kind: 'unknown' }); }
+        setTimeout(() => finish({ kind: 'unknown' }), 4000);
+      });
+    }
+    async function refreshFriendSessionsMeta() {
+      const sessions = loadFriendSessions();
+      if (!sessions.length || !window.CengoraMatch || !CengoraMatch.hazir()) return sessions;
+      const checked = await Promise.all(sessions.map(async s => {
+        const result = await inspectFriendMatchOnce(s.code);
+        // Ağ hatası / zaman aşımı maçı düşürmez; yalnızca gerçekten olmayan
+        // ya da bitmiş belge yerel listeden çıkarılır.
+        if (result.kind === 'unknown') return s;
+        if (result.kind === 'missing') return null;
+        const match = result.match;
+        if (match.state && match.state.gameOver) return null;
+        return { ...s, turnSeat: match.turn || null, status: match.status || 'active' };
+      }));
+      const alive = checked.filter(Boolean);
+      saveFriendSessions(alive);
+      return alive;
+    }
+    async function openFriendMatches() {
+      const listEl = document.getElementById('friend-match-list');
+      if (listEl) listEl.textContent = 'Maçlar tazeleniyor…';
       document.getElementById('friend-matches-modal')?.classList.add('open');
       lucide.createIcons();
+      const sessions = await refreshFriendSessionsMeta();
+      renderFriendMatchRows(sessions);
+      updateResumeCards();
     }
     function closeFriendMatches() {
       document.getElementById('friend-matches-modal')?.classList.remove('open');
@@ -8814,6 +8897,10 @@
       friendUnsub = CengoraMatch.subscribe(code, (match, err) => {
         if (err) { showToast('Maç bağlantısı koptu.'); return; }
         if (!match) { friendRejoinPending = false; showToast('Maç bulunamadı.'); return; }
+        if (match.status !== 'waiting' && autoMatchRoomCode === match.code) {
+          autoMatchRoomCode = null;
+          stopAutoMatchTimer();
+        }
         const uid = window.CengoraFirebase ? CengoraFirebase.status().uid : null;
         const oppUid = friendSeat === 'host' ? match.guestUid : match.hostUid;
         if (oppUid && (!friendOpponent || friendOpponent.uid !== oppUid)) {

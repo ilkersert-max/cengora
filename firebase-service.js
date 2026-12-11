@@ -737,6 +737,11 @@
             return nextVersion;
           });
         });
+      },
+
+      delete: function (code) {
+        userOrThrow();
+        return m.fs.deleteDoc(docRef(code)).then(function () { return true; });
       }
     };
   }

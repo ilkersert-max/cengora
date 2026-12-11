@@ -9,7 +9,8 @@
     create: function () { return Promise.reject(new Error('Firebase hazır değil.')); },
     join: function () { return Promise.reject(new Error('Firebase hazır değil.')); },
     subscribe: function () { return function () {}; },
-    commit: function () { return Promise.reject(new Error('Firebase hazır değil.')); }
+    commit: function () { return Promise.reject(new Error('Firebase hazır değil.')); },
+    delete: function () { return Promise.reject(new Error('Firebase hazır değil.')); }
   };
   var adapter = bos;
 
@@ -26,6 +27,11 @@
     create: function (state) { return adapter.create(state); },
     join: function (code) { return adapter.join(code); },
     subscribe: function (code, cb) { return adapter.subscribe(code, cb); },
-    commit: function (code, state, turn) { return adapter.commit(code, state, turn); }
+    commit: function (code, state, turn) { return adapter.commit(code, state, turn); },
+    delete: function (code) {
+      return typeof adapter.delete === 'function'
+        ? adapter.delete(code)
+        : Promise.reject(new Error('Maç silme desteklenmiyor.'));
+    }
   };
 })(window);
