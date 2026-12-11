@@ -376,6 +376,11 @@ bağlıdır; ücretsiz hak korunur.
   `NANOMETRE` (silindi), 21 yasaklı kayıt (silindi).
 - Kodlu dosyalar (`cengora-dictionary.js` vb.) elle düzenlenmez; export
   hattı yerelde kalır, AI Studio bu dosyaları olduğu gibi kullanır.
+- Yeni veri alımı tek komuttur (`tools/import-words.mjs <dosya.json>`):
+  varsayılan dry-run (canlıya dokunmaz), `--apply` ile yazar. Kapı hatalı
+  kayıtlar engellenir, birebir tekrarlar ve canlıda olanlar atlanır.
+  Şüpheli kelimeler ayrıca `tools/tdk-check.mjs` ile TDK’dan doğrulanır
+  (yerel araç; anlam metinleri repoya girmez).
 
 ## 18. Kullanılan skill’ler ve araçlar (dürüst envanter)
 
