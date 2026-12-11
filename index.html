@@ -286,10 +286,14 @@
       display: flex; align-items: center; justify-content: flex-start;
     }
     .clue-nav-btn {
+      position: relative;
       width: 38px; height: 24px; border-radius: 8px;
       border: 1px solid rgba(255,255,255,.18);
       background: rgba(255,255,255,.08); color: #ffe082;
       font-size: 1.05rem; line-height: 1; cursor: pointer;
+    }
+    .clue-nav-btn::after {
+      content: ''; position: absolute; inset: -7px 0;
     }
     .clue-nav-btn:disabled { opacity: .35; cursor: default; }
     .clue-main {
@@ -1321,6 +1325,11 @@
       color: #faf5ff;
     }
 
+    .btn.danger {
+      background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+      border-color: #fecaca; color: #fff;
+      box-shadow: 0 3px 0 #7f1d1d;
+    }
     .btn.pass {
       background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
       border-color: #64748b;
@@ -2856,6 +2865,14 @@
       </div>
       <div class="lb-empty" id="firebase-auth-status" style="padding:2px 0 6px;">Yerel mod</div>
       <div class="profile-row">
+        <span>Gizlilik</span>
+        <button class="btn" type="button" onclick="openPrivacyPolicy()">Politikayı Gör</button>
+      </div>
+      <div class="profile-row">
+        <span>Hesap</span>
+        <button class="btn danger" type="button" id="delete-account-btn" onclick="askDeleteAccount()" disabled>Hesabı Sil</button>
+      </div>
+      <div class="profile-row">
         <span>Ses</span>
         <button class="btn" id="profile-sound-btn" onclick="toggleSound()">Açık</button>
       </div>
@@ -2888,6 +2905,33 @@
       </div>
       <div class="lb-empty" style="padding:4px 0;">Seviye <b id="profile-level">1</b> • <span id="profile-xp">0 XP</span></div>
       <button class="btn primary" onclick="saveProfileSettings()">Kaydet</button>
+    </div>
+  </div>
+
+  <!-- Gizlilik Politikası -->
+  <div class="modal-backdrop" id="privacy-modal" onclick="closePrivacyPolicy()">
+    <div class="modal-card howto-card" onclick="event.stopPropagation()" role="dialog" aria-label="Gizlilik Politikası">
+      <h3 class="modal-title">Gizlilik Politikası</h3>
+      <div class="howto-steps">
+        <div class="howto-step"><p><b>Toplanan veriler:</b> Misafir kimliği; Google ile bağlanırsan adın ve e-postan; oyun skorların, maç ve davet kayıtların, liderlik kaydın. Cihazında profil, seviye ve kayıtlı oyunun saklanır.</p></div>
+        <div class="howto-step"><p><b>Kullanım:</b> Oyunu çalıştırmak, arkadaş maçlarını senkronize etmek, günlük hedefi ve liderliği göstermek için kullanılır. Verin satılmaz.</p></div>
+        <div class="howto-step"><p><b>Sağlayıcılar:</b> Firebase/Google altyapısı; yazı tipleri ve ikonlar için içerik dağıtım adresleri. Bu isteklerde IP adresin gibi teknik veriler sağlayıcıya gidebilir.</p></div>
+        <div class="howto-step"><p><b>Silme:</b> Profil ekranındaki “Hesabı Sil” bulut verilerini siler. Cihazdaki veriyi Profil ekranındaki Sıfırla ve tarayıcı verilerini temizleme siler.</p></div>
+        <div class="howto-step"><p><b>İletişim:</b> <a href="https://github.com/ilkersert-max/cengora/issues" target="_blank" rel="noopener">GitHub sorunları</a></p></div>
+      </div>
+      <button class="btn primary" type="button" onclick="closePrivacyPolicy()">Anladım</button>
+    </div>
+  </div>
+
+  <!-- Hesap silme onayı -->
+  <div class="modal-backdrop" id="delete-account-modal" onclick="closeDeleteAccount()">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()" role="alertdialog" aria-label="Hesap silme onayı">
+      <h3 class="modal-title">Hesap silinsin mi?</h3>
+      <p>Google/misafir hesabın ve bulut skorların silinir. Bu işlem geri alınamaz.</p>
+      <div class="trade-actions">
+        <button class="btn danger" type="button" onclick="confirmDeleteAccount()">Hesabı Sil</button>
+        <button class="btn" type="button" onclick="closeDeleteAccount()">Vazgeç</button>
+      </div>
     </div>
   </div>
 
@@ -7306,7 +7350,10 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         if (document.getElementById('matchmaking-modal')?.classList.contains('open')) { cancelAutoMatch(); return; }
-        closeClueSheet(); closeCrossPanel(); closeFriendModal(); closeGameOver(); return;
+        closeClueSheet(); closeCrossPanel(); closeFriendModal(); closeGameOver();
+        if (window.closePrivacyPolicy) window.closePrivacyPolicy();
+        if (window.closeDeleteAccount) window.closeDeleteAccount();
+        return;
       }
       // Davet kodu/input odaktayken harf ve Enter kısayolları oyuna gitmesin.
       const tag = e.target && e.target.tagName;
@@ -8811,6 +8858,7 @@
       var fb = window.CengoraFirebase;
       var btn = document.getElementById('firebase-auth-btn');
       var note = document.getElementById('firebase-auth-status');
+      var deleteBtn = document.getElementById('delete-account-btn');
 
       function refresh() {
         if (!fb || !btn || !note) return;
@@ -8818,16 +8866,19 @@
         if (!s.enabled) {
           btn.textContent = 'Yerel mod';
           btn.disabled = true;
+          if (deleteBtn) deleteBtn.disabled = true;
           note.textContent = 'Firebase yapılandırılmadı; skorlar bu cihazda kalır.';
           return;
         }
         if (!s.ready) {
           btn.textContent = 'Bağlanıyor…';
           btn.disabled = true;
+          if (deleteBtn) deleteBtn.disabled = true;
           note.textContent = 'Firebase SDK yükleniyor.';
           return;
         }
         btn.disabled = false;
+        if (deleteBtn) deleteBtn.disabled = !s.uid;
         btn.title = 'Gmail: Google giriş sayfası açılır.';
         if (!s.uid) {
           btn.textContent = 'Misafir girişi';
@@ -8840,6 +8891,37 @@
           note.textContent = 'Google bağlı' + (s.name ? ' • ' + s.name : '') + '.';
         }
       }
+
+      window.openPrivacyPolicy = function () {
+        document.getElementById('privacy-modal')?.classList.add('open');
+      };
+      window.closePrivacyPolicy = function () {
+        document.getElementById('privacy-modal')?.classList.remove('open');
+      };
+      window.askDeleteAccount = function () {
+        document.getElementById('delete-account-modal')?.classList.add('open');
+      };
+      window.closeDeleteAccount = function () {
+        document.getElementById('delete-account-modal')?.classList.remove('open');
+      };
+      window.confirmDeleteAccount = function () {
+        window.closeDeleteAccount();
+        if (!fb || typeof fb.deleteAccount !== 'function') {
+          showToast('Hesap silme kullanılamıyor.');
+          return;
+        }
+        fb.deleteAccount().then(function (ok) {
+          if (ok) {
+            showToast('Hesap ve bulut verileri silindi.');
+          } else {
+            showToast('Hesap silinemedi.');
+          }
+          refresh();
+        }).catch(function (e) {
+          showToast('Hesap silinemedi: ' + ((e && e.message) || 'bilinmeyen hata'));
+          refresh();
+        });
+      };
 
       window.handleFirebaseAuth = function () {
         if (!fb || !fb.isEnabled()) {

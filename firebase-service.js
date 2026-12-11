@@ -323,6 +323,74 @@
     });
   }
 
+  function deleteUserData(user) {
+    var m = state.m;
+    var uid = user.uid;
+    var jobs = [];
+    jobs.push(m.fs.getDoc(m.fs.doc(state.db, 'users', uid)).then(function (snap) {
+      return snap.exists() ? [snap.ref] : [];
+    }));
+    jobs.push(m.fs.getDoc(m.fs.doc(state.db, 'leaderboard', uid)).then(function (snap) {
+      return snap.exists() ? [snap.ref] : [];
+    }));
+    [
+      ['gameResults', 'uid'],
+      ['matches', 'hostUid'],
+      ['matches', 'guestUid'],
+      ['invites', 'fromUid'],
+      ['invites', 'toUid']
+    ].forEach(function (pair) {
+      var q = m.fs.query(
+        m.fs.collection(state.db, pair[0]),
+        m.fs.where(pair[1], '==', uid)
+      );
+      jobs.push(m.fs.getDocs(q).then(function (snap) {
+        return snap.docs.map(function (d) { return d.ref; });
+      }));
+    });
+    return Promise.all(jobs).then(function (groups) {
+      var seen = {};
+      var refs = [];
+      groups.flat().forEach(function (ref) {
+        if (!seen[ref.path]) { seen[ref.path] = true; refs.push(ref); }
+      });
+      var chain = Promise.resolve();
+      for (var i = 0; i < refs.length; i += 400) {
+        (function (chunk) {
+          chain = chain.then(function () {
+            var batch = m.fs.writeBatch(state.db);
+            chunk.forEach(function (ref) { batch.delete(ref); });
+            return batch.commit();
+          });
+        })(refs.slice(i, i + 400));
+      }
+      return chain;
+    });
+  }
+
+  function deleteAccount() {
+    return init().then(function (ok) {
+      if (!ok) return false;
+      var m = state.m;
+      var user = state.auth.currentUser;
+      if (!user) return false;
+      function tryDeleteCurrent() {
+        var current = state.auth.currentUser;
+        if (!current) return Promise.resolve(false);
+        return deleteUserData(current).then(function () {
+          return current.delete();
+        }).then(function () { return true; });
+      }
+      return tryDeleteCurrent().catch(function (e) {
+        if (e && e.code === 'auth/requires-recent-login' && m.auth.reauthenticateWithPopup) {
+          var provider = new m.auth.GoogleAuthProvider();
+          return m.auth.reauthenticateWithPopup(user, provider).then(tryDeleteCurrent);
+        }
+        throw e;
+      });
+    });
+  }
+
   /* Misafirken yazılan sonuçları Google bağlantısından sonra görünür yapar.
     UID değişmediği için veri taşınmaz; yalnızca public bayrağı çevrilir ve
     en yüksek skor leaderboard koleksiyonuna kopyalanır. */
@@ -804,6 +872,7 @@
     signInAnonymously: signInAnonymously,
     linkGoogle: linkGoogle,
     signOut: signOut,
+    deleteAccount: deleteAccount,
     updateProfileName: updateProfileName,
     submitScore: submitScore,
     fetchTop5: fetchTop5,
