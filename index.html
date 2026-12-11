@@ -6860,7 +6860,8 @@
         .map(c => c.expected));
       scanHitTileIds = new Set(rackTiles.filter(t => !t.used && needed.has(t.char)).map(t => t.id));
       if (!scanHitTileIds.size) {
-        showToast(`${w.answer} için raftaki harfler yetmiyor.`);
+        // Cevap metni toast'a ASLA yazılmaz (kelime bedava açığa çıkar).
+        showToast('Raftaki harfler bu soru için yetmiyor.');
         return;
       }
       applyScoreDelta('player', -20, { breakdown: 'Harf Tarayıcı -20', popLabel: 'Harf Tara' });
