@@ -293,7 +293,7 @@
       font-size: 1.05rem; line-height: 1; cursor: pointer;
     }
     .clue-nav-btn::after {
-      content: ''; position: absolute; inset: -7px 0;
+      content: ''; position: absolute; inset: -11px -2px;
     }
     .clue-nav-btn:disabled { opacity: .35; cursor: default; }
     .clue-main {
@@ -368,7 +368,7 @@
       font-size: 1.05rem; font-weight: 900; box-shadow: 0 3px 8px rgba(0,0,0,.35);
     }
     .pinch-hint {
-      position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+      position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
       z-index: 7; pointer-events: none;
       display: flex; align-items: center; gap: 7px;
       padding: 6px 12px; border-radius: 999px;
@@ -910,6 +910,7 @@
       background: transparent;
       text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
       opacity: 0.95;
+      transition: opacity .35s ease;
     }
 
     /* Onaylanmış taşlar: oyuncu altın alt çizgi, rakip mor alt çizgi.
@@ -917,6 +918,9 @@
     .placed-tile.locked-player .t-pts { color: #8a5a00; }
     .placed-tile.locked-ai .t-pts { color: #5b3fb0; }
     .placed-tile.wrong .t-pts { color: #991b1b; }
+    .placed-tile.locked-player .t-pts,
+    .placed-tile.locked-ai .t-pts { opacity: 0; }
+    .placed-tile.just-locked .t-pts { opacity: .95; }
 
     .placed-tile.locked-player {
       background: linear-gradient(180deg, #fff5dc 0%, #fbd68b 100%);
@@ -1220,15 +1224,15 @@
     .joker-bar {
       flex: 0 0 auto;
       width: 100%;
-      display: flex;
-      flex-wrap: nowrap;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 4px;
-      justify-content: center;
       padding-bottom: 4px;
     }
     .joker-pill {
-      display: inline-flex; align-items: center; gap: 4px;
-      min-height: 36px; padding: 3px 8px;
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      min-height: 44px; padding: 4px 2px;
       border-radius: 999px;
       border: 1.5px solid rgba(255, 255, 255, 0.35);
       background: rgba(255, 255, 255, 0.12);
@@ -1242,10 +1246,12 @@
     .joker-pill:disabled { opacity: 0.45; pointer-events: none; }
     .joker-pill svg { width: 14px; height: 14px; flex: 0 0 auto; }
     .joker-pill .joker-cost {
+      position: absolute; top: -4px; right: -2px;
       font-size: 0.58rem; font-weight: 900;
       background: rgba(255, 255, 255, 0.22);
       border-radius: 999px; padding: 1px 5px;
     }
+    .joker-pill .joker-label { font-size: .55rem; line-height: 1; font-weight: 800; }
     .joker-pill.active-card {
       background: #f5b81c; color: #14204f; border-color: #ffe082;
       box-shadow: 0 0 0 2px rgba(245, 184, 28, 0.45);
@@ -1276,7 +1282,7 @@
       align-items: center;
       justify-content: center;
       gap: 1px;
-      min-height: 40px;
+      min-height: 44px;
       padding: 5px 3px;
       border-radius: 10px;
       border: 1.5px solid transparent;
@@ -1289,6 +1295,10 @@
     }
 
     .btn svg { width: 19px; height: 19px; }
+    .btn .btn-label { font-size: .52rem; line-height: 1; font-weight: 800; }
+    button:focus-visible, input:focus-visible, .rack-tile:focus-visible, .cell:focus-visible {
+      outline: 3px solid #FFC93C; outline-offset: 2px;
+    }
 
     .btn:active { transform: translateY(2px); }
     .btn:disabled { opacity: 0.45; pointer-events: none; }
@@ -2682,19 +2692,19 @@
     <!-- Joker hapları: Taktikler & Jokerler -->
     <div class="joker-bar" id="joker-bar">
       <button class="joker-pill" id="btn-scan" onclick="useLetterScanner()" title="Harf Tara: seçili kelimenin harflerini rafta parlat (-20 puan)" aria-label="Harf Tara">
-        <i data-lucide="scan-eye"></i><span class="joker-cost">-20</span>
+        <i data-lucide="scan-eye"></i><span class="joker-label">Tara</span><span class="joker-cost">-20</span>
       </button>
       <button class="joker-pill" id="btn-gold" onclick="useGoldJoker()" title="Altın Joker: seçilen boş kareye doğru harfi koy (maçta 1)" aria-label="Altın Joker">
-        <i data-lucide="star"></i><span class="joker-cost" id="badge-gold">1</span>
+        <i data-lucide="star"></i><span class="joker-label">Altın</span><span class="joker-cost" id="badge-gold">1</span>
       </button>
       <button class="joker-pill" id="btn-wordopen" onclick="useWordOpen()" title="Kelime Aç: seçili kelimenin kalan harflerini aç (maçta 1)" aria-label="Kelime Aç">
-        <i data-lucide="sparkles"></i><span class="joker-cost" id="badge-wordopen">1</span>
+        <i data-lucide="sparkles"></i><span class="joker-label">Aç</span><span class="joker-cost" id="badge-wordopen">1</span>
       </button>
       <button class="joker-pill" id="btn-double" onclick="useDoubleCard()" title="2× Tur Kartı: bu turun puanını ikiye katla (maçta 1)" aria-label="2× Tur Kartı">
-        <i data-lucide="zap"></i><span class="joker-cost" id="badge-double">1</span>
+        <i data-lucide="zap"></i><span class="joker-label">2× Tur</span><span class="joker-cost" id="badge-double">1</span>
       </button>
       <button class="joker-pill" id="btn-shield" onclick="useShieldCard()" title="Hata Kalkanı: bu turda yanlış harf cezası yok (maçta 1)" aria-label="Hata Kalkanı">
-        <i data-lucide="shield"></i><span class="joker-cost" id="badge-shield">1</span>
+        <i data-lucide="shield"></i><span class="joker-label">Kalkan</span><span class="joker-cost" id="badge-shield">1</span>
       </button>
     </div>
 
@@ -2707,20 +2717,20 @@
     <div class="action-bar">
       <button class="btn swap" id="btn-swap" onclick="executeBagSwap()" title="Torbadan Harf Değiştir" aria-label="Yenile">
         <span class="badge-cnt" id="badge-swap">2</span>
-        <i data-lucide="refresh-cw"></i>
+        <i data-lucide="refresh-cw"></i><span class="btn-label">Yenile</span>
       </button>
       <button class="btn trade" id="btn-trade" onclick="maybeOfferBlindTrade()" title="Rakiple 2şer taş kör takas" aria-label="Kör Takas">
         <span class="badge-cnt" id="badge-trade">1</span>
-        <i data-lucide="arrow-left-right"></i>
+        <i data-lucide="arrow-left-right"></i><span class="btn-label">Takas</span>
       </button>
       <button class="btn pass" id="btn-pass" onclick="executeSimplePass()" title="Pas Geç" aria-label="Pas">
-        <i data-lucide="skip-forward"></i>
+        <i data-lucide="skip-forward"></i><span class="btn-label">Pas</span>
       </button>
       <button class="btn hint" id="btn-hint" onclick="useWordHint()" title="Kelime İpucu Aç" aria-label="İpucu">
-        <i data-lucide="sparkles"></i>
+        <i data-lucide="sparkles"></i><span class="btn-label">İpucu</span>
       </button>
       <button class="btn primary" id="btn-confirm" onclick="confirmMove()" title="Hamleyi Onayla" aria-label="Onayla">
-        <i data-lucide="check-circle-2"></i>
+        <i data-lucide="check-circle-2"></i><span class="btn-label">Onayla</span>
       </button>
     </div>
 
@@ -2857,7 +2867,7 @@
       <h3 class="modal-title">Profil Ayarları</h3>
       <div class="profile-row">
         <span>Oyuncu adı</span>
-        <input type="text" id="profile-name" maxlength="18" placeholder="SEN" />
+        <input type="text" id="profile-name" maxlength="18" placeholder="SEN" aria-label="Oyuncu adı" autocomplete="name" />
       </div>
       <div class="profile-row">
         <span>Oturum</span>
@@ -2995,8 +3005,8 @@
           <div class="lb-empty" style="padding:8px 0 0;">Arkadaşın katıldığında maç otomatik başlar.</div>
         </div>
         <div class="profile-row" style="margin-top:12px;">
-          <input type="text" id="friend-code-input" maxlength="6" placeholder="Davet kodu"
-                 autocomplete="off" autocapitalize="characters" spellcheck="false"
+          <input type="text" id="friend-code-input" maxlength="6" placeholder="Davet kodu" aria-label="Davet kodu"
+                 autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"
                  style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:800;" />
         </div>
         <div class="profile-row">
@@ -3007,8 +3017,8 @@
       <div class="friend-section" id="friend-tab-name">
         <div class="lb-empty" style="padding:4px 0;">Oyuncu adını yaz; çevrimiçi oda açıp davet gönderelim.</div>
         <div class="profile-row">
-          <input type="text" id="friend-name-input" maxlength="24" placeholder="Oyuncu adı (ör. Ayşe)"
-                 autocomplete="off" spellcheck="false" />
+          <input type="text" id="friend-name-input" maxlength="24" placeholder="Oyuncu adı (ör. Ayşe)" aria-label="Oyuncu adı"
+                 autocomplete="off" spellcheck="false" inputmode="text" />
           <button class="btn primary" id="friend-invite-btn" onclick="inviteFriendByName()">Davet Et</button>
         </div>
         <div id="friend-invite-status" class="lb-empty" style="padding:6px 0 0;"></div>
@@ -5058,7 +5068,15 @@
               : 'Bu kare kullanılmıyor';
             div.textContent = '🔒';
           } else if (cell.type === 'letter') {
+            div.tabIndex = -1;
             div.addEventListener('click', () => handleLetterCellClick(r, c));
+            div.addEventListener('keydown', e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                handleLetterCellClick(r, c);
+              }
+            });
             renderLetterCell(cell);
           } else {
             renderClueOnlyCell(cell, div);
@@ -5612,8 +5630,18 @@
         const isScanHit = scanHitTileIds.has(tile.id);
         div.className = `rack-tile ${selectedRackId === tile.id ? 'selected' : ''} ${isSwapped ? 'swapped' : ''} ${isScanHit ? 'scan-hit' : ''}`.trim();
         div.dataset.tileId = tile.id;
+        div.tabIndex = 0;
+        div.setAttribute('role', 'button');
+        div.setAttribute('aria-label', `${tile.char} taşı, ${LETTER_VALUES[tile.char] ?? 0} puan`);
         if (isSwapped) div.title = 'Kör takasla rakipten geldi';
         div.innerHTML = `${tile.char}<span class="pts">${LETTER_VALUES[tile.char] ?? 0}</span>`;
+        div.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            handleRackTileTap(tile.id);
+          }
+        });
         initCustomPointerDrag(div, tile);
         rackEl.appendChild(div);
       });
@@ -6101,6 +6129,7 @@
         if (c.el) {
           c.el.classList.remove('active', 'in-word', 'active-clue');
           c.el.removeAttribute('aria-selected');
+          if (c.type === 'letter') c.el.tabIndex = (c === activeCell ? 0 : -1);
         }
       });
       const prevBtn = document.getElementById('clue-prev-btn');
@@ -6557,7 +6586,7 @@
     const JOKER_INFO = {
       scan: { title: 'Harf Tara', text: 'Seçili kelimenin harflerine uyan raftaki taşları altınla parlatır. Böylece hangi taşı nereye koyacağını görürsün.', cost: 'Bedel: -20 puan' },
       gold: { title: 'Altın Joker', text: 'Boş bir kareye dokun; doğru harf otomatik yerleşir ve kilitlenir. Puan vermez.', cost: 'Bedel: maçta 1 hak' },
-      wordopen: { title: 'Kelime Aç', text: 'Seçili kelimenin kalan tüm boş karelerini doğru harflerle doldurur ve kelimeyi anında tamamlar. Sıra rakibe geçer.', cost: 'Bedel: maçta 1 hak' },
+      wordopen: { title: 'Kelime Aç', text: 'Seçili kelimenin kalan tüm boş karelerini doğru harflerle doldurur ve kelimeyi anında tamamlar. Sıra rakibe geçer.', cost: 'Bedel: maçta 1 hak • Reklam/VIP yakında' },
       double: { title: '2× Tur Kartı', text: 'Bu turun puanını ikiye katlar. Hamleni onaylamadan önce aktifleştir.', cost: 'Bedel: maçta 1 hak' },
       shield: { title: 'Hata Kalkanı', text: 'Bu turda yanlış harf koysan bile puan düşmez.', cost: 'Bedel: maçta 1 hak' }
     };
@@ -6616,7 +6645,7 @@
       const canAct = turn === 'player' && !gameOver;
       btn('btn-gold', canAct && jokerRights.altin > 0);
       document.getElementById('btn-gold')?.classList.toggle('targeting', goldTargeting);
-      btn('btn-wordopen', canAct && jokerRights.kelimeAc > 0);
+      btn('btn-wordopen', canAct);
       btn('btn-double', canAct && jokerRights.ikiKat > 0 && !activeDoubleCard, activeDoubleCard);
       btn('btn-shield', canAct && jokerRights.kalkan > 0 && !activeShield, activeShield);
       btn('btn-scan', canAct);
@@ -6650,7 +6679,11 @@
       showToast(goldTargeting ? 'Altın Joker: doğru harf için bir boş kareye dokun.' : 'Altın Joker iptal edildi.');
     }
     function useWordOpen() {
-      if (turn !== 'player' || gameOver || jokerRights.kelimeAc <= 0) return;
+      if (turn !== 'player' || gameOver) return;
+      if (jokerRights.kelimeAc <= 0) {
+        showToast('Reklamlı/VIP Kelime Aç yakında yayında.');
+        return;
+      }
       if (!jokerSeen('wordopen')) { showJokerInfo('wordopen', useWordOpen); return; }
       let w = activeWord && !activeWord.solved ? activeWord : currentPuzzle.words.find(x => !x.solved);
       if (!w) { showToast('Çözülecek kelime kalmadı.'); return; }
