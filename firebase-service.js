@@ -391,6 +391,41 @@
     });
   }
 
+  function reportClue(payload) {
+    return init().then(function (ok) {
+      if (!ok) throw new Error('Firebase hazır değil.');
+      var m = state.m;
+      var user = state.auth.currentUser;
+      if (!user) throw new Error('Oturum hazır değil.');
+      var allowed = ['yanlis-cevap', 'alakasiz-ipucu', 'yazim', 'tekrar'];
+      var reason = String((payload && payload.reason) || 'alakasiz-ipucu');
+      if (allowed.indexOf(reason) < 0) reason = 'alakasiz-ipucu';
+      var wordId = String((payload && payload.wordId) || '').slice(0, 64);
+      var clue = String((payload && payload.clue) || '').slice(0, 200);
+      var answer = String((payload && payload.answer) || '').slice(0, 32);
+      var note = String((payload && payload.note) || '').slice(0, 120);
+      var seed = user.uid + '|' + wordId + '|' + clue + '|' + reason;
+      var h = 2166136261;
+      for (var i = 0; i < seed.length; i++) {
+        h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+      }
+      var docId = user.uid + '_' + (h >>> 0).toString(36);
+      var ref = m.fs.doc(state.db, 'clueReports', docId);
+      return m.fs.getDoc(ref).then(function (snap) {
+        if (snap.exists()) return { duplicate: true };
+        return m.fs.setDoc(ref, {
+          uid: user.uid,
+          wordId: wordId,
+          answer: answer,
+          clue: clue,
+          reason: reason,
+          note: note,
+          createdAt: m.fs.serverTimestamp()
+        }).then(function () { return { duplicate: false }; });
+      });
+    });
+  }
+
   /* Misafirken yazılan sonuçları Google bağlantısından sonra görünür yapar.
     UID değişmediği için veri taşınmaz; yalnızca public bayrağı çevrilir ve
     en yüksek skor leaderboard koleksiyonuna kopyalanır. */
@@ -877,6 +912,7 @@
     linkGoogle: linkGoogle,
     signOut: signOut,
     deleteAccount: deleteAccount,
+    reportClue: reportClue,
     updateProfileName: updateProfileName,
     submitScore: submitScore,
     fetchTop5: fetchTop5,

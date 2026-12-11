@@ -2768,11 +2768,47 @@
       <div class="clue-sheet-text" id="clue-sheet-text">İpucu seçilmedi</div>
       <div class="clue-sheet-meta" id="clue-sheet-meta"></div>
       <div class="clue-sheet-cross" id="clue-sheet-cross"></div>
+      <div style="margin-top:8px; text-align:right;">
+        <button type="button" class="btn" onclick="openClueReport()" aria-label="Bu ipucunu hatalı bildir">⚑ Hatalı ipucu</button>
+      </div>
       <div class="trade-actions" style="margin-top:14px;">
         <button type="button" class="btn" onclick="selectAdjacentWord(-1)">‹ Önceki</button>
         <button type="button" class="btn primary" onclick="closeClueSheet()">Tamam</button>
         <button type="button" class="btn" onclick="selectAdjacentWord(1)">Sonraki ›</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Hatalı ipucu bildirimi -->
+  <div class="modal-backdrop" id="clue-report-modal" onclick="closeClueReport()">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()" role="dialog" aria-label="Hatalı ipucu bildirimi">
+      <h3 class="modal-title">İpucu hatalı mı?</h3>
+      <p id="clue-report-preview" style="overflow-wrap:anywhere;"></p>
+      <select id="clue-report-reason" aria-label="Bildirim nedeni" style="width:100%; margin:8px 0; padding:10px; border-radius:10px;">
+        <option value="yanlis-cevap">Yanlış cevap</option>
+        <option value="alakasiz-ipucu">Alakasız ipucu</option>
+        <option value="yazim">Yazım hatası</option>
+        <option value="tekrar">Tekrar eden soru</option>
+      </select>
+      <input type="text" id="clue-report-note" maxlength="120" placeholder="İsteğe bağlı not" aria-label="İsteğe bağlı not" />
+      <div class="trade-actions" style="margin-top:12px;">
+        <button type="button" class="btn primary" onclick="submitClueReport()">Gönder</button>
+        <button type="button" class="btn" onclick="closeClueReport()">Vazgeç</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kelime Aç ek hak -->
+  <div class="modal-backdrop" id="wordopen-extra-modal" onclick="closeWordOpenExtra()">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()" role="dialog" aria-label="Kelime Aç ek hakkı">
+      <h3 class="modal-title">Kelime Aç</h3>
+      <p>Ücretsiz hakkın bitti. <b>100 Altın</b> ile bir ek hak alabilirsin.</p>
+      <p class="lb-empty">Bakiyen: <b id="wordopen-gold-balance">0</b> Altın</p>
+      <div class="trade-actions">
+        <button type="button" class="btn primary" id="wordopen-buy-gold" onclick="buyWordOpenWithGold()">100 Altınla Aç</button>
+        <button type="button" class="btn" onclick="closeWordOpenExtra()">Vazgeç</button>
+      </div>
+      <p class="lb-empty" style="padding-top:8px;">Reklamla açma yakında yayında.</p>
     </div>
   </div>
 
@@ -2891,6 +2927,10 @@
         <button class="btn" id="profile-theme-btn" onclick="toggleThematicClues()">Açık</button>
       </div>
       <div class="profile-row">
+        <span>Günlük hatırlatma</span>
+        <button class="btn" id="daily-reminder-btn" onclick="toggleDailyReminder()">Açık</button>
+      </div>
+      <div class="profile-row">
         <span>Kontrast</span>
         <div class="seg-group" id="read-contrast-group">
           <button type="button" data-readcontrast="normal" onclick="setReadContrast('normal')">Normal</button>
@@ -2913,7 +2953,7 @@
         <span>İlerleme</span>
         <button class="btn" onclick="resetProfile()">Sıfırla</button>
       </div>
-      <div class="lb-empty" style="padding:4px 0;">Seviye <b id="profile-level">1</b> • <span id="profile-xp">0 XP</span></div>
+      <div class="lb-empty" style="padding:4px 0;">Seviye <b id="profile-level">1</b> • <span id="profile-xp">0 XP</span> • <span id="profile-gold">0</span> Altın</div>
       <button class="btn primary" onclick="saveProfileSettings()">Kaydet</button>
     </div>
   </div>
@@ -3172,6 +3212,8 @@
         },
         rewardedInterestUnlocked: false,
         thematicClues: true,
+        dailyReminder: true,
+        gold: 0,
         magnets: [],
         dailyTargetToday: null,
         // Kategori bazında istatistik: doğru/yanlış harf, tamamlanan kelime,
@@ -3214,6 +3256,8 @@
           },
           rewardedInterestUnlocked: false,
           thematicClues: true,
+          dailyReminder: true,
+          gold: 0,
           magnets: [],
           dailyTargetToday: null,
           stats: {},
@@ -3444,6 +3488,28 @@
       const list = CengoraProfile.data.magnets || [];
       return list.some(m => m && m.date === dailyKey());
     }
+    function shiftDailyKey(dateStr, deltaDays) {
+      const d = new Date(String(dateStr) + 'T12:00:00Z');
+      if (Number.isNaN(d.getTime())) return '';
+      d.setUTCDate(d.getUTCDate() + deltaDays);
+      return dailyKey(d);
+    }
+    function dailyStreakCount() {
+      const dates = new Set((CengoraProfile.data.magnets || []).map(m => m && m.date).filter(Boolean));
+      let cur = dailyTargetFoundToday() ? dailyKey() : shiftDailyKey(dailyKey(), -1);
+      if (!cur || !dates.has(cur)) return 0;
+      let n = 0;
+      while (dates.has(cur)) { n++; cur = shiftDailyKey(cur, -1); }
+      return n;
+    }
+    function dailyStreakDanger() {
+      if (CengoraProfile.data.dailyReminder === false || hasFinishedDaily()) return false;
+      if (dailyStreakCount() < 1) return false;
+      const hour = Number(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Istanbul', hour: '2-digit', hour12: false
+      }).format(new Date()));
+      return hour >= 18;
+    }
     function rememberDailyTargetToday() {
       if (!dailyTarget || typeof CengoraProfile === 'undefined') return;
       const rec = { date: dailyKey(), answer: dailyTarget.answer, len: dailyTarget.length };
@@ -3535,6 +3601,7 @@
       if (!hit) return;
       list.unshift({ date: dailyKey(), answer: dailyTarget.answer, len: dailyTarget.length });
       CengoraProfile.data.magnets = list.slice(0, 366);
+      CengoraProfile.data.gold = Math.max(0, Math.floor(Number(CengoraProfile.data.gold) || 0)) + 50;
       CengoraProfile.addXp(DAILY_MAGNET_XP);
       applyScoreDelta('player', DAILY_TARGET_BONUS, { breakdown: `Günün hedefi bonusu +${DAILY_TARGET_BONUS}`, popLabel: 'Günün hedefi' });
       showToast(`🎯 Günün hedefi tamam! ${dailyTarget.answer} — magnet +${DAILY_MAGNET_XP} XP ve ilk tamamlama bonusu +${DAILY_TARGET_BONUS} puan`);
@@ -3558,8 +3625,13 @@
       const finished = hasFinishedDaily();
       const foundToday = FEATURE_DAILY_TARGET && dailyTargetFoundToday();
       const storedTarget = FEATURE_DAILY_TARGET ? storedDailyTargetToday() : null;
+      const reminderOn = CengoraProfile.data.dailyReminder !== false;
+      const streak = reminderOn && FEATURE_DAILY_TARGET ? dailyStreakCount() : 0;
+      const streakDanger = reminderOn && dailyStreakDanger();
       if (sub) sub.textContent = finished ? 'Bugünün bulmacası tamamlandı — yarın yeni bulmaca'
         : foundToday ? 'Hedef tamam magneti kazandın'
+        : streakDanger ? `🔥 ${streak} günlük serin tehlikede — bugün bitir`
+        : streak > 0 ? `🔥 ${streak} günlük seri`
         : storedTarget ? `🎯 Hedef kelime: ${storedTarget.answer}`
         : played ? 'Bugünün bulmacası yarım kaldı, kaldığın yerden devam et'
         : 'Herkes için aynı bulmaca';
@@ -4704,6 +4776,18 @@
       updateThemeBadge(currentPuzzle);
     }
 
+    function syncDailyReminderUI() {
+      const btn = document.getElementById('daily-reminder-btn');
+      if (btn) btn.textContent = CengoraProfile.data.dailyReminder === false ? 'Kapalı' : 'Açık';
+    }
+
+    function toggleDailyReminder() {
+      CengoraProfile.data.dailyReminder = CengoraProfile.data.dailyReminder === false;
+      CengoraProfile.save();
+      syncDailyReminderUI();
+      updateDailyCard();
+    }
+
     function updateThemeBadge(puzzle) {
       const badge = document.getElementById('theme-badge');
       if (!badge) return;
@@ -4741,6 +4825,8 @@
       if (pLevel) pLevel.textContent = String(lvl);
       const pXp = document.getElementById('profile-xp');
       if (pXp) pXp.textContent = `${xp} XP`;
+      const pGold = document.getElementById('profile-gold');
+      if (pGold) pGold.textContent = String(Math.max(0, Math.floor(Number(CengoraProfile.data.gold) || 0)));
     }
 
     /* Excel şablonu doğrulayıcı:
@@ -5804,6 +5890,59 @@
       document.getElementById('clue-sheet')?.classList.remove('open');
     }
 
+    function queueClueReportLocal(payload) {
+      try {
+        const key = 'cengora_clue_reports_v1';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        const exists = Array.isArray(list) && list.some(x => x.wordId === payload.wordId && x.clue === payload.clue && x.reason === payload.reason);
+        if (!exists) {
+          list.push({ ...payload, at: Date.now() });
+          localStorage.setItem(key, JSON.stringify(list.slice(-50)));
+        }
+      } catch (_) {}
+    }
+
+    function openClueReport() {
+      if (!activeWord || activeWord.solved) { showToast('Önce çözülmemiş bir soru seç.'); return; }
+      const preview = document.getElementById('clue-report-preview');
+      if (preview) preview.textContent = clueTextOf(activeWord);
+      const note = document.getElementById('clue-report-note');
+      if (note) note.value = '';
+      document.getElementById('clue-report-modal')?.classList.add('open');
+    }
+
+    function closeClueReport() {
+      document.getElementById('clue-report-modal')?.classList.remove('open');
+    }
+
+    function submitClueReport() {
+      const w = activeWord;
+      if (!w) { closeClueReport(); return; }
+      const reasonEl = document.getElementById('clue-report-reason');
+      const noteEl = document.getElementById('clue-report-note');
+      const payload = {
+        wordId: String(w.sourceId || w.id || ''),
+        answer: trUpper(w.fullAnswer || w.answer || ''),
+        clue: clueTextOf(w),
+        reason: reasonEl ? reasonEl.value : 'alakasiz-ipucu',
+        note: noteEl ? noteEl.value.trim().slice(0, 120) : ''
+      };
+      const done = (msg) => { closeClueReport(); showToast(msg); };
+      const fb = window.CengoraFirebase;
+      if (fb && typeof fb.reportClue === 'function') {
+        fb.reportClue(payload).then(result => {
+          if (result && result.duplicate) done('Bu soru daha önce bildirilmiş.');
+          else done('Bildirim gönderildi, teşekkürler.');
+        }).catch(() => {
+          queueClueReportLocal(payload);
+          done('Bildirim cihazda saklandı.');
+        });
+      } else {
+        queueClueReportLocal(payload);
+        done('Bildirim cihazda saklandı.');
+      }
+    }
+
     function handleLetterCellClick(r, c) {
       if (turn !== 'player' || gameOver) return;
       const cell = cellMap[`${r},${c}`];
@@ -6227,6 +6366,7 @@
       words.forEach(w => {
         w.solved = true;
         if (actor === 'player') {
+          CengoraProfile.data.gold = Math.max(0, Math.floor(Number(CengoraProfile.data.gold) || 0)) + 5;
           CengoraProfile.recordSolve(w.category, !w.hadMistakeOrHint);
           // Bağımsız çözüm: kelimenin hiçbir hücresi rakip tarafından
           // kilitlenmemişse (given başlangıç harfleri sayılmaz).
@@ -6689,10 +6829,34 @@
       updateJokerUI();
       showToast(goldTargeting ? 'Altın Joker: doğru harf için bir boş kareye dokun.' : 'Altın Joker iptal edildi.');
     }
+    function openWordOpenExtra() {
+      const balance = Math.max(0, Math.floor(Number(CengoraProfile.data.gold) || 0));
+      const balEl = document.getElementById('wordopen-gold-balance');
+      if (balEl) balEl.textContent = String(balance);
+      const buyBtn = document.getElementById('wordopen-buy-gold');
+      if (buyBtn) buyBtn.disabled = balance < 100;
+      document.getElementById('wordopen-extra-modal')?.classList.add('open');
+    }
+    function closeWordOpenExtra() {
+      document.getElementById('wordopen-extra-modal')?.classList.remove('open');
+    }
+    function buyWordOpenWithGold() {
+      const cost = 100;
+      const balance = Math.max(0, Math.floor(Number(CengoraProfile.data.gold) || 0));
+      if (balance < cost) { showToast('Yeterli altın yok.'); return; }
+      CengoraProfile.data.gold = balance - cost;
+      jokerRights.kelimeAc = 1;
+      CengoraProfile.save();
+      closeWordOpenExtra();
+      updateJokerUI();
+      showToast('Ek Kelime Aç hakkı alındı.');
+      useWordOpen();
+    }
+
     function useWordOpen() {
       if (turn !== 'player' || gameOver) return;
       if (jokerRights.kelimeAc <= 0) {
-        showToast('Reklamlı/VIP Kelime Aç yakında yayında.');
+        openWordOpenExtra();
         return;
       }
       if (!jokerSeen('wordopen')) { showJokerInfo('wordopen', useWordOpen); return; }
@@ -7394,7 +7558,7 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         if (document.getElementById('matchmaking-modal')?.classList.contains('open')) { cancelAutoMatch(); return; }
-        closeClueSheet(); closeCrossPanel(); closeFriendMatches(); closeFriendModal(); closeGameOver();
+        closeClueSheet(); closeClueReport(); closeWordOpenExtra(); closeCrossPanel(); closeFriendMatches(); closeFriendModal(); closeGameOver();
         if (window.closePrivacyPolicy) window.closePrivacyPolicy();
         if (window.closeDeleteAccount) window.closeDeleteAccount();
         return;
@@ -8166,7 +8330,8 @@
           bagSwapsRemaining: bagSwapsRemaining || 0, blindTradeRemaining: blindTradeRemaining || 0,
           rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
           rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0,
-          swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0
+          swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0,
+          jokerRights: Object.assign({}, jokerRights)
         };
         localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(snap));
       } catch (_) { /* depolama kapalı/dolu olabilir */ }
@@ -8222,6 +8387,9 @@
         rivalBlindTradeRemaining = Number(s.rivalBlindTradeRemaining) || 0;
         swappedTileIds = new Set(s.swappedTileIds || []);
         consecutiveNoMovePasses = Number(s.consecutiveNoMovePasses) || 0;
+        if (s.jokerRights) {
+          jokerRights = Object.assign({ altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 }, s.jokerRights);
+        }
         turn = s.turn === 'ai' ? 'ai' : 'player';
         gameOver = false;
         dailyTarget = (isDailyGame && FEATURE_DAILY_TARGET) ? pickDailyTarget() : null;
@@ -8979,6 +9147,7 @@
     applyReadSettings();
     updateLevelBadge();
     syncThematicCluesUI();
+    syncDailyReminderUI();
     document.getElementById('player-name').textContent = CengoraProfile.data.name || 'SEN';
     refreshHomeLeaderboardPreview();
     syncCategoryChips(selectedCategory);
