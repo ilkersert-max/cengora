@@ -2416,6 +2416,8 @@
     }
 
     .top-bag-count b { font-size: 1rem; color: #ffe082; text-shadow: 0 0 4px rgba(0,0,0,0.5); }
+    /* Şaşırtmaca (decoy) aktif rozeti: yalnızca Usta modunda görünür. */
+    .decoy-chip { border-color: #ffb020; color: #ffd54d; font-size: 0.62rem; }
     .top-bag-count.is-empty { border-color: rgba(255,255,255,0.35); opacity: 0.92; }
     .top-bag-count.is-empty b { color: #fff3c4; }
     .home-icon-btn { padding: 2px 5px; }
@@ -2642,6 +2644,7 @@
         <div class="brand-logo">ÇENGORA</div>
         <div class="mini-controls">
           <span class="top-bag-count" title="Kalan harf sayısı">Harf: <b id="bag-count">0</b></span>
+          <span class="top-bag-count decoy-chip" id="decoy-chip" style="display:none" title="Usta modu: torbada 6 şaşırtmaca taş var; kalan taşlar puanla sayılır">Şaşırtmaca aktif</span>
           <button class="mini-btn home-icon-btn" onclick="askExitGame()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
             <i data-lucide="home" style="width:11px;height:11px;"></i>
           </button>
@@ -2996,8 +2999,9 @@
         <div class="howto-step"><i data-lucide="sparkles"></i><p><b>3. Bonuslar ve soru bandı.</b><br>Raftaki 5 taşın tamamını aynı hamlede doğru koyarsan +10 Raf Bonusu alırsın. Soru bandındaki ‹ › oklarıyla soru değiştir; ortaya dokununca sorunun tamamını gör. Ortak harfte iki soru birlikte açılır.</p></div>
         <div class="howto-step"><i data-lucide="move-horizontal"></i><p><b>4. Büyüt.</b><br>Tahtaya iki parmakla pinch yaparak büyütüp kaydırabilirsin. Çift dokunma görünümü sıfırlar.</p></div>
         <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>5. Takılırsan ve bitiş.</b><br>Taşın var ama işe yaramıyorsa Pas Geç belirir. Taşların tamamen biterse oyun biter; rakibin elinde kalan taşların puanı bitiren oyuncuya eklenir, rakibinden düşülür ve balonda gösterilir. İpucu bir harfi açar.</p></div>
-        <div class="howto-step"><i data-lucide="zap"></i><p><b>6. Jokerler ve takas.</b><br>Yenile (2 hak) rafı değiştirir. Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir. Harf Tara (-20), Altın Joker, Kelime Aç, 2× Tur ve Hata Kalkanı maçta birer kezdir; ilk kullanımda açıklaması çıkar.</p></div>
-        <div class="howto-step"><i data-lucide="users"></i><p><b>7. Modlar.</b><br>HEMEN OYNA gerçek rakibi arar; 20 sn geri sayımda Vazgeçebilirsin, bulunamazsa botla başlarsın. Arkadaşla Oyna davet kodu/isimle davettir. Günün Bulmacası herkes için aynıdır ve günde bir kez oynanır.</p></div>
+        <div class="howto-step"><i data-lucide="shuffle"></i><p><b>6. Şaşırtmaca taşlar (Usta modu).</b><br>Seviye 5 ve üzerinde torbaya 6 sahte harf karışır; normal taş gibi görünür ve puanlanır. Oyun sonunda elinde kalan taşların puanı (şaşırtmaca taşlar dahil) rakibe geçecek şekilde hesaplanır. Üstteki “Şaşırtmaca aktif” rozeti bu modun açık olduğunu gösterir.</p></div>
+        <div class="howto-step"><i data-lucide="zap"></i><p><b>7. Jokerler ve takas.</b><br>Yenile (2 hak) rafı değiştirir. Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir. Harf Tara (-20), Altın Joker, Kelime Aç, 2× Tur ve Hata Kalkanı maçta birer kezdir; ilk kullanımda açıklaması çıkar.</p></div>
+        <div class="howto-step"><i data-lucide="users"></i><p><b>8. Modlar.</b><br>HEMEN OYNA gerçek rakibi arar; 20 sn geri sayımda Vazgeçebilirsin, bulunamazsa botla başlarsın. Arkadaşla Oyna davet kodu/isimle davettir. Günün Bulmacası herkes için aynıdır ve günde bir kez oynanır.</p></div>
       </div>
       <button class="btn primary" type="button" onclick="closeHowTo()">Anladım, Başlayalım</button>
     </div>
@@ -5016,7 +5020,7 @@
       initGame(puzzle);
       updateThemeBadge(puzzle);
       showToast(CengoraProfile.isMasterMode()
-        ? 'Usta Modu: Şaşırtmaca taşlar aktif!'
+        ? 'Usta Modu: 6 şaşırtmaca taş torbada! Kalan taşlar puanla sayılır.'
         : gameMode === 'ai'
           ? 'Bilgisayara karşı maç hazır!'
           : 'Dinamik Çengora bulmacası hazır!');
@@ -5159,6 +5163,8 @@
           decoyBag.push(extraAlphabet[Math.floor(Math.random() * extraAlphabet.length)]);
         }
       }
+      const decoyChip = document.getElementById('decoy-chip');
+      if (decoyChip) decoyChip.style.display = CengoraProfile.isMasterMode() ? '' : 'none';
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
