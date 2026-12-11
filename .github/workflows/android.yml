@@ -25,14 +25,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -74,6 +74,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           SIGNED: ${{ steps.keystore.outputs.signed }}
         run: |
+          # Windows'ta uretilen repo gradlew'e +x biti vermez; CI'da duzelt.
+          chmod +x gradlew
           if [ "$SIGNED" = "true" ]; then
             ./gradlew bundleRelease --console=plain \
               -Pandroid.injected.signing.store.file="${{ steps.keystore.outputs.store }}" \
