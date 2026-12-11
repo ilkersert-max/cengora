@@ -4601,6 +4601,7 @@
           if (!isDragging && Math.hypot(dx, dy) > 6) {
             isDragging = true;
             selectedRackId = null;
+            refreshCandidateHighlights(tileObj.id);
             tileEl.classList.add('dragging-origin');
 
             ghostEl = document.createElement('div');
@@ -4636,6 +4637,7 @@
         const cleanup = () => {
           tileEl.classList.remove('dragging-origin');
           if (hoveredCell) hoveredCell.classList.remove('drag-hover');
+          refreshCandidateHighlights();
           if (ghostEl) ghostEl.remove();
           tileEl.removeEventListener('pointermove', onMove);
           tileEl.removeEventListener('pointerup', onUp);
@@ -5783,12 +5785,14 @@
 
     /* Seçili taşın (ya da tek kalan taşın) uyduğu boş kareleri vurgula.
        Amaç: son taşın gideceği yeri gözden kaçırmayı azaltmak. */
-    function refreshCandidateHighlights() {
+    function refreshCandidateHighlights(overrideTileId) {
       document.querySelectorAll('#grid-container .cell.candidate-hit')
         .forEach(el => el.classList.remove('candidate-hit'));
       if (turn !== 'player' || gameOver || !cellMap) return;
       const unused = rackTiles.filter(t => t && !t.used);
-      let tile = rackTiles.find(t => t.id === selectedRackId && !t.used) || null;
+      let tile = null;
+      if (overrideTileId) tile = rackTiles.find(t => t.id === overrideTileId && !t.used) || null;
+      if (!tile) tile = rackTiles.find(t => t.id === selectedRackId && !t.used) || null;
       if (!tile && unused.length === 1) tile = unused[0];
       if (!tile) return;
       Object.values(cellMap).forEach(c => {
