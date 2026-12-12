@@ -6830,7 +6830,7 @@
         cells: placedCells,
         delayMs: wrongCells.length ? 650 : 220
       });
-      showMoveNotice('player', placedCells.length);
+      showMoveNotice('player', placedCells.length, finalTotal);
       if (result.rackBonus > 0) showToast(`Raf Bonusu +${result.rackBonus}!`);
 
       if (wrongCells.length > 0) {
@@ -7286,18 +7286,21 @@
 
     // Hamle bildirimi yalnızca karşı oyuncunun kartında görünür; merkezi
     // toast oyuncunun kendi hamlesiyle karışmasın diye kullanılmaz.
-    function showMoveNotice(actor, count) {
+    function showMoveNotice(actor, count, points) {
       if (!count) return;
       clearMoveNotice();
       const recipient = actor === 'player' ? 'ai' : 'player';
       const actorLabel = actor === 'player'
         ? (gameMode === 'friend' ? 'OYUNCU 1' : 'SEN')
         : (gameMode === 'ai' ? 'BİLGİSAYAR' : 'ARKADAŞ');
+      const pointsText = (points === undefined || points === null)
+        ? ''
+        : ` • ${points > 0 ? '+' + points : points < 0 ? '−' + Math.abs(points) : 0} puan`;
       moveNotice = {
         recipient,
         /* Kısa metin: dar kartta satır kırılması hâlâ tahta yüksekliğini
            değiştirmesin diye tek satırda kalır. */
-        text: `${actorLabel} ${count} harf`,
+        text: `${actorLabel} ${count} harf${pointsText}`,
         timer: setTimeout(() => {
           moveNotice = null;
           renderStatuses();
@@ -7593,7 +7596,7 @@
             cell: chosen[chosen.length - 1],
             cells: chosen
           });
-          showMoveNotice('ai', chosen.length);
+          showMoveNotice('ai', chosen.length, aiResult.total);
 
           refillRack(false);
           refillAiRack(false);
