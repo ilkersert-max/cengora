@@ -1275,8 +1275,13 @@
       animation: candidate-pulse 1.1s ease-in-out infinite;
     }
     @keyframes candidate-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+    /* Oyun bitiminde son hamlenin kareleri kalıcı vurgulanır. */
+    .cell.last-move {
+      box-shadow: inset 0 0 0 3px #FF9F1C, 0 0 12px rgba(255, 159, 28, 0.9);
+      animation: candidate-pulse 1.4s ease-in-out infinite;
+    }
     @media (prefers-reduced-motion: reduce) {
-      .cell.candidate-hit { animation: none; }
+      .cell.candidate-hit, .cell.last-move { animation: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       .joker-pill.targeting { animation: none; }
@@ -2653,7 +2658,6 @@
       <div class="brand-center">
         <div class="brand-logo">ÇENGORA</div>
         <div class="mini-controls">
-          <span class="top-bag-count" title="Kalan harf sayısı">Harf: <b id="bag-count">0</b></span>
           <span class="top-bag-count decoy-chip" id="decoy-chip" style="display:none" title="Usta modu: torbada 6 şaşırtmaca taş var; kalan taşlar puanla sayılır">Şaşırtmaca aktif</span>
           <button class="mini-btn home-icon-btn" onclick="askExitGame()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
             <i data-lucide="home" style="width:11px;height:11px;"></i>
@@ -4695,6 +4699,10 @@
     let aiRackTiles = [];
     let decoyBag = [];
     let turnPlacedTileIds = new Set();
+    /* Son hamle vurgusu için yakalanan kare anahtarları (oyuncu/bot ayrı). */
+    let lastPlayerMoveKeys = new Set();
+    let lastAiMoveKeys = new Set();
+    let lastMoveActor = null;
     let swappedTileIds = new Set();
     let selectedRackId = null;
 
@@ -5668,14 +5676,11 @@
     }
 
     // Torbada kalan: henüz dağıtılmamış gerçek + decoy taşlar.
+    // Not: "Harf: N" göstergesi arayüzden kaldırıldı (kullanıcı isteği);
+    // torba boşalınca bildirimi korunur.
     let bagEmptyNotified = false;
     function updateBagCount() {
-      const el = document.getElementById('bag-count');
-      if (!el) return;
       const remaining = undrawnLetterCount();
-      el.textContent = String(remaining);
-      const pill = el.parentElement;
-      if (pill) pill.classList.toggle('is-empty', remaining === 0);
       if (remaining === 0 && !bagEmptyNotified && !gameOver && currentPuzzle) {
         bagEmptyNotified = true;
         showToast('Harfler bitti! Tahtadaki harflerle devam ediliyor.');
@@ -5812,6 +5817,18 @@
         if (c.type === 'letter' && !c.locked && !c.placedChar && c.expected === tile.char && c.el) {
           c.el.classList.add('candidate-hit');
         }
+      });
+    }
+
+    /* Oyun bitiminde son hamlenin karelerini kalıcı vurgula:
+       oyuncu "rakip koydu mu" belirsizliğini yaşamaz. */
+    function highlightLastMoveCells(actor) {
+      document.querySelectorAll('#grid-container .cell.last-move')
+        .forEach(el => el.classList.remove('last-move'));
+      const keys = actor === 'ai' ? lastAiMoveKeys : lastPlayerMoveKeys;
+      keys.forEach(k => {
+        const c = cellMap[k];
+        if (c && c.el) c.el.classList.add('last-move');
       });
     }
 
@@ -6785,6 +6802,8 @@
         }
       });
 
+      lastPlayerMoveKeys = new Set(placedCells.map(c => cellKey(c.r, c.c)));
+      lastMoveActor = 'player';
       turnPlacedTileIds.clear();
       markWordsSolved(result.completedWords.map(x => x.word), 'player');
 
@@ -7328,6 +7347,7 @@
 
     function endGameByNoMoves() {
       if (gameOver) return;
+      highlightLastMoveCells(lastMoveActor || 'player');
       consecutiveNoMovePasses = 0;
       gameOver = true;
       if (isDailyGame) markDailyFinished();
@@ -7380,6 +7400,7 @@
 
     function endGameByRackOut(finisher) {
       if (gameOver || !finisher) return false;
+      highlightLastMoveCells(finisher);
       const opponentTiles = finisher === 'player' ? aiRackTiles : rackTiles;
       const award = rackLeftoverPoints(opponentTiles);
       const leftoverCount = unusedRackCount(opponentTiles);
@@ -7514,6 +7535,8 @@
           tile.used = true;
           chosen.push(cell);
         }
+        lastAiMoveKeys = new Set(chosen.map(cell => cellKey(cell.r, cell.c)));
+        lastMoveActor = 'ai';
 
         if (!chosen.length) {
           if (unusedRackCount(aiRackTiles) === 0 && checkRackOut('ai')) return;
@@ -7584,6 +7607,7 @@
       if (!allLetters.every(c => c.locked)) return false;
 
       gameOver = true;
+      highlightLastMoveCells(lastActor);
       if (isDailyGame) markDailyFinished();
       const leftoverPts = CengoraProfile.isMasterMode()
         ? rackTiles.filter(t => !t.used).reduce((acc, t) => acc + (LETTER_VALUES[t.char] ?? 0), 0)
