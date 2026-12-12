@@ -67,6 +67,12 @@
          kilitli --app-h üzerinden türetilir; böylece üst/alt dolgu ve
          boşluklar da oynamaz. */
       --app-vh: calc(var(--app-h, 100dvh) * 0.01);
+      /* SystemBars'in enjekte ettigi --safe-area-inset-* once, env() yedek:
+         eski WebView'lerde env() 0 donebilir (Capacitor 8 SystemBars deseni). */
+      --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+      --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+      --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+      --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
     }
 
     * {
@@ -1651,10 +1657,10 @@
       height: var(--app-h, 100dvh);
       margin: 0 auto;
       padding:
-        calc(16px + env(safe-area-inset-top, 0px))
-        calc(14px + env(safe-area-inset-right, 0px))
-        calc(12px + env(safe-area-inset-bottom, 0px))
-        calc(14px + env(safe-area-inset-left, 0px));
+        calc(16px + var(--safe-top))
+        calc(14px + var(--safe-right))
+        calc(12px + var(--safe-bottom))
+        calc(14px + var(--safe-left));
       flex-direction: column;
       gap: clamp(8px, calc(var(--app-vh) * 1.5), 14px);
       overflow: hidden;
@@ -1668,9 +1674,9 @@
       height: var(--app-h, 100dvh);
       margin: 0 auto;
       padding:
-        calc(20px + env(safe-area-inset-top, 0px))
+        calc(20px + var(--safe-top))
         18px
-        calc(22px + env(safe-area-inset-bottom, 0px));
+        calc(22px + var(--safe-bottom));
       flex-direction: column;
       justify-content: center;
       align-items: center;
@@ -2455,10 +2461,10 @@
       height: var(--app-h, 100dvh);
       flex-direction: column;
       padding:
-        calc(clamp(4px, calc(var(--app-vh) * 0.8), 7px) + env(safe-area-inset-top, 0px))
-        calc(8px + env(safe-area-inset-right, 0px))
-        calc(clamp(5px, calc(var(--app-vh) * 0.9), 9px) + env(safe-area-inset-bottom, 0px))
-        calc(8px + env(safe-area-inset-left, 0px));
+        calc(clamp(4px, calc(var(--app-vh) * 0.8), 7px) + var(--safe-top))
+        calc(8px + var(--safe-right))
+        calc(clamp(5px, calc(var(--app-vh) * 0.9), 9px) + var(--safe-bottom))
+        calc(8px + var(--safe-left));
       gap: clamp(4px, calc(var(--app-vh) * 0.55), 5px);
       overflow: hidden;
     }
@@ -2487,8 +2493,8 @@
       .clue-seg.solved-clue::after { font-size: 7px; }
 
       #home-screen {
-        padding-top: calc(8px + env(safe-area-inset-top, 0px));
-        padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        padding-top: calc(8px + var(--safe-top));
+        padding-bottom: calc(6px + var(--safe-bottom));
         gap: 5px;
       }
 
