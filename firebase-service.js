@@ -236,7 +236,19 @@
       function shouldUseRedirect(e) {
         var code = e && e.code ? e.code : '';
         return ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment',
-          'auth/web-storage-unsupported', 'auth/internal-error'].indexOf(code) >= 0;
+          'auth/web-storage-unsupported', 'auth/internal-error', 'auth/popup-timeout'].indexOf(code) >= 0;
+      }
+
+      // Gömülü tarayıcılarda (COOP) popup izleme window.closed'a takılıp
+      // promise hiç çözülmeyebilir; zaman aşımında redirect yedeğine düşülür.
+      function withPopupTimeout(p) {
+        return Promise.race([p, new Promise(function (_, rej) {
+          setTimeout(function () {
+            var e = new Error('Popup zaman aşımı');
+            e.code = 'auth/popup-timeout';
+            rej(e);
+          }, 10000);
+        })]);
       }
 
       function redirectGoogle(current) {
@@ -260,17 +272,17 @@
       }
 
       if (!user) {
-        return m.auth.signInWithPopup(state.auth, provider).then(finish).catch(function (e) {
+        return withPopupTimeout(m.auth.signInWithPopup(state.auth, provider)).then(finish).catch(function (e) {
           if (shouldUseRedirect(e)) return redirectGoogle(null);
           throw e;
         });
       }
       if (!user.isAnonymous) return finish();
 
-      return m.auth.linkWithPopup(user, provider).then(finish).catch(function (e) {
+      return withPopupTimeout(m.auth.linkWithPopup(user, provider)).then(finish).catch(function (e) {
         // Google hesabı zaten başka bir UID ile kayıtlıysa mevcut hesaba geçilir.
         if (e && e.code === 'auth/credential-already-in-use') {
-          return m.auth.signInWithPopup(state.auth, provider).then(finish).catch(function (e2) {
+          return withPopupTimeout(m.auth.signInWithPopup(state.auth, provider)).then(finish).catch(function (e2) {
             if (shouldUseRedirect(e2)) return redirectGoogle(null);
             throw e2;
           });
