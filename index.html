@@ -1275,13 +1275,18 @@
       animation: candidate-pulse 1.1s ease-in-out infinite;
     }
     @keyframes candidate-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+    /* Altın Joker hedefleri: tek harfi kalan kelimelerin boş kareleri. */
+    .cell.gold-eligible {
+      box-shadow: inset 0 0 0 3px #FF9F1C, 0 0 12px rgba(255, 159, 28, 0.9);
+      animation: candidate-pulse 1s ease-in-out infinite;
+    }
     /* Oyun bitiminde son hamlenin kareleri kalıcı vurgulanır. */
     .cell.last-move {
       box-shadow: inset 0 0 0 3px #FF9F1C, 0 0 12px rgba(255, 159, 28, 0.9);
       animation: candidate-pulse 1.4s ease-in-out infinite;
     }
     @media (prefers-reduced-motion: reduce) {
-      .cell.candidate-hit, .cell.last-move { animation: none; }
+      .cell.candidate-hit, .cell.last-move, .cell.gold-eligible { animation: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       .joker-pill.targeting { animation: none; }
@@ -2713,7 +2718,7 @@
       <button class="joker-pill" id="btn-scan" onclick="useLetterScanner()" title="Harf Tara: seçili kelimenin harflerini rafta parlat (-20 puan)" aria-label="Harf Tara">
         <i data-lucide="scan-eye"></i><span class="joker-label">Tara</span><span class="joker-cost">-20</span>
       </button>
-      <button class="joker-pill" id="btn-gold" onclick="useGoldJoker()" title="Altın Joker: seçilen boş kareye doğru harfi koy (maçta 1)" aria-label="Altın Joker">
+      <button class="joker-pill" id="btn-gold" onclick="useGoldJoker()" title="Altın Joker: tek harfi kalan kelimeyi tamamlar (maçta 1)" aria-label="Altın Joker">
         <i data-lucide="star"></i><span class="joker-label">Altın</span><span class="joker-cost" id="badge-gold">1</span>
       </button>
       <button class="joker-pill" id="btn-wordopen" onclick="useWordOpen()" title="Kelime Aç: seçili kelimenin kalan harflerini aç (maçta 1)" aria-label="Kelime Aç">
@@ -6071,11 +6076,20 @@
       const cell = cellMap[`${r},${c}`];
       if (cell.locked) return;
 
-      /* Altın Joker hedefleme: boş kare seçilir, doğru harf doğrudan konur. */
+      /* Altın Joker hedefleme: yalnızca tek harfi kalan kelimenin boş karesi
+         seçilebilir (bitirici joker); doğru harf yerleşir, A+B puanı işlenir. */
       if (goldTargeting) {
         if (cell.placedChar) return;
+        if (!isGoldEligibleCell(cell)) {
+          showToast('Altın Joker yalnızca tek harfi kalan kelimede çalışır.');
+          return;
+        }
         goldTargeting = false;
         jokerRights.altin = Math.max(0, jokerRights.altin - 1);
+        const result = scoreMove(
+          { cells: cellMap, words: currentPuzzle.words },
+          [{ cell, letter: cell.expected }]
+        );
         cell.placedChar = cell.expected;
         cell.locked = true;
         cell.lockedBy = 'player';
@@ -6083,13 +6097,18 @@
         cell.justLocked = true;
         renderLetterCell(cell);
         playSound('lock');
-        const completed = collectCompletedWords();
-        markWordsSolved(completed, 'player');
+        markWordsSolved(result.completedWords.map(x => x.word), 'player');
         consecutiveNoMovePasses = 0;
+        applyScoreDelta('player', result.total, {
+          breakdown: scoreBreakdown(result),
+          popLabel: 'Altın Joker',
+          cell,
+          cells: [cell]
+        });
+        updateJokerUI();
         if (checkWinCondition('player')) return;
         if (checkRackOut('player')) return;
-        showToast(`Altın Joker: ${cell.expected} yerleştirildi!`);
-        updateJokerUI();
+        showToast(`Altın Joker: ${cell.expected} kondu (${result.total > 0 ? '+' : ''}${result.total} puan).`);
         updateTurnUI();
         if (gameMode === 'friend') commitFriendMove();
         saveGame();
@@ -6861,7 +6880,7 @@
     /* Taktikler & Jokerler */
     const JOKER_INFO = {
       scan: { title: 'Harf Tara', text: 'Seçili kelimenin harflerine uyan raftaki taşları altınla parlatır. Böylece hangi taşı nereye koyacağını görürsün.', cost: 'Bedel: -20 puan' },
-      gold: { title: 'Altın Joker', text: 'Boş bir kareye dokun; doğru harf otomatik yerleşir ve kilitlenir. Puan vermez.', cost: 'Bedel: maçta 1 hak' },
+      gold: { title: 'Altın Joker', text: 'Tek harfi kalan kelimenin son boş karesine dokun; harf yerleşir ve kelimenin puanı (A+B) işlenir. Tur devam eder.', cost: 'Bedel: maçta 1 hak' },
       wordopen: { title: 'Kelime Aç', text: 'Seçili kelimenin kalan tüm boş karelerini doğru harflerle doldurur ve kelimeyi anında tamamlar. Sıra rakibe geçer.', cost: 'Bedel: maçta 1 hak • Reklam/VIP yakında' },
       double: { title: '2× Tur Kartı', text: 'Bu turun puanını ikiye katlar. Hamleni onaylamadan önce aktifleştir.', cost: 'Bedel: maçta 1 hak' },
       shield: { title: 'Hata Kalkanı', text: 'Bu turda yanlış harf koysan bile puan düşmez.', cost: 'Bedel: maçta 1 hak' }
@@ -6925,6 +6944,7 @@
       btn('btn-double', canAct && jokerRights.ikiKat > 0 && !activeDoubleCard, activeDoubleCard);
       btn('btn-shield', canAct && jokerRights.kalkan > 0 && !activeShield, activeShield);
       btn('btn-scan', canAct);
+      refreshGoldEligibility();
     }
     function useLetterScanner() {
       if (turn !== 'player' || gameOver) return;
@@ -6948,12 +6968,31 @@
       if (gameMode === 'friend') commitFriendMove();
       saveGame();
     }
+    /* Altın Joker uygunluğu: hücrenin ait olduğu çözülmemiş kelimelerden
+       en az birinde tek boş hücre kalmış olmalı (bu hücre). */
+    function isGoldEligibleCell(cell) {
+      if (!cell || cell.type !== 'letter' || cell.locked || cell.placedChar) return false;
+      return (cell.words || []).some(w => !w.solved
+        && getPlayableCells(w).filter(p => {
+          const cc = cellMap[cellKey(p.r, p.c)];
+          return cc && !cc.locked && !cc.placedChar;
+        }).length === 1);
+    }
+    function refreshGoldEligibility() {
+      document.querySelectorAll('#grid-container .cell.gold-eligible')
+        .forEach(el => el.classList.remove('gold-eligible'));
+      if (!goldTargeting) return;
+      Object.values(cellMap).forEach(c => {
+        if (isGoldEligibleCell(c) && c.el) c.el.classList.add('gold-eligible');
+      });
+    }
+
     function useGoldJoker() {
       if (turn !== 'player' || gameOver || jokerRights.altin <= 0) return;
       if (!jokerSeen('gold')) { showJokerInfo('gold', useGoldJoker); return; }
       goldTargeting = !goldTargeting;
       updateJokerUI();
-      showToast(goldTargeting ? 'Altın Joker: doğru harf için bir boş kareye dokun.' : 'Altın Joker iptal edildi.');
+      showToast(goldTargeting ? 'Altın Joker: tek harfi kalan kelimenin boş karesine dokun.' : 'Altın Joker iptal edildi.');
     }
     function openWordOpenExtra() {
       const balance = Math.max(0, Math.floor(Number(CengoraProfile.data.gold) || 0));
