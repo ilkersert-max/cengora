@@ -4,4 +4,7 @@
     <string name="title_activity_main">Çengora</string>
     <string name="package_name">com.cengora.app</string>
     <string name="custom_url_scheme">com.cengora.app</string>
+    <!-- Google Cloud Console'daki Web istemci kimligi (public kimlik, gizli degil).
+         DOLDURULMASI GEREKLI: Firebase > Proje Ayarlari > Web uygulamasi OAuth istemci kimligi. -->
+    <string name="google_web_client_id">GOOGLE_WEB_CLIENT_ID_BURAYA</string>
 </resources>

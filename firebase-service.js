@@ -259,6 +259,29 @@
         return m.auth.signInWithRedirect(state.auth, p);
       }
 
+      // Native köprü (Capacitor APK): WebView içinde OAuth çalışmaz.
+      // Cihazda Google girişi yapılır; ID token JS tarafında credential'a çevrilir.
+      try {
+        var capPlugins = (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins) || null;
+        var nativePlugin = capPlugins && capPlugins.GoogleAuthBridge;
+        if (nativePlugin && typeof nativePlugin.signInWithGoogle === 'function') {
+          return nativePlugin.signInWithGoogle().then(function (res) {
+            if (!res || !res.idToken) throw new Error('Google token alınamadı.');
+            var cred = m.auth.GoogleAuthProvider.credential(res.idToken);
+            if (!user) return m.auth.signInWithCredential(state.auth, cred).then(finish);
+            if (user.isAnonymous) {
+              return m.auth.linkWithCredential(user, cred).then(finish).catch(function (e) {
+                if (e && e.code === 'auth/credential-already-in-use') {
+                  return m.auth.signInWithCredential(state.auth, cred).then(finish);
+                }
+                throw e;
+              });
+            }
+            return finish();
+          });
+        }
+      } catch (e) { /* köprü yoksa web akışına düşülür */ }
+
       var preferRedirect = false;
       try {
         preferRedirect = (typeof window !== 'undefined' && window.matchMedia
