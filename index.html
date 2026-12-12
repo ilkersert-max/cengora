@@ -7764,6 +7764,7 @@
     }
 
     function showGame() {
+      if (typeof window.__cengoraRelockHeight === 'function') window.__cengoraRelockHeight();
       const welcome = document.getElementById('welcome-screen');
       if (welcome) welcome.classList.remove('active');
       document.getElementById('home-screen').classList.remove('active');
@@ -9353,11 +9354,20 @@
     (function lockAppHeight() {
       const root = document.documentElement;
       let lastWidth = window.innerWidth;
-      const apply = () => root.style.setProperty('--app-h', `${window.innerHeight}px`);
+      let lockedH = 0;
+      const apply = () => {
+        lockedH = window.innerHeight;
+        root.style.setProperty('--app-h', `${lockedH}px`);
+      };
       apply();
+      // Oyun ekranı açılırken yeniden ölç: yan panel ilk boyutta kilitlenirse
+      // alt bölüm (raf/jokerler/butonlar) görünür alanın altında kalır.
+      window.__cengoraRelockHeight = apply;
       window.addEventListener('orientationchange', () => requestAnimationFrame(apply));
       window.addEventListener('resize', () => {
-        if (window.innerWidth !== lastWidth) {
+        const wChanged = window.innerWidth !== lastWidth;
+        const hShrunkALot = window.innerHeight < lockedH - 120;
+        if (wChanged || hShrunkALot) {
           lastWidth = window.innerWidth;
           apply();
         }
