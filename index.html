@@ -2658,6 +2658,7 @@
       <div class="brand-center">
         <div class="brand-logo">ÇENGORA</div>
         <div class="mini-controls">
+          <span class="top-bag-count" id="bag-pill" title="Kalan harf sayısı" aria-label="Kalan harf sayısı"><i data-lucide="package" style="width:11px;height:11px;"></i><b id="bag-count">0</b></span>
           <span class="top-bag-count decoy-chip" id="decoy-chip" style="display:none" title="Usta modu: torbada 6 şaşırtmaca taş var; kalan taşlar puanla sayılır">Şaşırtmaca aktif</span>
           <button class="mini-btn home-icon-btn" onclick="askExitGame()" title="Ana Ekrana Dön" aria-label="Ana Ekrana Dön">
             <i data-lucide="home" style="width:11px;height:11px;"></i>
@@ -5676,11 +5677,16 @@
     }
 
     // Torbada kalan: henüz dağıtılmamış gerçek + decoy taşlar.
-    // Not: "Harf: N" göstergesi arayüzden kaldırıldı (kullanıcı isteği);
-    // torba boşalınca bildirimi korunur.
+    // Gösterge etiketsiz sayı olarak güncellenir ("Harf:" yazısı kaldırıldı).
     let bagEmptyNotified = false;
     function updateBagCount() {
       const remaining = undrawnLetterCount();
+      const el = document.getElementById('bag-count');
+      if (el) {
+        el.textContent = String(remaining);
+        const pill = document.getElementById('bag-pill');
+        if (pill) pill.classList.toggle('is-empty', remaining === 0);
+      }
       if (remaining === 0 && !bagEmptyNotified && !gameOver && currentPuzzle) {
         bagEmptyNotified = true;
         showToast('Harfler bitti! Tahtadaki harflerle devam ediliyor.');
