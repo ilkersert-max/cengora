@@ -7799,6 +7799,9 @@
     }
 
     function showHome() {
+      // Ana ekran da güncel yüksekliği ölçsün; aksi hâlde açılışta kilitlenen
+      // bayat --app-h alt sekme çubuğunu görünür alanın altında bırakır.
+      if (typeof window.__cengoraRelockHeight === 'function') window.__cengoraRelockHeight();
       closeCrossPanel();
       closeHomeModals();
       clearScorePops();
@@ -9414,6 +9417,7 @@
         root.style.setProperty('--app-h', `${lockedH}px`);
       };
       apply();
+      window.addEventListener('load', () => requestAnimationFrame(apply));
       // Oyun ekranı açılırken yeniden ölç: yan panel ilk boyutta kilitlenirse
       // alt bölüm (raf/jokerler/butonlar) görünür alanın altında kalır.
       window.__cengoraRelockHeight = apply;
@@ -9426,6 +9430,20 @@
           apply();
         }
       });
+    })();
+
+    // CDN geç/yavaş yüklenirse simgeler boş kalmasın: Lucide gelene kadar
+    // sınırlı aralıklarla createIcons'ı yeniden dene.
+    (function ensureLucideIcons() {
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries++;
+        if (window.lucide) {
+          lucide.createIcons();
+          if (!document.querySelector('i[data-lucide]')) clearInterval(timer);
+        }
+        if (tries > 40) clearInterval(timer);
+      }, 250);
     })();
 
     CengoraProfile.load();
