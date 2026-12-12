@@ -5734,7 +5734,7 @@
       return kept;
     }
 
-    function refillRacks(forceNew = false) {
+    function refillRacks(forceNew = false, onlyOwnRack = false) {
       if (!currentPuzzle) return;
       if (gameOver) {
         rackTiles = [];
@@ -5749,7 +5749,12 @@
       const pool = getRemainingPool();
       const boardPoolSize = getBoardPool().length;
 
-      if (forceNew) {
+      if (forceNew && onlyOwnRack) {
+        // Torba takası yalnız isteği yapanın rafını yeniler; rakibin
+        // taşları aynı kimlikleriyle korunur (havuzdan önce ayrılır).
+        aiRackTiles = pruneRackToPool(aiRackTiles, pool);
+        rackTiles = [];
+      } else if (forceNew) {
         rackTiles = [];
         aiRackTiles = [];
       } else {
@@ -5795,8 +5800,8 @@
       refillRacks(forceNew);
     }
 
-    function refillRack(forceNew = false) {
-      refillRacks(forceNew);
+    function refillRack(forceNew = false, onlyOwnRack = false) {
+      refillRacks(forceNew, onlyOwnRack);
     }
 
     /* Seçili taşın uyduğu boş kareleri vurgula.
@@ -7190,7 +7195,7 @@
       turnPlacedTileIds.clear();
       updateTurnUI();
       playSound('remove');
-      refillRack(true);
+      refillRack(true, true);
       consecutiveNoMovePasses = 0;
       if (checkRackOut('player')) { saveGame(); return; }
       showToast('Torbadan yeni taşlar çekildi! Sıra rakipte.');
