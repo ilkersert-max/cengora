@@ -3321,7 +3321,7 @@
         return this.data.level >= 3 || this.data.rewardedInterestUnlocked;
       },
       isMasterMode() {
-        return this.data.level >= 5;
+        return this.data.level >= 10;
       },
       onRewardedUnlock(callback) {
         this.data.rewardedInterestUnlocked = true;
@@ -4282,10 +4282,20 @@
       });
       for (const [len, arr] of byLen) {
         shuffleArray(arr);
-        const category = arr.filter(w => w.preferred);
-        const featured = arr.filter(w =>
+        // İlk 3 seviye kolay ağırlıklı başlar: kolay kayıtlar önce denenir,
+        // zorlar kesişim çözümünde yedek olarak sonda kalır. Seviye 4+
+        // karışık havuzdur. Günlük bulmaca herkes için aynı üretilir.
+        const playerLevel = (typeof CengoraProfile !== 'undefined' && CengoraProfile.data && CengoraProfile.data.level) || 1;
+        const isDaily = (typeof isDailyGame !== 'undefined' && isDailyGame);
+        const orderedArr = (!isDaily && playerLevel <= 3)
+          ? [...arr.filter(w => w.difficulty === 'kolay'),
+             ...arr.filter(w => w.difficulty !== 'kolay' && w.difficulty !== 'zor'),
+             ...arr.filter(w => w.difficulty === 'zor')]
+          : arr;
+        const category = orderedArr.filter(w => w.preferred);
+        const featured = orderedArr.filter(w =>
           IMAGE_SOURCE_IDS.has(String(w.id)) && !w.preferred);
-        const rest = arr.filter(w =>
+        const rest = orderedArr.filter(w =>
           !IMAGE_SOURCE_IDS.has(String(w.id)) && !w.preferred);
         byLen.set(len, category.concat(featured,
           rest.slice(0, Math.max(0, SAMPLE_LIMIT - category.length - featured.length))));
