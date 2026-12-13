@@ -3028,6 +3028,10 @@
         <span>Günlük hatırlatma</span>
         <button class="btn" id="daily-reminder-btn" onclick="toggleDailyReminder()">Açık</button>
       </div>
+      <div class="profile-row">
+        <span>Bildirimler</span>
+        <button class="btn" id="profile-push-btn" onclick="togglePushNotifications()">Kapalı</button>
+      </div>
       <div class="profile-group-title">Erişilebilirlik</div>
       <div class="profile-row">
         <span>Kontrast</span>
@@ -3080,6 +3084,18 @@
       <div class="trade-actions">
         <button class="btn danger" type="button" onclick="confirmDeleteAccount()">Hesabı Sil</button>
         <button class="btn" type="button" onclick="closeDeleteAccount()">Vazgeç</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Push izin açıklaması -->
+  <div class="modal-backdrop" id="push-perm-modal" onclick="closePushPermission()">
+    <div class="modal-card trade-card" onclick="event.stopPropagation()" role="dialog" aria-label="Bildirim izni">
+      <h3 class="modal-title">Bildirimleri açalım mı?</h3>
+      <p>Arkadaş maçında sıra sana geldiğinde ve günlük serin tehlikede olduğunda haber verelim. Pazarlama bildirimi göndermeyiz; günde en fazla 2 bildirim, gece 23:00–08:00 arası sessiz.</p>
+      <div class="trade-actions">
+        <button class="btn primary" type="button" onclick="confirmPushPermission()">Bildirimleri aç</button>
+        <button class="btn" type="button" onclick="closePushPermission()">Vazgeç</button>
       </div>
     </div>
   </div>
@@ -3418,7 +3434,7 @@
       const FIRST_OPEN_KEY = 'cengora_first_open_ts';
       const LAST_OPEN_KEY = 'cengora_last_open_day';
       const DAY_MS = 86400000;
-      const NAMES = new Set(['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad']);
+      const NAMES = new Set(['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad', 'push_permission', 'push_token', 'push_open']);
       let devIdCache = null, sessionId = null, seq = 0, sentTotal = 0, sending = false;
       let gameId = null, gameStartedAt = 0, gameHints = 0, completeSent = false, abandonSent = false;
       let suspendNextStart = false;
@@ -3566,6 +3582,137 @@
     /* CENGORA_EVENTS_END */
 
     /* =========================================================================
+       FAZ 0b PUSH (FCM, yalnızca Capacitor Android)
+       Sıra: dinleyiciler → kanal → izin verildiyse register.
+       İzin isteme kullanıcı eylemiyle (Profil > Bildirimler) olur;
+       sistem istemi öncesi açıklama modalı gösterilir.
+       ========================================================================= */
+    /* CENGORA_PUSH_START */
+    const CengoraPush = (() => {
+      const ALLOWED_TUR = new Set(['sira', 'seri', 'davet']);
+      let listenersReady = false, tokenSaved = null;
+
+      function plugin() {
+        try {
+          if (!window.Capacitor || Capacitor.getPlatform() !== 'android') return null;
+          return (Capacitor.Plugins && Capacitor.Plugins.PushNotifications) || null;
+        } catch (_) { return null; }
+      }
+      function pushOptOut() {
+        try { return localStorage.getItem('cengora_push_optout') === '1'; } catch (_) { return false; }
+      }
+      function saveToken(token) {
+        if (!token || token === tokenSaved || pushOptOut()) return;
+        tokenSaved = token;
+        const fb = window.CengoraFirebase;
+        if (fb && typeof fb.savePushToken === 'function') {
+          fb.savePushToken(token).then(ok => {
+            CengoraEvents.track('push_token', { islem: ok ? 'kayit' : 'hata' });
+            if (!ok) tokenSaved = null;
+          }).catch(() => { tokenSaved = null; });
+        }
+      }
+      async function refreshButton() {
+        const btn = document.getElementById('profile-push-btn');
+        if (!btn) return;
+        const p = plugin();
+        if (!p) { btn.textContent = 'Kapalı'; return; }
+        try {
+          const perm = await p.checkPermissions();
+          btn.textContent = (perm && perm.receive === 'granted' && !pushOptOut()) ? 'Açık' : 'Kapalı';
+        } catch (_) { btn.textContent = 'Kapalı'; }
+      }
+      function routeFromPush(data) {
+        try {
+          if (typeof showHome === 'function') showHome();
+          if (data && data.tur === 'sira') {
+            if (typeof openFriendModal === 'function') openFriendModal();
+            const inp = document.getElementById('friend-code-input');
+            if (inp && data.matchCode) inp.value = String(data.matchCode).slice(0, 6);
+            if (typeof showToast === 'function') showToast('Sıra sende — maçını aç.');
+          }
+        } catch (_) {}
+      }
+      async function init() {
+        const p = plugin();
+        if (!p || listenersReady) return null;
+        listenersReady = true;
+        try {
+          await p.addListener('registration', t => saveToken(t && t.value));
+          await p.addListener('registrationError', e => console.warn('[CengoraPush] kayıt hatası:', e && e.error));
+          await p.addListener('pushNotificationReceived', n => {
+            const title = (n && n.title) || 'Çengora';
+            const body = (n && n.body) || '';
+            if (typeof showToast === 'function') showToast(body ? title + ': ' + body : title);
+          });
+          await p.addListener('pushNotificationActionPerformed', a => {
+            const data = (a && a.notification && a.notification.data) || {};
+            const tur = ALLOWED_TUR.has(data.tur) ? data.tur : 'bilinmiyor';
+            CengoraEvents.track('push_open', { tur });
+            routeFromPush(data);
+          });
+          try {
+            await p.createChannel({ id: 'cengora_general', name: 'Çengora', importance: 4, visibility: 1, vibration: true });
+          } catch (_) {}
+          const perm = await p.checkPermissions();
+          if (perm && perm.receive === 'granted') { try { await p.register(); } catch (_) {} }
+          refreshButton();
+          return perm;
+        } catch (e) {
+          console.warn('[CengoraPush] başlatılamadı:', e && e.message);
+          return null;
+        }
+      }
+      return {
+        init, plugin, refreshButton, pushOptOut, routeFromPush,
+        forgetToken() { tokenSaved = null; },
+      };
+    })();
+    CengoraPush.init();
+    /* CENGORA_PUSH_END */
+
+    async function togglePushNotifications() {
+      const p = CengoraPush.plugin();
+      if (!p) { showToast('Bildirimler yalnızca mobil uygulamada çalışır.'); return; }
+      try {
+        const perm = await p.checkPermissions();
+        if (perm && perm.receive === 'granted' && !CengoraPush.pushOptOut()) {
+          try { localStorage.setItem('cengora_push_optout', '1'); } catch (_) {}
+          CengoraPush.forgetToken();
+          const fb = window.CengoraFirebase;
+          if (fb && typeof fb.clearPushToken === 'function') fb.clearPushToken().catch(() => {});
+          CengoraEvents.track('push_token', { islem: 'silindi' });
+          showToast('Bildirimler kapatıldı.');
+          CengoraPush.refreshButton();
+          return;
+        }
+        document.getElementById('push-perm-modal')?.classList.add('open');
+      } catch (_) { showToast('Bildirim durumu okunamadı.'); }
+    }
+    function closePushPermission() {
+      document.getElementById('push-perm-modal')?.classList.remove('open');
+    }
+    async function confirmPushPermission() {
+      closePushPermission();
+      const p = CengoraPush.plugin();
+      if (!p) return;
+      try {
+        const perm = await p.requestPermissions();
+        const granted = !!(perm && perm.receive === 'granted');
+        CengoraEvents.track('push_permission', { granted });
+        if (!granted) {
+          showToast('Bildirim izni verilmedi. Ayarlardan açabilirsin.');
+          CengoraPush.refreshButton();
+          return;
+        }
+        try { localStorage.removeItem('cengora_push_optout'); } catch (_) {}
+        await CengoraPush.init();
+        try { await p.register(); } catch (_) {}
+        showToast('Bildirimler açıldı.');
+      } catch (_) { CengoraPush.refreshButton(); }
+    }
+
+    /* =========================================================================
         TAM KENARLI DİNAMİK CROSS UP / İSKANDİNAV ÜRETECİ
 
         Kullanıcı kuralı: ipucu karesi harf taşımaz; üst satır ve sol kolon
@@ -3711,6 +3858,12 @@
     }
     function markDailyFinished(date = new Date()) {
       try { localStorage.setItem(dailyFinishedKey(date), '1'); } catch (_) {}
+      try {
+        const fb = window.CengoraFirebase;
+        if (fb && typeof fb.saveDailyRecord === 'function') {
+          fb.saveDailyRecord(dailyKey(date), dailyStreakCount()).catch(() => {});
+        }
+      } catch (_) {}
       updateDailyCard();
     }
     /* Günün hedef kelimesi + magnet ödülü: hedef günün bulmacasından
@@ -9522,6 +9675,7 @@
       document.getElementById('profile-sound-btn').textContent = soundEnabled ? 'Açık' : 'Kapalı';
       syncThematicCluesUI();
       syncReadButtons();
+      try { CengoraPush.refreshButton(); } catch (_) {}
       updateLevelBadge();
       document.getElementById('profile-modal').classList.add('open');
     }

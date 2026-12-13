@@ -468,10 +468,10 @@
     return init().then(function (ok) {
       if (!ok) throw new Error('Firebase hazır değil.');
       var m = state.m;
-      var names = ['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad'];
+      var names = ['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad', 'push_permission', 'push_token', 'push_open'];
       var numFields = ['ts', 'seq', 'sureSn', 'gecenSureSn', 'puan', 'rakipPuani', 'ipucuSayisi', 'hamleSayisi', 'tamamlananKelime', 'toplamKelime', 'gunlukSayac', 'geriDonenGun', 'seviye'];
-      var strFields = ['sessionId', 'deviceId', 'platform', 'appVersion', 'gameId', 'mod', 'sonuc', 'tetik', 'neden', 'odul'];
-      var boolFields = ['ilkAcilis', 'zatenVarMi'];
+      var strFields = ['sessionId', 'deviceId', 'platform', 'appVersion', 'gameId', 'mod', 'sonuc', 'tetik', 'neden', 'odul', 'islem', 'tur'];
+      var boolFields = ['ilkAcilis', 'zatenVarMi', 'granted'];
       var list = (Array.isArray(events) ? events : []).slice(0, 500);
       var docs = [];
       list.forEach(function (ev) {
@@ -509,6 +509,35 @@
         })(docs.slice(s, s + 100));
       }
       return chain.then(function () { return { sent: docs.length }; });
+    });
+  }
+
+  /* Push tokenı + günlük kaydı: users/{uid} belgesine sahip yazar.
+     Alanlar rules'ta changedOnly listesinde tanımlı. */
+  function updateUserFields(fields) {
+    return init().then(function (ok) {
+      if (!ok) return false;
+      var m = state.m;
+      var user = state.auth.currentUser;
+      if (!user) return false;
+      return m.fs.updateDoc(m.fs.doc(state.db, 'users', user.uid), fields)
+        .then(function () { return true; })
+        .catch(function (e) {
+          console.warn('[CengoraFirebase] Kullanıcı alanı yazılamadı:', e && e.message);
+          return false;
+        });
+    });
+  }
+  function savePushToken(token) {
+    var t = String(token || '').slice(0, 512);
+    if (!t) return Promise.resolve(false);
+    return updateUserFields({ fcmToken: t });
+  }
+  function clearPushToken() { return updateUserFields({ fcmToken: null }); }
+  function saveDailyRecord(lastDailyDate, streakCount) {
+    return updateUserFields({
+      lastDailyDate: String(lastDailyDate || '').slice(0, 10),
+      streakCount: Math.max(0, Math.trunc(Number(streakCount) || 0))
     });
   }
 
@@ -1005,6 +1034,9 @@
     deleteAccount: deleteAccount,
     reportClue: reportClue,
     logEvents: logEvents,
+    savePushToken: savePushToken,
+    clearPushToken: clearPushToken,
+    saveDailyRecord: saveDailyRecord,
     updateProfileName: updateProfileName,
     submitScore: submitScore,
     fetchTop5: fetchTop5,

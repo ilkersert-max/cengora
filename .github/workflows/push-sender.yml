@@ -1,0 +1,39 @@
+name: Push sender (FCM)
+
+# Gönderim aralığı: maçlar 15 dk'da bir, seri her gün 19:00 TR (16:00 UTC).
+# Gizli anahtar: GOOGLE_SERVICE_ACCOUNT_JSON (repo secret).
+# Kurulum adımları: docs/FCM-BILDIRIM-TASARIMI.md (ana repoda).
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'matches veya seri'
+        required: true
+        default: 'matches'
+        type: choice
+        options:
+          - matches
+          - seri
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Maç sırası bildirimleri
+        if: ${{ github.event.schedule == '*/15 * * * *' || inputs.mode == 'matches' }}
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: node tools/send-push.mjs matches
+      - name: Seri bildirimleri
+        if: ${{ github.event.schedule == '0 16 * * *' || inputs.mode == 'seri' }}
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: node tools/send-push.mjs seri
