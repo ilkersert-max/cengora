@@ -3508,12 +3508,17 @@
         if (!fb || typeof fb.logEvents !== 'function') return Promise.resolve(0);
         sending = true;
         const batch = q.slice();
-        return fb.logEvents(batch).then(res => {
+        const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('olcum gonderim zaman asimi')), 20000));
+        return Promise.race([fb.logEvents(batch), timeout]).then(res => {
           sending = false;
           sentTotal += (res && res.sent) || 0;
           saveQueue(loadQueue().slice(batch.length));
           return (res && res.sent) || 0;
-        }).catch(() => { sending = false; return 0; });
+        }).catch(e => {
+          sending = false;
+          console.warn('[CengoraEvents] gonderilemedi:', e && e.message);
+          return 0;
+        });
       }
       function appOpen() {
         let ilkAcilis = false, geriDonenGun = null;
