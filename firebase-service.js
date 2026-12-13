@@ -469,7 +469,7 @@
       if (!ok) throw new Error('Firebase hazır değil.');
       var m = state.m;
       var names = ['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad'];
-      var numFields = ['ts', 'seq', 'sureSn', 'gecenSureSn', 'puan', 'rakipPuani', 'ipucuSayisi', 'hamleSayisi', 'tamamlananKelime', 'toplamKelime', 'gunlukSayac', 'geriDonenGun'];
+      var numFields = ['ts', 'seq', 'sureSn', 'gecenSureSn', 'puan', 'rakipPuani', 'ipucuSayisi', 'hamleSayisi', 'tamamlananKelime', 'toplamKelime', 'gunlukSayac', 'geriDonenGun', 'seviye'];
       var strFields = ['sessionId', 'deviceId', 'platform', 'appVersion', 'gameId', 'mod', 'sonuc', 'tetik', 'neden', 'odul'];
       var boolFields = ['ilkAcilis', 'zatenVarMi'];
       var list = (Array.isArray(events) ? events : []).slice(0, 500);

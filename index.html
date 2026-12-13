@@ -3468,6 +3468,9 @@
         try { return Array.isArray(moveLog) ? moveLog.length : 0; } catch (_) { return 0; }
       }
       function elapsedSn() { return gameStartedAt ? Math.max(0, Math.round((Date.now() - gameStartedAt) / 1000)) : 0; }
+      function levelNow() {
+        try { return CengoraProfile.data.level | 0; } catch (_) { return 0; }
+      }
 
       function track(name, fields) {
         if (!NAMES.has(name)) return;
@@ -3517,7 +3520,7 @@
           if (gameId && !completeSent && !abandonSent) return; // senkron/resume: aynı oyunun tekrarı
           gameId = uuid().slice(0, 18);
           gameStartedAt = Date.now(); gameHints = 0; completeSent = false; abandonSent = false;
-          track('game_start', { gameId, mod: mod || 'ai' });
+          track('game_start', { gameId, mod: mod || 'ai', seviye: levelNow() });
         } catch (_) {}
       }
       function abandonIfActive(tetik) {
@@ -3534,7 +3537,7 @@
           completeSent = true;
           const c = puzzleCounts();
           track('game_complete', Object.assign({}, fields || {}, {
-            gameId, sureSn: elapsedSn(), ipucuSayisi: gameHints,
+            gameId, sureSn: elapsedSn(), ipucuSayisi: gameHints, seviye: levelNow(),
             hamleSayisi: moveCount(), tamamlananKelime: c.done, toplamKelime: c.total
           }));
           flush();

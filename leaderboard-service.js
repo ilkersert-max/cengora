@@ -19,6 +19,11 @@
       score: Number(entry && entry.score) || 0,
       level: Number(entry && entry.level) || 1,
       puzzleCount: Number(entry && entry.puzzleCount) || 0,
+      // Skor yazımı için gerekli alanlar adapter'a aynen taşınır
+      // (önceden burada düşürülüyor, misafir sonuçları 'loss' yazılıyordu).
+      matchId: entry && entry.matchId ? String(entry.matchId).slice(0, 96) : '',
+      opponentScore: Number(entry && entry.opponentScore) || 0,
+      result: entry && entry.result ? String(entry.result).slice(0, 8) : '',
       createdAt: entry && entry.createdAt ? entry.createdAt : new Date().toISOString()
     };
   }
