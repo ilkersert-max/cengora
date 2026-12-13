@@ -4834,17 +4834,15 @@
       const COLS = CENGORA_COLS;
       const K = (r, c) => `${r},${c}`;
       const theme = CengoraProfile.data.thematicClues === false ? null : getSeasonContext();
-      const layoutKeys = Object.keys(CENGORA_SHAPE_LAYOUTS);
-      let layoutKey = layoutKeys[Math.floor(Math.random() * layoutKeys.length)];
-      if (layoutKeys.length > 1 && layoutKey === _lastCengoraLayout) {
-        // Tekrar eden düzen daima ilk düzenе kaymasın; eşit dağılım korunur.
-        const others = layoutKeys.filter(k => k !== layoutKey);
-        layoutKey = others[Math.floor(Math.random() * others.length)];
+      // En az bir 7 harfli yuva: A7/B7 önce denenir; çözülemezse tek
+      // yedek düzenle eski davranışa dönülür (geometri değişmez).
+      const allLayoutKeys = Object.keys(CENGORA_SHAPE_LAYOUTS);
+      const sevenLayoutKeys = shuffleArray(allLayoutKeys.filter(k => k.endsWith('7')));
+      if (sevenLayoutKeys.length > 1 && sevenLayoutKeys[0] === _lastCengoraLayout) {
+        sevenLayoutKeys.reverse();
       }
-      _lastCengoraLayout = layoutKey;
-
-      const slots = cengoraSlotsForLayout(layoutKey);
-      if (slots.length !== 24) return null;
+      const otherLayoutKeys = shuffleArray(allLayoutKeys.filter(k => !k.endsWith('7')));
+      const candidateLayoutKeys = [...sevenLayoutKeys, ...otherLayoutKeys];
 
       const selected = selectedCategory === 'genel_kultur' ? 'hepsi' : selectedCategory;
       const categoryWanted = !!selected && selected !== 'hepsi';
@@ -4861,20 +4859,30 @@
         if (!byAnswer.has(w.a)) byAnswer.set(w.a, []);
         byAnswer.get(w.a).push(w);
       });
-      const quota = {};
-      slots.forEach(s => { quota[s.length] = (quota[s.length] || 0) + 1; });
-
-      // Aynı 6 düzen/24 yuva korunur; kelimeler sözlükten çözülür.
-      // Hazır şablon yedeği kaldırıldı; çözüm bulunamazsa üretim başarısız sayılır.
+      // Aday düzenler sırayla denenir; 7 harfli düzenlerden biri
+      // çözülürse üretim orada biter. İkisi de çözülemezse ilk yedek
+      // düzen denenir; o da olmazsa üretim başarısız sayılır.
+      let layoutKey = null;
+      let slots = null;
       let dynamic = null;
-      // Örnekleme rastgele olduğu için ilk deneme bazı düzenlerde tıkanabilir;
-      // taze örneklemlerle birkaç kez dener, sonra üretimi sonlandırır.
-      for (let attempt = 0; attempt < 8 && !dynamic; attempt++) {
-        // Önce hızlı denemeler; zor düzenlerde derin arama.
-        const stepLimit = attempt < 4 ? 3000 : 12000;
-        dynamic = solveDynamicSlots(slots, items, stepLimit, categoryOptions || {});
+      for (const candidateKey of candidateLayoutKeys) {
+        const candidateSlots = cengoraSlotsForLayout(candidateKey);
+        if (candidateSlots.length !== 24) continue;
+        for (let attempt = 0; attempt < 8 && !dynamic; attempt++) {
+          const stepLimit = attempt < 4 ? 3000 : 12000;
+          dynamic = solveDynamicSlots(candidateSlots, items, stepLimit, categoryOptions || {});
+        }
+        if (dynamic) {
+          layoutKey = candidateKey;
+          slots = candidateSlots;
+          break;
+        }
+        if (!candidateKey.endsWith('7')) break;
       }
       if (!dynamic) return null;
+      _lastCengoraLayout = layoutKey;
+      const quota = {};
+      slots.forEach(s => { quota[s.length] = (quota[s.length] || 0) + 1; });
       const dynamicByIndex = new Map(dynamic.map((w, i) => [i, w]));
 
       /* Boşluk doldurma kuralı: kutuya yalnızca eksik harfler yazılır.
