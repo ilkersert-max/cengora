@@ -1619,6 +1619,47 @@
       margin: 4px 0 10px !important;
     }
 
+    .gameover-moves {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 2px 0 10px;
+      text-align: left;
+      max-height: 38vh;
+      overflow-y: auto;
+    }
+
+    .gameover-move {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+      min-height: 44px;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 7px 10px;
+      color: #e8eeff;
+      font: 600 0.72rem/1.35 var(--body-font);
+      cursor: pointer;
+    }
+
+    .gameover-move .mv-actor {
+      flex: 0 0 auto;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.62rem;
+      color: #fff;
+    }
+
+    .gameover-move .mv-actor.player { background: #1d4ed8; }
+    .gameover-move .mv-actor.ai { background: var(--opponent, #7C5CE0); }
+    .gameover-move .mv-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .gameover-move .mv-delta { flex: 0 0 auto; font-weight: 800; color: #ffe082; }
+    .gameover-move .mv-delta.neg { color: #fda4af; }
+
     /* ---- Ana Ekran (Dashboard) ---- */
     .screen { display: none; width: 100%; }
     .screen.active { display: flex; }
@@ -2859,6 +2900,7 @@
     <div class="modal-card trade-card" onclick="event.stopPropagation()">
       <h3 class="modal-title" id="gameover-title">Maç Bitti</h3>
       <p class="gameover-score" id="gameover-score">0 - 0</p>
+      <div id="gameover-moves" class="gameover-moves" aria-label="Son hamleler"></div>
       <div class="gameover-actions">
         <button class="btn primary" type="button" id="gameover-new" onclick="gameOverNewPuzzle()">Yeni Bulmaca</button>
         <button class="btn" type="button" id="gameover-viewboard" onclick="viewFinishedBoard()">Tahtayı Gör</button>
@@ -3694,6 +3736,7 @@
       selectedCategory = cat;
       syncCategoryChips(cat);
       const seed = dailySeed();
+      moveLog = [];
       const ok = withSeededRandom(seed, () => startNewDynamicGame());
       if (ok) {
         markDailyPlayed();
@@ -6779,10 +6822,26 @@
     // Skoru değiştiren her yol tek noktadan geçer; puan hesabı anında yapılır,
     // yalnızca görsel bildirim birleştirilir. Net delta 0 olsa bile döküm
     // ekran okuyucuya iletilir (ipucu bedeli = tamamlanan B puanı durumu).
+    /* Hamle kaydı: oyun sonu dökümü için son hamleler tutulur (yalnız
+       breakdown taşıyan puan uygulamaları; bitiş/transfer ayrıca yazılmaz). */
+    let moveLog = [];
+    function recordMove(actor, breakdown, delta, cells) {
+      if (!breakdown) return;
+      moveLog.push({
+        actor: actor === 'ai' ? 'ai' : 'player',
+        text: String(breakdown),
+        delta: Number(delta) || 0,
+        cells: (cells || []).filter(Boolean).map(c => ({ r: c.r, c: c.c })).slice(0, 24)
+      });
+      if (moveLog.length > 20) moveLog = moveLog.slice(-20);
+    }
+
     function applyScoreDelta(actor, delta, options = {}) {
       if (!Number.isFinite(delta)) return;
       announceScore(options.breakdown);
+      const lockedCells = options.cells || (options.cell ? [options.cell] : []);
       if (delta === 0) {
+        recordMove(actor, options.breakdown, 0, lockedCells);
         if (options.breakdown) {
           showBoardScorePop(actor, 0, {
             popLabel: options.popLabel || 'Puan',
@@ -6795,6 +6854,7 @@
       }
       if (actor === 'ai') aiScore += delta;
       else playerScore += delta;
+      recordMove(actor, options.breakdown, delta, lockedCells);
       updateScoreDisplay();
       showBoardScorePop(actor, delta, options);
     }
@@ -7851,7 +7911,47 @@
       if (score) score.textContent = `${skorYazisi(playerScore)} - ${skorYazisi(aiScore)}`;
       const rematch = document.getElementById('gameover-rematch');
       if (rematch) rematch.style.display = gameMode === 'friend' ? '' : 'none';
+      renderGameOverMoves();
       modal.classList.add('open');
+    }
+
+    function renderGameOverMoves() {
+      const box = document.getElementById('gameover-moves');
+      if (!box) return;
+      box.innerHTML = '';
+      const last = moveLog.slice(-5).reverse();
+      last.forEach(entry => {
+        const idx = moveLog.indexOf(entry);
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'gameover-move';
+        const actor = document.createElement('span');
+        actor.className = 'mv-actor ' + entry.actor;
+        actor.textContent = entry.actor === 'ai' ? (gameMode === 'friend' ? 'ARKADAŞ' : 'BİLGİSAYAR') : 'SEN';
+        const text = document.createElement('span');
+        text.className = 'mv-text';
+        text.textContent = entry.text;
+        const delta = document.createElement('span');
+        delta.className = 'mv-delta' + (entry.delta < 0 ? ' neg' : '');
+        delta.textContent = (entry.delta > 0 ? '+' : '') + entry.delta;
+        row.append(actor, text, delta);
+        row.addEventListener('click', () => showMoveOnBoard(idx));
+        box.appendChild(row);
+      });
+    }
+
+    function showMoveOnBoard(idx) {
+      const entry = moveLog[idx];
+      if (!entry) return;
+      closeGameOver();
+      if (!finishedViewing) viewFinishedBoard();
+      document.querySelectorAll('#grid-container .cell.last-move').forEach(el => el.classList.remove('last-move'));
+      (entry.cells || []).forEach(pos => {
+        const c = cellMap[pos.r + ',' + pos.c];
+        if (c && c.el) c.el.classList.add('last-move');
+      });
+      const who = entry.actor === 'ai' ? (gameMode === 'friend' ? 'Arkadaş' : 'Bilgisayar') : 'Sen';
+      showToast(`${who}: ${entry.text} (${entry.delta > 0 ? '+' : ''}${entry.delta})`);
     }
 
     function closeGameOver() {
@@ -7912,7 +8012,8 @@
           bagSwapsRemaining: bagSwapsRemaining || 0, blindTradeRemaining: blindTradeRemaining || 0,
           rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
           rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0,
-          swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0
+          swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0,
+          moveLog: moveLog.slice(-20)
         };
         localStorage.setItem(FINISHED_GAME_KEY, JSON.stringify(snap));
         updateResumeCards();
@@ -7976,6 +8077,7 @@
         playerScore = Number(s.playerScore) || 0;
         aiScore = Number(s.aiScore) || 0;
         swappedTileIds = new Set(s.swappedTileIds || []);
+        moveLog = Array.isArray(s.moveLog) ? s.moveLog.slice(-20) : [];
         finishedResultText = s.resultText || 'Maç Bitti';
         gameOver = true;
         renderRack();
@@ -8075,6 +8177,7 @@
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       gameMode = mode === 'friend' ? 'friend' : 'ai';
       isDailyGame = false;
+      moveLog = [];
       // Seçilen kategori affiniteti puanlamaya ve kelime havuzuna yansıtır.
       const cat = normalizeCategory(category);
       CengoraProfile.data.selectedCategory = cat;
@@ -8565,6 +8668,7 @@
           rivalBagSwapsRemaining: rivalBagSwapsRemaining || 0,
           rivalBlindTradeRemaining: rivalBlindTradeRemaining || 0,
           swappedTileIds: [...swappedTileIds], consecutiveNoMovePasses: consecutiveNoMovePasses || 0,
+          moveLog: moveLog.slice(-20),
           jokerRights: Object.assign({}, jokerRights)
         };
         localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(snap));
@@ -8620,6 +8724,7 @@
         rivalBagSwapsRemaining = Number(s.rivalBagSwapsRemaining) || 0;
         rivalBlindTradeRemaining = Number(s.rivalBlindTradeRemaining) || 0;
         swappedTileIds = new Set(s.swappedTileIds || []);
+        moveLog = Array.isArray(s.moveLog) ? s.moveLog.slice(-20) : [];
         consecutiveNoMovePasses = Number(s.consecutiveNoMovePasses) || 0;
         if (s.jokerRights) {
           jokerRights = Object.assign({ altin: 1, kelimeAc: 1, ikiKat: 1, kalkan: 1 }, s.jokerRights);
@@ -8922,6 +9027,7 @@
       const prevPlayerScore = playerScore;
       const prevAiScore = aiScore;
       const sameMatchContinuation = !!friendMatchCode && currentMatchId === friendMatchCode;
+      const isNewFriendMatch = !!friendMatchCode && !sameMatchContinuation;
       const prevStates = new Map();
       let hadPrev = false;
       if (sameMatchContinuation) {
@@ -8937,6 +9043,7 @@
       if (typeof puzzle.board === 'string') puzzle.board = JSON.parse(puzzle.board);
       initGame(puzzle);
       currentMatchId = friendMatchCode;
+      if (isNewFriendMatch) moveLog = [];
 
       // initGame() çarpanları yerel olarak rastgele atar; oda durumundaki
       // gerçek dağılım gelene kadar tüm kareleri temizle.
@@ -9041,6 +9148,13 @@
           lastMoveTimer = setTimeout(() => {
             document.querySelectorAll('.cell.last-move').forEach(el => el.classList.remove('last-move'));
           }, 4500);
+        }
+        // Gelen hamleyi yerel döküme işle (kendi yankımız hariç).
+        if (!sameAuthor) {
+          const dAi = aiScore - prevAiScore;
+          const dPlayer = playerScore - prevPlayerScore;
+          if (dAi !== 0) recordMove('ai', `Arkadaş hamlesi ${dAi > 0 ? '+' : ''}${dAi}`, dAi, changed);
+          if (dPlayer !== 0) recordMove('player', `Puan değişimi ${dPlayer > 0 ? '+' : ''}${dPlayer}`, dPlayer, []);
         }
       }
 
