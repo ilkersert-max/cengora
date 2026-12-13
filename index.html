@@ -1728,7 +1728,8 @@
         calc(14px + var(--safe-left));
       flex-direction: column;
       gap: clamp(8px, calc(var(--app-vh) * 1.5), 14px);
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
     }
 
     /* ---- Karşılama Ekranı ---- */
@@ -2283,6 +2284,9 @@
 
     .home-tabs {
       flex: 0 0 auto;
+      position: sticky;
+      bottom: 0;
+      z-index: 5;
       margin-top: auto;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
