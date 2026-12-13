@@ -4078,12 +4078,26 @@
       const seed = dailySeed();
       moveLog = [];
       // Günlük ipucu metinleri de deterministik olsun: oturumun
-      // son kullanılan ipucu geçmişi üretimi etkilemesin.
+      // ipucu/fill geçmişi üretimi etkilemesin (üretim sonrası geri yükle).
       const prevRecentClueKeys = recentClueKeys.slice();
+      const prevFillKeys = recentFillKeys.slice();
+      const prevFillFulls = recentFillFulls.slice();
+      let prevFillStorage = null;
+      try { prevFillStorage = localStorage.getItem(FILL_MEMORY_KEY); } catch (_) {}
       recentClueKeys.length = 0;
+      recentFillKeys.length = 0;
+      recentFillFulls.length = 0;
       const ok = withSeededRandom(seed, () => startNewDynamicGame());
       recentClueKeys.length = 0;
       recentClueKeys.push(...prevRecentClueKeys);
+      recentFillKeys.length = 0;
+      recentFillKeys.push(...prevFillKeys);
+      recentFillFulls.length = 0;
+      recentFillFulls.push(...prevFillFulls);
+      try {
+        if (prevFillStorage === null) localStorage.removeItem(FILL_MEMORY_KEY);
+        else localStorage.setItem(FILL_MEMORY_KEY, prevFillStorage);
+      } catch (_) {}
       if (ok) {
         markDailyPlayed();
         dailyTarget = FEATURE_DAILY_TARGET ? pickDailyTarget() : null;
