@@ -5524,6 +5524,7 @@
       cellMap = {};
 
       const blockedSet = new Set(data.blockedCells || []);
+      const clueOccupiedSet = new Set(data.clueOccupied || []);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           cellMap[`${r},${c}`] = {
@@ -5597,6 +5598,10 @@
           if (cell.clues.length > 1) cell.type = 'split-clue';
           else if (singleImage) cell.type = 'image-clue';
           else cell.type = 'clue';
+        } else if (clueOccupiedSet.has(`${cell.r},${cell.c}`)) {
+          // Düzenin ipucu hücresi ama yuvası yok (A7/B7 köşesi (8,0)):
+          // sütun ipucu düzenini korumak için ipucu hücresi çizilir.
+          cell.type = 'clue';
         } else {
           cell.type = 'locked';
         }
