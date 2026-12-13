@@ -3537,6 +3537,7 @@
             gameId, sureSn: elapsedSn(), ipucuSayisi: gameHints,
             hamleSayisi: moveCount(), tamamlananKelime: c.done, toplamKelime: c.total
           }));
+          flush();
         } catch (_) {}
       }
       function dump() {
@@ -3549,8 +3550,8 @@
         return info;
       }
       try {
-        document.addEventListener('visibilitychange', () => { if (document.hidden) abandonIfActive('gizleme'); });
-        window.addEventListener('pagehide', () => abandonIfActive('kapatma'));
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { abandonIfActive('gizleme'); flush(); } });
+        window.addEventListener('pagehide', () => { abandonIfActive('kapatma'); flush(); });
       } catch (_) {}
       appOpen();
       return {
