@@ -4362,16 +4362,19 @@
         down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,6],[3,3],[4,5],[5,2],[6,4],[7,6]],
         right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [3,3],[4,5],[5,2],[6,4]]
       },
-      /* A7/B7: A/B'nin 7 harfli varyantları. Tek fark: 8. satır yatay ipucu
-         hücresi (8,0) yerine (8,1); 1. sütun dikey koşu 7 harf olur, 8. satır
-         yatay yuvası kısalır. Yuva sayısı 24, split hücreler aynı. */
+      /* A7/B7: A/B'nin 7 harfli varyantları. (8,1) hücresi split ipucu
+         hücresidir: 1. sütun dikey koşusunu 7 harfe indirir, 8. satır
+         yatay yuvası (8,1) ipucundan başlar. (8,0) sol sütun ipucu
+         hücresi olarak kalır (köşe boş kalmaz). Yuva sayısı 24'tür;
+         uzunluğu sıfır olan (8,0) yatay ve (8,1) dikey girişi yuva
+         üretmez, doğrulayıcı da bunları beklemez. */
       A7: {
-        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[7,3]],
-        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,1], [2,2],[3,4],[4,5],[7,3],[8,4]]
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[7,3],[8,1]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],[8,1], [2,2],[3,4],[4,5],[7,3],[8,4]]
       },
       B7: {
-        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,6],[3,3],[4,5],[5,2],[6,4],[7,6]],
-        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,1], [3,3],[4,5],[5,2],[6,4]]
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,6],[3,3],[4,5],[5,2],[6,4],[7,6],[8,1]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],[8,1], [3,3],[4,5],[5,2],[6,4]]
       }
     };
 
@@ -5311,17 +5314,27 @@
       const layoutDef = CENGORA_VALIDATOR_LAYOUTS[puzzle.meta.layout];
       if (!layoutDef) return false;
       const K = (r, c) => `${r},${c}`;
-      const expectedSlots = new Set();
-      layoutDef.down.forEach(([r, c]) => expectedSlots.add('d:' + K(r, c)));
-      layoutDef.right.forEach(([r, c]) => expectedSlots.add('r:' + K(r, c)));
-      const expectedClueCells = new Set(
+      const clueUnion = new Set(
         [...layoutDef.down, ...layoutDef.right].map(([r, c]) => K(r, c))
       );
+      const expectedSlots = new Set();
+      const expectedWordClueCells = new Set();
+      layoutDef.down.forEach(([r, c]) => {
+        let len = 0;
+        for (let rr = r + 1; rr < rows && !clueUnion.has(K(rr, c)); rr++) len++;
+        if (len) { expectedSlots.add('d:' + K(r, c)); expectedWordClueCells.add(K(r, c)); }
+      });
+      layoutDef.right.forEach(([r, c]) => {
+        let len = 0;
+        for (let cc = c + 1; cc < cols && !clueUnion.has(K(r, cc)); cc++) len++;
+        if (len) { expectedSlots.add('r:' + K(r, c)); expectedWordClueCells.add(K(r, c)); }
+      });
+      const expectedClueCells = new Set(clueUnion);
       expectedClueCells.delete(K(0, 0));
+      expectedWordClueCells.delete(K(0, 0));
       const splitCells = splitClueCells(puzzle.meta.layout);
       for (let c = 1; c < cols; c++) if (!expectedClueCells.has(K(0, c))) return false;
-      // A7/B7'de (8,0) ipucu hücresi değil harf hücresidir (7 harfli dikey yuva).
-      for (let r = 1; r < rows - 1; r++) if (!expectedClueCells.has(K(r, 0))) return false;
+      for (let r = 1; r < rows; r++) if (!expectedClueCells.has(K(r, 0))) return false;
 
       const dictionary = new Set();
       ACTIVE_QUESTION_POOL.forEach(q => dictionary.add(trUpper(q.answer)));
@@ -5430,8 +5443,8 @@
       }
 
       if (seenSlots.size !== expectedSlots.size) return false;
-      if (clueCells.size !== expectedClueCells.size) return false;
-      for (const key of clueCells) if (!expectedClueCells.has(key)) return false;
+      if (clueCells.size !== expectedWordClueCells.size) return false;
+      for (const key of clueCells) if (!expectedWordClueCells.has(key)) return false;
 
       for (const key of blocked) {
         const [r, c] = key.split(',').map(Number);
@@ -5443,7 +5456,7 @@
           if (r === 0 && c === 0) continue;
           const key = K(r, c);
           if (isLetter(r, c) && clueCells.has(key)) return false;   // AR/ET çakışması
-          if (!isLetter(r, c) && !clueCells.has(key) && !blocked.has(key)) return false;
+          if (!isLetter(r, c) && !expectedClueCells.has(key) && !blocked.has(key)) return false;
         }
       }
       return true;
