@@ -3231,8 +3231,8 @@
   <!-- Kök dizinde; GitHub Pages arayüzünde klasör oluşturmaya gerek yok. -->
   <script src="cengora-data-decoder.js"></script>
   <!-- Sözlük her export'ta bu sürüm parametresini artır (eski önbellek önleme) -->
-  <script src="cengora-dictionary.js?v=20261213-1"></script>
-  <script src="cengora-answers.js?v=20261213-1"></script>
+  <script src="cengora-dictionary.js?v=202612131531"></script>
+  <script src="cengora-answers.js?v=202612131531"></script>
   <script src="cengora-images.js?v=20261211-2"></script>
   <!-- Saf puanlama: tarayıcı ve Node aynı modülü kullanır (F2). -->
   <script src="scoring.js"></script>
@@ -3610,15 +3610,21 @@
       function pushOptOut() {
         try { return localStorage.getItem('cengora_push_optout') === '1'; } catch (_) { return false; }
       }
-      function saveToken(token) {
+      function saveToken(token, retried) {
         if (!token || token === tokenSaved || pushOptOut()) return;
         tokenSaved = token;
         const fb = window.CengoraFirebase;
         if (fb && typeof fb.savePushToken === 'function') {
           fb.savePushToken(token).then(ok => {
             CengoraEvents.track('push_token', { islem: ok ? 'kayit' : 'hata' });
-            if (!ok) tokenSaved = null;
-          }).catch(() => { tokenSaved = null; });
+            if (!ok) {
+              tokenSaved = null;
+              if (!retried) setTimeout(() => saveToken(token, true), 4000);
+            }
+          }).catch(() => {
+            tokenSaved = null;
+            if (!retried) setTimeout(() => saveToken(token, true), 4000);
+          });
         }
       }
       async function refreshButton() {
@@ -4071,7 +4077,13 @@
       syncCategoryChips(cat);
       const seed = dailySeed();
       moveLog = [];
+      // Günlük ipucu metinleri de deterministik olsun: oturumun
+      // son kullanılan ipucu geçmişi üretimi etkilemesin.
+      const prevRecentClueKeys = recentClueKeys.slice();
+      recentClueKeys.length = 0;
       const ok = withSeededRandom(seed, () => startNewDynamicGame());
+      recentClueKeys.length = 0;
+      recentClueKeys.push(...prevRecentClueKeys);
       if (ok) {
         markDailyPlayed();
         dailyTarget = FEATURE_DAILY_TARGET ? pickDailyTarget() : null;
