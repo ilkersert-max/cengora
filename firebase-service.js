@@ -936,6 +936,15 @@
     }).catch(function () { return null; });
   }
 
+  /* Davet ömrü: 24 saati geçen bekleyen davetler listeden düşer ve
+     fırsat bulanınca silinir (istemci tarafında tembel temizlik;
+     silme kuralı davet taraflarına izin veriyor). */
+  var INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+  function isInviteExpired(createdAtMs, nowMs) {
+    if (typeof createdAtMs !== 'number' || !isFinite(createdAtMs)) return false;
+    return (nowMs || Date.now()) - createdAtMs > INVITE_TTL_MS;
+  }
+
   function sendInvite(name, code, toUid) {
     return init().then(function (ok) {
       if (!ok) throw new Error('Firebase hazır değil.');
@@ -981,17 +990,25 @@
         m.fs.where('status', '==', 'pending')
       );
       unsubscribe = m.fs.onSnapshot(q, function (snap) {
-        var rows = [];
+        var nowMs = Date.now();
+        var fresh = [];
         snap.forEach(function (d) {
           var data = d.data() || {};
-          rows.push({
+          var createdAtMs = data.createdAt && typeof data.createdAt.toMillis === 'function'
+            ? data.createdAt.toMillis() : null;
+          if (isInviteExpired(createdAtMs, nowMs)) {
+            m.fs.deleteDoc(m.fs.doc(state.db, 'invites', d.id)).catch(function () {});
+            return;
+          }
+          fresh.push({
             id: d.id,
             code: String(data.code || ''),
             fromName: cleanName(data.fromName),
-            fromUid: data.fromUid || null
+            fromUid: data.fromUid || null,
+            createdAtMs: createdAtMs
           });
         });
-        callback(rows);
+        callback(fresh);
       }, function () { callback([]); });
     });
     return function () { stopped = true; unsubscribe(); };
@@ -1034,6 +1051,7 @@
     deleteAccount: deleteAccount,
     reportClue: reportClue,
     logEvents: logEvents,
+    isInviteExpired: isInviteExpired,
     savePushToken: savePushToken,
     clearPushToken: clearPushToken,
     saveDailyRecord: saveDailyRecord,
