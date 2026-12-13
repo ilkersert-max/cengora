@@ -3406,6 +3406,162 @@
     };
 
     /* =========================================================================
+       FAZ 0 ÖLÇÜM — CengoraEvents
+       6 olay yerel kuyruğa yazılır, toplu gönderilir (açılışta + 20'de bir).
+       Kişisel veri yok: anonim cihaz kimliği + oyun istatistiği (puan vb.).
+       Oyun kurallarına dokunmaz; iç yollar hatayı yutar, oyun akışını bekletmez.
+       ========================================================================= */
+    /* CENGORA_EVENTS_START */
+    const CengoraEvents = (() => {
+      const QUEUE_KEY = 'cengora_event_queue_v1';
+      const DEVICE_KEY = 'cengora_device_id_v1';
+      const FIRST_OPEN_KEY = 'cengora_first_open_ts';
+      const LAST_OPEN_KEY = 'cengora_last_open_day';
+      const DAY_MS = 86400000;
+      const NAMES = new Set(['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad']);
+      let devIdCache = null, sessionId = null, seq = 0, sentTotal = 0, sending = false;
+      let gameId = null, gameStartedAt = 0, gameHints = 0, completeSent = false, abandonSent = false;
+      let suspendNextStart = false;
+
+      function uuid() {
+        try { return crypto.randomUUID(); } catch (_) {
+          return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        }
+      }
+      function devId() {
+        if (devIdCache) return devIdCache;
+        try {
+          devIdCache = localStorage.getItem(DEVICE_KEY);
+          if (!devIdCache) { devIdCache = uuid(); localStorage.setItem(DEVICE_KEY, devIdCache); }
+        } catch (_) { devIdCache = 'bilinmiyor'; }
+        return devIdCache;
+      }
+      function loadQueue() {
+        try {
+          const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+          return Array.isArray(q) ? q : [];
+        } catch (_) { return []; }
+      }
+      function saveQueue(q) {
+        try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-500))); } catch (_) {}
+      }
+      function platform() {
+        try { if (window.Capacitor && typeof window.Capacitor.getPlatform === 'function') return window.Capacitor.getPlatform(); } catch (_) {}
+        return 'web';
+      }
+      function appVersion() {
+        try {
+          const srcs = Array.from(document.querySelectorAll('script[src]')).map(s => s.src);
+          const found = srcs.find(s => s.indexOf('cengora-dictionary') >= 0);
+          const m = found && found.match(/\?v=([^&]+)/);
+          return m ? decodeURIComponent(m[1]) : 'bilinmiyor';
+        } catch (_) { return 'bilinmiyor'; }
+      }
+      function puzzleCounts() {
+        try {
+          const p = currentPuzzle;
+          if (!p || !Array.isArray(p.words)) return { done: 0, total: 0 };
+          return { done: p.words.filter(w => w && w.solved).length, total: p.words.length };
+        } catch (_) { return { done: 0, total: 0 }; }
+      }
+      function moveCount() {
+        try { return Array.isArray(moveLog) ? moveLog.length : 0; } catch (_) { return 0; }
+      }
+      function elapsedSn() { return gameStartedAt ? Math.max(0, Math.round((Date.now() - gameStartedAt) / 1000)) : 0; }
+
+      function track(name, fields) {
+        if (!NAMES.has(name)) return;
+        try {
+          if (!sessionId) sessionId = uuid();
+          const ev = { event: name, ts: Date.now(), sessionId, deviceId: devId(), platform: platform(), appVersion: appVersion(), seq: ++seq };
+          if (fields) Object.keys(fields).forEach(k => { if (fields[k] !== undefined) ev[k] = fields[k]; });
+          const q = loadQueue();
+          q.push(ev);
+          saveQueue(q);
+          if (q.length >= 20) flush();
+        } catch (_) {}
+      }
+      function flush() {
+        if (sending) return Promise.resolve(0);
+        const q = loadQueue();
+        if (!q.length) return Promise.resolve(0);
+        const fb = window.CengoraFirebase;
+        if (!fb || typeof fb.logEvents !== 'function') return Promise.resolve(0);
+        sending = true;
+        const batch = q.slice();
+        return fb.logEvents(batch).then(res => {
+          sending = false;
+          sentTotal += (res && res.sent) || 0;
+          saveQueue(loadQueue().slice(batch.length));
+          return (res && res.sent) || 0;
+        }).catch(() => { sending = false; return 0; });
+      }
+      function appOpen() {
+        let ilkAcilis = false, geriDonenGun = null;
+        try {
+          const today = new Date(); today.setHours(0, 0, 0, 0);
+          if (!localStorage.getItem(FIRST_OPEN_KEY)) {
+            ilkAcilis = true;
+            localStorage.setItem(FIRST_OPEN_KEY, String(Date.now()));
+          }
+          const last = localStorage.getItem(LAST_OPEN_KEY);
+          if (last) { const d = Math.round((today.getTime() - Number(last)) / DAY_MS); geriDonenGun = d > 0 ? d : 0; }
+          localStorage.setItem(LAST_OPEN_KEY, String(today.getTime()));
+        } catch (_) {}
+        track('app_open', { ilkAcilis, geriDonenGun });
+        flush();
+      }
+      function beginGame(mod) {
+        try {
+          if (suspendNextStart) { suspendNextStart = false; gameId = null; completeSent = false; abandonSent = false; return; }
+          if (gameId && !completeSent && !abandonSent) return; // senkron/resume: aynı oyunun tekrarı
+          gameId = uuid().slice(0, 18);
+          gameStartedAt = Date.now(); gameHints = 0; completeSent = false; abandonSent = false;
+          track('game_start', { gameId, mod: mod || 'ai' });
+        } catch (_) {}
+      }
+      function abandonIfActive(tetik) {
+        try {
+          if (!gameId || completeSent || abandonSent) return;
+          abandonSent = true;
+          const c = puzzleCounts();
+          track('game_abandon', { gameId, tetik, gecenSureSn: elapsedSn(), ipucuSayisi: gameHints, tamamlananKelime: c.done, toplamKelime: c.total });
+        } catch (_) {}
+      }
+      function gameDone(fields) {
+        try {
+          if (!gameId || completeSent) return;
+          completeSent = true;
+          const c = puzzleCounts();
+          track('game_complete', Object.assign({}, fields || {}, {
+            gameId, sureSn: elapsedSn(), ipucuSayisi: gameHints,
+            hamleSayisi: moveCount(), tamamlananKelime: c.done, toplamKelime: c.total
+          }));
+        } catch (_) {}
+      }
+      function dump() {
+        const q = loadQueue();
+        const counts = {};
+        q.forEach(e => { counts[e.event] = (counts[e.event] || 0) + 1; });
+        const info = { deviceId: devId(), sessionId, kuyruk: q.length, bekleyenOlaylar: counts, gonderilenToplam: sentTotal, aktifOyunId: gameId };
+        if (console.table) console.table(counts);
+        console.log('[CengoraEvents]', info);
+        return info;
+      }
+      try {
+        document.addEventListener('visibilitychange', () => { if (document.hidden) abandonIfActive('gizleme'); });
+        window.addEventListener('pagehide', () => abandonIfActive('kapatma'));
+      } catch (_) {}
+      appOpen();
+      return {
+        track, flush, dump, beginGame, abandonIfActive, gameDone,
+        hintUsed() { gameHints++; },
+        suspendNext() { suspendNextStart = true; },
+      };
+    })();
+    /* CENGORA_EVENTS_END */
+
+    /* =========================================================================
         TAM KENARLI DİNAMİK CROSS UP / İSKANDİNAV ÜRETECİ
 
         Kullanıcı kuralı: ipucu karesi harf taşımaz; üst satır ve sol kolon
@@ -5126,6 +5282,7 @@
     }
 
     function initGame(data) {
+      try { CengoraEvents.beginGame(isDailyGame ? 'gunluk' : gameMode); } catch (_) {}
       currentPuzzle = data;
       if (gameMode !== 'friend') clearSavedGame();
       currentMatchId = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
@@ -6136,13 +6293,16 @@
       const fb = window.CengoraFirebase;
       if (fb && typeof fb.reportClue === 'function') {
         fb.reportClue(payload).then(result => {
+          try { CengoraEvents.track('clue_report', { wordId: payload.wordId.slice(0, 64), neden: payload.reason, zatenVarMi: !!(result && result.duplicate) }); } catch (_) {}
           if (result && result.duplicate) done('Bu soru daha önce bildirilmiş.');
           else done('Bildirim gönderildi, teşekkürler.');
         }).catch(() => {
+          try { CengoraEvents.track('clue_report', { wordId: payload.wordId.slice(0, 64), neden: payload.reason }); } catch (_) {}
           queueClueReportLocal(payload);
           done('Bildirim cihazda saklandı.');
         });
       } else {
+        try { CengoraEvents.track('clue_report', { wordId: payload.wordId.slice(0, 64), neden: payload.reason }); } catch (_) {}
         queueClueReportLocal(payload);
         done('Bildirim cihazda saklandı.');
       }
@@ -7217,6 +7377,7 @@
       // Tahtada bekleyen taş yukarıda iade edildi.
 
       targetCell.placedChar = targetCell.expected;
+      try { CengoraEvents.hintUsed(); } catch (_) {}
       targetCell.tileId = null;
       targetCell.locked = true;
       targetCell.lockedBy = 'player';
@@ -7878,6 +8039,7 @@
     }
 
     function showHome() {
+      try { CengoraEvents.abandonIfActive('ana-menu'); } catch (_) {}
       // Ana ekran da güncel yüksekliği ölçsün; aksi hâlde açılışta kilitlenen
       // bayat --app-h alt sekme çubuğunu görünür alanın altında bırakır.
       if (typeof window.__cengoraRelockHeight === 'function') window.__cengoraRelockHeight();
@@ -7916,6 +8078,12 @@
     }
 
     function showGameOver(resultText) {
+      try {
+        CengoraEvents.gameDone({
+          puan: playerScore | 0, rakipPuani: aiScore | 0,
+          sonuc: playerScore > aiScore ? 'win' : (playerScore < aiScore ? 'loss' : 'draw')
+        });
+      } catch (_) {}
       const modal = document.getElementById('gameover-modal');
       if (!modal) return;
       const title = document.getElementById('gameover-title');
@@ -8067,6 +8235,7 @@
         if (friendUnsub) { friendUnsub(); friendUnsub = null; }
         gameMode = s.gameMode === 'friend' ? 'friend' : 'ai';
         isDailyGame = !!s.isDailyGame;
+        try { CengoraEvents.suspendNext(); } catch (_) {}
         initGame(JSON.parse(JSON.stringify(s.puzzle)));
         (s.cells || []).forEach(x => {
           const c = cellMap[x.r + ',' + x.c];
@@ -8190,6 +8359,7 @@
       if (friendInviteUnsub) { friendInviteUnsub(); friendInviteUnsub = null; }
       gameMode = mode === 'friend' ? 'friend' : 'ai';
       isDailyGame = false;
+      try { CengoraEvents.abandonIfActive('yeni-oyun'); } catch (_) {}
       moveLog = [];
       // Seçilen kategori affiniteti puanlamaya ve kelime havuzuna yansıtır.
       const cat = normalizeCategory(category);

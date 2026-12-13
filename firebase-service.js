@@ -461,6 +461,57 @@
     });
   }
 
+  /* Faz 0 ölçüm: ham olayları events koleksiyonuna toplu yazar.
+     Belge kimliği cihaz+sıra+zamandan türetilir; tekrar gönderim aynı
+     belgeyi ezer. Alanlar beyaz listeden geçer, kişisel veri yok. */
+  function logEvents(events) {
+    return init().then(function (ok) {
+      if (!ok) throw new Error('Firebase hazır değil.');
+      var m = state.m;
+      var names = ['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad'];
+      var numFields = ['ts', 'seq', 'sureSn', 'gecenSureSn', 'puan', 'rakipPuani', 'ipucuSayisi', 'hamleSayisi', 'tamamlananKelime', 'toplamKelime', 'gunlukSayac', 'geriDonenGun'];
+      var strFields = ['sessionId', 'deviceId', 'platform', 'appVersion', 'gameId', 'mod', 'sonuc', 'tetik', 'neden', 'odul'];
+      var boolFields = ['ilkAcilis', 'zatenVarMi'];
+      var list = (Array.isArray(events) ? events : []).slice(0, 500);
+      var docs = [];
+      list.forEach(function (ev) {
+        if (!ev || names.indexOf(ev.event) < 0) return;
+        var data = { event: ev.event, createdAt: m.fs.serverTimestamp() };
+        numFields.forEach(function (f) {
+          var v = ev[f];
+          if (typeof v === 'number' && isFinite(v)) data[f] = Math.trunc(v);
+        });
+        if (typeof data.ts !== 'number' || typeof data.seq !== 'number') return;
+        strFields.forEach(function (f) {
+          var v = ev[f];
+          if (typeof v === 'string' && v) data[f] = v.slice(0, 48);
+        });
+        if (!data.deviceId) return;
+        boolFields.forEach(function (f) {
+          if (typeof ev[f] === 'boolean') data[f] = ev[f];
+        });
+        var seed = data.deviceId + '|' + data.seq + '|' + data.ts + '|' + data.event;
+        var h = 2166136261;
+        for (var i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 16777619); }
+        docs.push({ id: data.deviceId.slice(0, 8) + '_' + (h >>> 0).toString(36), data: data });
+      });
+      if (!docs.length) return { sent: 0 };
+      var chain = Promise.resolve();
+      for (var s = 0; s < docs.length; s += 100) {
+        (function (chunk) {
+          chain = chain.then(function () {
+            var batch = m.fs.writeBatch(state.db);
+            chunk.forEach(function (d) {
+              batch.set(m.fs.doc(state.db, 'events', d.id), d.data);
+            });
+            return batch.commit();
+          });
+        })(docs.slice(s, s + 100));
+      }
+      return chain.then(function () { return { sent: docs.length }; });
+    });
+  }
+
   /* Misafirken yazılan sonuçları Google bağlantısından sonra görünür yapar.
     UID değişmediği için veri taşınmaz; yalnızca public bayrağı çevrilir ve
     en yüksek skor leaderboard koleksiyonuna kopyalanır. */
@@ -953,6 +1004,7 @@
     signOut: signOut,
     deleteAccount: deleteAccount,
     reportClue: reportClue,
+    logEvents: logEvents,
     updateProfileName: updateProfileName,
     submitScore: submitScore,
     fetchTop5: fetchTop5,
