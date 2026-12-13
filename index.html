@@ -4371,6 +4371,17 @@
       A7: {
         down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[6,4],[8,3]],
         right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,4],[4,5],[6,4],[8,3]]
+      },
+      /* A7B/A7C: A7 ile aynı 7 harfli çekirdek; iç split yerleşimi
+         değişir (A7B'de (6,4)->(7,4), A7C'de (5,6)->(6,6) dikey girişi).
+         Yuva sayısı ve kenar düzeni A7 ile birebir aynıdır. */
+      A7B: {
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[7,4],[8,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,4],[4,5],[7,4],[8,3]]
+      },
+      A7C: {
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[6,6],[6,4],[8,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,4],[4,5],[6,4],[8,3]]
       }
     };
 
@@ -4836,7 +4847,7 @@
       // En az bir 7 harfli yuva: A7/B7 önce denenir; çözülemezse tek
       // yedek düzenle eski davranışa dönülür (geometri değişmez).
       const allLayoutKeys = Object.keys(CENGORA_SHAPE_LAYOUTS);
-      const sevenLayoutKeys = shuffleArray(allLayoutKeys.filter(k => k.endsWith('7')));
+      const sevenLayoutKeys = shuffleArray(['A7', 'A7B', 'A7C'].filter(k => k in CENGORA_SHAPE_LAYOUTS));
       if (sevenLayoutKeys.length > 1 && sevenLayoutKeys[0] === _lastCengoraLayout) {
         sevenLayoutKeys.reverse();
       }
@@ -4876,7 +4887,7 @@
           slots = candidateSlots;
           break;
         }
-        if (!candidateKey.endsWith('7')) break;
+        if (!sevenLayoutKeys.includes(candidateKey)) break;
       }
       if (!dynamic) return null;
       _lastCengoraLayout = layoutKey;
