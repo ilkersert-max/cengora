@@ -4362,26 +4362,27 @@
         down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,6],[3,3],[4,5],[5,2],[6,4],[7,6]],
         right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [3,3],[4,5],[5,2],[6,4]]
       },
-      /* A7: A'nın 7 harfli varyantı. 3. sütundaki split ipucu (7,3)
-         (8,3)'e taşınır: 3. sütun dikey koşusu (1..7) 7 harf olur.
-         (6,4) split'i eklenir ve (8,4) yatay ipucu kaldırılır; yuva
-         sayısı 24 korunur. (8,3) dikey girişi uzunluk sıfırdır ama
-         yatay yuvası vardır; hiçbir ipucu hücresi boş değildir.
-         Sol/üst kenar ipucu düzeni A ile birebir aynıdır. */
+      /* A7 ailesi: A tabanında çekirdek hamle split ipucu (3,4)->(3,3);
+         4. sütun dikey koşusu (satır 1..7) 7 harf olur. Sol/üst kenar
+         ipucu düzeni A ile birebir aynıdır; her soru kenardan başlar,
+         hiçbir ipucu hücresi boş değildir, yuva sayısı 24'tür.
+         Varyantlar iç split yerleşimiyle ayrılır (ayrıntı ve katı
+         kurallar: .agents/skills/cengora-bulmaca-sablonlari). */
       A7: {
-        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[6,4],[8,3]],
-        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,4],[4,5],[6,4],[8,3]]
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,3],[4,5],[5,6],[7,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,3],[4,5],[7,3],[8,4]]
       },
-      /* A7B/A7C: A7 ile aynı 7 harfli çekirdek; iç split yerleşimi
-         değişir (A7B'de (6,4)->(7,4), A7C'de (5,6)->(6,6) dikey girişi).
-         Yuva sayısı ve kenar düzeni A7 ile birebir aynıdır. */
       A7B: {
-        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[5,6],[7,4],[8,3]],
-        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,4],[4,5],[7,4],[8,3]]
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,3],[3,5],[5,6],[7,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,3],[3,5],[7,3],[8,4]]
       },
       A7C: {
-        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,4],[4,5],[6,6],[6,4],[8,3]],
-        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,4],[4,5],[6,4],[8,3]]
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,3],[4,5],[5,6],[6,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,3],[4,5],[6,3],[8,4]]
+      },
+      A7D: {
+        down: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6], [2,2],[3,3],[5,5],[5,6],[7,3]],
+        right: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0], [2,2],[3,3],[4,5],[7,3],[8,4]]
       }
     };
 
@@ -4847,7 +4848,7 @@
       // En az bir 7 harfli yuva: A7/B7 önce denenir; çözülemezse tek
       // yedek düzenle eski davranışa dönülür (geometri değişmez).
       const allLayoutKeys = Object.keys(CENGORA_SHAPE_LAYOUTS);
-      const sevenLayoutKeys = shuffleArray(['A7', 'A7B', 'A7C'].filter(k => k in CENGORA_SHAPE_LAYOUTS));
+      const sevenLayoutKeys = shuffleArray(['A7', 'A7B', 'A7C', 'A7D'].filter(k => k in CENGORA_SHAPE_LAYOUTS));
       if (sevenLayoutKeys.length > 1 && sevenLayoutKeys[0] === _lastCengoraLayout) {
         sevenLayoutKeys.reverse();
       }
