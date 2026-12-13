@@ -5299,7 +5299,8 @@
       expectedClueCells.delete(K(0, 0));
       const splitCells = splitClueCells(puzzle.meta.layout);
       for (let c = 1; c < cols; c++) if (!expectedClueCells.has(K(0, c))) return false;
-      for (let r = 1; r < rows; r++) if (!expectedClueCells.has(K(r, 0))) return false;
+      // A7/B7'de (8,0) ipucu hücresi değil harf hücresidir (7 harfli dikey yuva).
+      for (let r = 1; r < rows - 1; r++) if (!expectedClueCells.has(K(r, 0))) return false;
 
       const dictionary = new Set();
       ACTIVE_QUESTION_POOL.forEach(q => dictionary.add(trUpper(q.answer)));
