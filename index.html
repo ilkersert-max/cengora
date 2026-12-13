@@ -1666,6 +1666,10 @@
     #level-stats,
     #level-stats-title { display: none !important; }
 
+    /* Kılavuz: ilk açılışta yalnız ilk 3 adım; devamı "Tümünü göster" ile. */
+    #howto-modal:not(.howto-expanded) .howto-step-extra { display: none; }
+    #howto-toggle-btn { width: 100%; margin: 0 0 8px; }
+
     .fridge-magnet.next-target .fm-disc { filter: grayscale(0.65); opacity: 0.8; }
     .next-progress {
       width: 52px; height: 6px; border-radius: 999px;
@@ -3088,14 +3092,15 @@
         <div class="howto-step"><i data-lucide="mouse-pointer-click"></i><p><b>1. Taş koy.</b><br>Raftan bir harfe dokun ya da sürükle, boş kareye bırak. Yanlış koyduğunu aynı kareye dokunarak geri alabilirsin. Bir taş birden fazla sorunun cevabına konabilir: yatay ve dikey soruların kesiştiği ortak harf karesine koyduğun harf, iki cevaba da gider.</p></div>
         <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>2. A puanı (harf başına).</b><br>Onayladığında doğru harfler anında puan verir: harf değeri (rafında harfin altında yazar) × o karenin çarpanı (H2/H3 varsa, yoksa ×1) × harfin sayıldığı kelime sayısı (en az 1). Örnek: H2 karesine gelen F (7) tek kelimede 14 puan eder.</p></div>
         <div class="howto-step"><i data-lucide="check-circle-2"></i><p><b>3. B puanı (kelime başına).</b><br>Bir kelimenin bütün harfleri tamamlanınca ayrıca B puanı gelir: kelimenin tüm harf değerleri toplamı × geçtiği K2/K3 çarpanları. Örnek: BALON (3+1+1+2+1=8) bir K2 karesinden geçiyorsa B = 16.</p></div>
-        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>4. Yanlış taş ve ipucu.</b><br>Yanlış koyduğun taş −harf değeri kadar ceza yazar (örn. yanlış F = −7) ve onayda rafa döner; skorun eksiye düşebilir. İpucu bir harfi açar, bedeli −harf değeridir ve A puanı vermez; ama kelime tamamlanırsa B puanı normal gelir.</p></div>
-        <div class="howto-step"><i data-lucide="sparkles"></i><p><b>5. Bonuslar ve soru bandı.</b><br>Raftaki 5 taşın tamamını aynı hamlede doğru koyarsan +10 Raf Bonusu alırsın. 2× Tur kartı o turun toplam puanını ikiye katlar; Hata Kalkanı o turun cezasını siler. Soru bandındaki ‹ › oklarıyla soru değiştir; ortaya dokununca sorunun tamamını gör. Ortak harfte iki soru birlikte açılır.</p></div>
-        <div class="howto-step"><i data-lucide="move-horizontal"></i><p><b>6. Büyüt.</b><br>Tahtaya iki parmakla pinch yaparak büyütüp kaydırabilirsin. Çift dokunma görünümü sıfırlar.</p></div>
-        <div class="howto-step"><i data-lucide="lightbulb"></i><p><b>7. Takılırsan ve bitiş.</b><br>Taşın var ama işe yaramıyorsa Pas Geç belirir. Taşların tamamen biterse oyun biter; rakibin elinde kalan taşların puanı bitiren oyuncuya eklenir, rakibinden düşülür ve balonda gösterilir. İpucu bir harfi açar.</p></div>
-        <div class="howto-step"><i data-lucide="shuffle"></i><p><b>8. Şaşırtmaca taşlar (Usta modu).</b><br>Seviye 10 ve üzerinde torbaya 6 sahte harf karışır; normal taş gibi görünür ve puanlanır. Usta modunda oyun bitiminde elinde kalan taşların puanı cezaya dönüşür: sen bitirirsen +15 bitirme bonusundan düşülür; rakip bitirirse senden düşülür (rakip +15 alır). Üstteki “Şaşırtmaca aktif” rozeti bu modun açık olduğunu gösterir.</p></div>
-        <div class="howto-step"><i data-lucide="zap"></i><p><b>9. Jokerler ve takas.</b><br>Yenile (2 hak) rafı değiştirir. Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir. Harf Tara (-20), Altın Joker, Kelime Aç, 2× Tur ve Hata Kalkanı maçta birer kezdir; ilk kullanımda açıklaması çıkar.</p></div>
-        <div class="howto-step"><i data-lucide="users"></i><p><b>10. Modlar.</b><br>HEMEN OYNA gerçek rakibi arar; 20 sn geri sayımda Vazgeçebilirsin, bulunamazsa botla başlarsın. Arkadaşla Oyna davet kodu/isimle davettir. Günün Bulmacası herkes için aynıdır ve günde bir kez oynanır.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="sparkles"></i><p><b>4. Yanlış taş ve ipucu.</b><br>Yanlış koyduğun taş −harf değeri kadar ceza yazar (örn. yanlış F = −7) ve onayda rafa döner; skorun eksiye düşebilir. İpucu bir harfi açar, bedeli −harf değeridir ve A puanı vermez; ama kelime tamamlanırsa B puanı normal gelir.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="sparkles"></i><p><b>5. Bonuslar ve soru bandı.</b><br>Raftaki 5 taşın tamamını aynı hamlede doğru koyarsan +10 Raf Bonusu alırsın. 2× Tur kartı o turun toplam puanını ikiye katlar; Hata Kalkanı o turun cezasını siler. Soru bandındaki ‹ › oklarıyla soru değiştir; ortaya dokununca sorunun tamamını gör. Ortak harfte iki soru birlikte açılır.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="move-horizontal"></i><p><b>6. Büyüt.</b><br>Tahtaya iki parmakla pinch yaparak büyütüp kaydırabilirsin. Çift dokunma görünümü sıfırlar.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="lightbulb"></i><p><b>7. Takılırsan ve bitiş.</b><br>Taşın var ama işe yaramıyorsa Pas Geç belirir. Taşların tamamen biterse oyun biter; rakibin elinde kalan taşların puanı bitiren oyuncuya eklenir, rakibinden düşülür ve balonda gösterilir. İpucu bir harfi açar.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="shuffle"></i><p><b>8. Şaşırtmaca taşlar (Usta modu).</b><br>Seviye 10 ve üzerinde torbaya 6 sahte harf karışır; normal taş gibi görünür ve puanlanır. Usta modunda oyun bitiminde elinde kalan taşların puanı cezaya dönüşür: sen bitirirsen +15 bitirme bonusundan düşülür; rakip bitirirse senden düşülür (rakip +15 alır). Üstteki “Şaşırtmaca aktif” rozeti bu modun açık olduğunu gösterir.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="zap"></i><p><b>9. Jokerler ve takas.</b><br>Yenile (2 hak) rafı değiştirir. Kör Takas maçta 1 kez 2şer taşı gizlice değiştirir. Harf Tara (-20), Altın Joker, Kelime Aç, 2× Tur ve Hata Kalkanı maçta birer kezdir; ilk kullanımda açıklaması çıkar.</p></div>
+        <div class="howto-step howto-step-extra"><i data-lucide="users"></i><p><b>10. Modlar.</b><br>HEMEN OYNA gerçek rakibi arar; 20 sn geri sayımda Vazgeçebilirsin, bulunamazsa botla başlarsın. Arkadaşla Oyna davet kodu/isimle davettir. Günün Bulmacası herkes için aynıdır ve günde bir kez oynanır.</p></div>
       </div>
+      <button class="btn" type="button" id="howto-toggle-btn" onclick="toggleHowToDetails(event)">Tümünü göster</button>
       <button class="btn primary" type="button" onclick="closeHowTo()">Anladım, Başlayalım</button>
     </div>
   </div>
@@ -9348,8 +9353,19 @@
     }
 
     function openHowTo(manual) {
-      document.getElementById('howto-modal')?.classList.add('open');
+      const modal = document.getElementById('howto-modal');
+      modal?.classList.remove('howto-expanded');
+      const toggleBtn = document.getElementById('howto-toggle-btn');
+      if (toggleBtn) toggleBtn.textContent = 'Tümünü göster';
+      modal?.classList.add('open');
       lucide.createIcons();
+    }
+    function toggleHowToDetails(ev) {
+      if (ev) ev.stopPropagation();
+      const modal = document.getElementById('howto-modal');
+      const expanded = modal?.classList.toggle('howto-expanded');
+      const toggleBtn = document.getElementById('howto-toggle-btn');
+      if (toggleBtn) toggleBtn.textContent = expanded ? 'Daha az göster' : 'Tümünü göster';
     }
     function closeHowTo() {
       document.getElementById('howto-modal')?.classList.remove('open');
