@@ -167,6 +167,7 @@ function summarize(events, dayKey) {
 
   const deviceSet = new Set();
   const newDeviceSet = new Set();
+  const devicePlatform = new Map(); // deviceId -> ilk gorulen platform (cihaz bazli DAU icin)
   let oyunBasladi = 0, oyunBitti = 0, birakilan = 0;
   let sureToplam = 0, sureSayi = 0;
   const modSay = {}, seviyeSay = {}, platformSay = {}, zorlukSay = {};
@@ -190,6 +191,7 @@ function summarize(events, dayKey) {
 
     if (!deviceId) continue;
     deviceSet.add(deviceId);
+    if (!devicePlatform.has(deviceId)) devicePlatform.set(deviceId, platform);
 
     const dedupeKey = `${deviceId}|${sessionId}|${seq}`;
     if (seenSeq.has(dedupeKey)) continue;
@@ -230,6 +232,15 @@ function summarize(events, dayKey) {
 
   const dau = deviceSet.size;
   const yeniCihaz = newDeviceSet.size;
+  // Cihaz bazli platform DAU: ilk goruldukleri platforma gore (bir cihaz iki
+  // platformda gorunse ilki sayilir). Kapali test takibinde "aktif testci"
+  // tahmininin kaynagi budur (platformKirlilimi oyun sayisi, cihaz degil).
+  let dauAndroid = 0, dauWeb = 0, dauOther = 0;
+  for (const p of devicePlatform.values()) {
+    if (p === 'android') dauAndroid++;
+    else if (p === 'web') dauWeb++;
+    else dauOther++;
+  }
   const toplamOyun = oyunBitti + netBirakilan;
   const birakmaOrani = toplamOyun > 0 ? netBirakilan / toplamOyun : 0;
   const ortalamaSure = sureSayi > 0 ? sureToplam / sureSayi : 0;
@@ -237,6 +248,9 @@ function summarize(events, dayKey) {
   return {
     date: dayKey,
     dau: i(dau),
+    dauAndroid: i(dauAndroid),
+    dauWeb: i(dauWeb),
+    dauOther: i(dauOther),
     yeniCihaz: i(yeniCihaz),
     oyunBasladi: i(oyunBasladi),
     oyunBitti: i(oyunBitti),
@@ -264,6 +278,9 @@ async function writeStat(tok, dayKey, summary) {
   const fields = {
     date: fv.s(dayKey),
     dau: summary.dau,
+    dauAndroid: summary.dauAndroid,
+    dauWeb: summary.dauWeb,
+    dauOther: summary.dauOther,
     yeniCihaz: summary.yeniCihaz,
     oyunBasladi: summary.oyunBasladi,
     oyunBitti: summary.oyunBitti,

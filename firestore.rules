@@ -230,9 +230,13 @@ service cloud.firestore {
                     && request.resource.data.date is string
                     && request.resource.data.date.size() == 10
                     && request.resource.data.dau is int
+                    && request.resource.data.dauAndroid is int
+                    && request.resource.data.dauWeb is int
+                    && request.resource.data.dauOther is int
                     && request.resource.data.updatedAt == request.time
                     && request.resource.data.keys().hasOnly([
-                      'date', 'dau', 'yeniCihaz', 'oyunBasladi', 'oyunBitti',
+                      'date', 'dau', 'dauAndroid', 'dauWeb', 'dauOther',
+                      'yeniCihaz', 'oyunBasladi', 'oyunBitti',
                       'birakilanOyun', 'birakmaOrani', 'modKirlilimi',
                       'seviyeDagilimi', 'zorlukDagilimi', 'ortalamaSureSn', 'platformKirlilimi',
                       'pushIzin', 'pushAcik', 'clueReport', 'createdAt',

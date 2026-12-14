@@ -217,6 +217,7 @@
       <div>
         <h1>Çengora İzleme Paneli</h1>
         <div class="sub" id="subtitle">Yükleniyor…</div>
+        <div class="sub" id="testTrack" style="margin-top:4px"></div>
       </div>
     </div>
     <div class="row">
@@ -421,6 +422,21 @@
     var sel = selectedRow();
     el('subtitle').textContent = 'Son güncelleme: ' + new Date().toLocaleString('tr-TR') +
       ' · ' + rows.length + ' gün · veri kaynağı statsDaily';
+
+    // Kapalı test takibi (tek satır): Android DAU ≈ aktif testçi sayısı.
+    // Not: kendi cihazımız ve olası web oyuncuları da sayıya dahildir (tahmin).
+    var tt = el('testTrack');
+    if (typeof sel.dauAndroid === 'number') {
+      var yeterli = sel.dauAndroid >= 12;
+      tt.innerHTML = '<span class="dot ' + (yeterli ? 'ok' : '') + '"></span> ' +
+        'Kapalı test takibi · ' + trDate(sel.date) + ': tahmini <b>' + sel.dauAndroid +
+        '</b> aktif Android testçi (hedef ≥12) — ' +
+        (yeterli ? 'sayı yeterli' : 'yeni testçi çağır') +
+        ' · not: kendi cihazımız da sayılır, tahmindir';
+    } else {
+      tt.innerHTML = '<span class="dot"></span> Kapalı test takibi: cihaz bazlı Android verisi yok ' +
+        '(ilk veri 15.12 gününden itibaren).';
+    }
 
     // Gün seçici
     var pick = el('dayPick');
