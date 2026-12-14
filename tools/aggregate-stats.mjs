@@ -20,6 +20,7 @@ import crypto from 'node:crypto';
 const PROJECT = 'cengora-oyun';
 const DRY = process.env.DRY_RUN === '1';
 const FS_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const DOC_PREFIX = `projects/${PROJECT}/databases/(default)/documents`;
 const DAY_MS = 86400000;
 const RETENTION_MS = 180 * DAY_MS;
 const BATCH = 400; // Firestore commit batch sınırı 500
@@ -56,7 +57,10 @@ function h(tok) { return { Authorization: 'Bearer ' + tok, 'content-type': 'appl
 async function runQuery(tok, body) {
   const r = await fetch(FS_BASE + ':runQuery', { method: 'POST', headers: h(tok), body: JSON.stringify(body) });
   if (!r.ok) throw new Error('runQuery ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  return r.json();
+  // Firestore REST runQuery bir DİZİ döndürür: [{document:{...}}, ...]
+  const rows = await r.json();
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(x => x && x.document).map(x => x.document);
 }
 
 async function getDoc(tok, path) {
@@ -146,7 +150,7 @@ async function readYesterdayEvents(tok) {
     },
   };
   const res = await runQuery(tok, body);
-  const docs = res.documents || [];
+  const docs = res;
   console.log(`okunan event (dün): ${docs.length}`);
   return docs;
 }
@@ -261,7 +265,7 @@ async function writeStat(tok, dayKey, summary) {
     oyunBasladi: summary.oyunBasladi,
     oyunBitti: summary.oyunBitti,
     birakilanOyun: summary.birakilanOyun,
-    birakmaOrani: summary.biraklamaOrani,
+    birakmaOrani: summary.birakmaOrani,
     modKirlilimi: summary.modKirlilimi,
     seviyeDagilimi: summary.seviyeDagilimi,
     ortalamaSureSn: summary.ortalamaSureSn,
@@ -273,9 +277,10 @@ async function writeStat(tok, dayKey, summary) {
   };
   if (!existing) {
     fields.createdAt = fv.ts(new Date().toISOString());
-    await commit(tok, [{ create: { document: { name: `${FS_BASE}/${path}`, fields } } }]);
+    // REST commit: update + updateMask yok = tüm belgeyi yaz (upsert)
+    await commit(tok, [{ update: { name: `${DOC_PREFIX}/${path}`, fields } }]);
   } else {
-    await commit(tok, [{ update: { document: { name: `${FS_BASE}/${path}`, fields }, updateMask: { fieldPaths: Object.keys(fields) } } }]);
+    await commit(tok, [{ update: { name: `${DOC_PREFIX}/${path}`, fields }, updateMask: { fieldPaths: Object.keys(fields) } }]);
   }
   console.log(`statsDaily/${dayKey}: yazıldı (dau=${summary.dau.integerValue}, oyun=${summary.oyunBasladi.integerValue})`);
 }
@@ -297,12 +302,13 @@ async function deleteOld(tok, collection, olderThanMs) {
     },
   };
   const res = await runQuery(tok, body);
-  const docs = res.documents || [];
+  const docs = res;
   if (!docs.length) {
     console.log(`${collection}: 180 günden eski silinmiş: 0`);
     return 0;
   }
-  const writes = docs.map(d => ({ delete: { document: `${FS_BASE}/${docPath(d)}` } }));
+  // REST commit delete: doğrudan belge adı (document sarmalayıcı yok)
+  const writes = docs.map(d => ({ delete: `${DOC_PREFIX}/${docPath(d)}` }));
   if (!DRY) await commit(tok, writes);
   console.log(`${collection}: 180 günden eski silinmiş: ${docs.length}`);
   return docs.length;
