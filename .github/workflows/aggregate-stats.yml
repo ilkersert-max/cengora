@@ -1,0 +1,23 @@
+name: Aggregate stats (M2)
+
+# Günlük özet: her gün 03:00 TR (00:00 UTC), dünkü eventi işler.
+# Gizli anahtar: GOOGLE_SERVICE_ACCOUNT_JSON (repo secret, push-sender ile aynı).
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  aggregate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Günlük agregatör çalıştır
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          DRY_RUN: '0'
+        run: node tools/aggregate-stats.mjs
