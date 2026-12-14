@@ -169,7 +169,7 @@ function summarize(events, dayKey) {
   const newDeviceSet = new Set();
   let oyunBasladi = 0, oyunBitti = 0, birakilan = 0;
   let sureToplam = 0, sureSayi = 0;
-  const modSay = {}, seviyeSay = {}, platformSay = {};
+  const modSay = {}, seviyeSay = {}, platformSay = {}, zorlukSay = {};
   let pushIzin = 0, pushAcik = 0, clueReport = 0;
   const seenSeq = new Set(); // deviceId+sessionId+seq dedupe
   const completeByGame = new Map(); // gameId -> true
@@ -183,6 +183,7 @@ function summarize(events, dayKey) {
     const mod = fieldStr(e, 'mod') || 'bilinmiyor';
     const seviye = fieldInt(e, 'seviye');
     const platform = fieldStr(e, 'platform') || 'web';
+    const zorluk = fieldStr(e, 'zorluk') || 'bilinmiyor';
     const gameId = fieldStr(e, 'gameId');
     const sure = fieldInt(e, 'sureSn');
     const gecen = fieldInt(e, 'gecenSureSn');
@@ -200,6 +201,7 @@ function summarize(events, dayKey) {
       oyunBasladi++;
       modSay[mod] = (modSay[mod] || 0) + 1;
       seviyeSay[seviye] = (seviyeSay[seviye] || 0) + 1;
+      zorlukSay[zorluk] = (zorlukSay[zorluk] || 0) + 1;
       platformSay[platform] = (platformSay[platform] || 0) + 1;
       if (gameId) completeByGame.set(gameId, false);
     } else if (event === 'game_complete') {
@@ -242,6 +244,7 @@ function summarize(events, dayKey) {
     birakmaOrani: d(birakmaOrani),
     modKirlilimi: m(modSay),
     seviyeDagilimi: m(seviyeSay),
+    zorlukDagilimi: m(zorlukSay),
     ortalamaSureSn: d(ortalamaSure),
     platformKirlilimi: m(platformSay),
     pushIzin: i(pushIzin),
@@ -268,6 +271,7 @@ async function writeStat(tok, dayKey, summary) {
     birakmaOrani: summary.birakmaOrani,
     modKirlilimi: summary.modKirlilimi,
     seviyeDagilimi: summary.seviyeDagilimi,
+    zorlukDagilimi: summary.zorlukDagilimi,
     ortalamaSureSn: summary.ortalamaSureSn,
     platformKirlilimi: summary.platformKirlilimi,
     pushIzin: summary.pushIzin,

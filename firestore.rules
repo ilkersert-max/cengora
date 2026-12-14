@@ -234,7 +234,7 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly([
                       'date', 'dau', 'yeniCihaz', 'oyunBasladi', 'oyunBitti',
                       'birakilanOyun', 'birakmaOrani', 'modKirlilimi',
-                      'seviyeDagilimi', 'ortalamaSureSn', 'platformKirlilimi',
+                      'seviyeDagilimi', 'zorlukDagilimi', 'ortalamaSureSn', 'platformKirlilimi',
                       'pushIzin', 'pushAcik', 'clueReport', 'createdAt',
                       'updatedAt'
                     ]);
