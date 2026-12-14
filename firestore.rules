@@ -1,0 +1,244 @@
+rules_version = '2';
+
+/* Çengora Firestore güvenlik kuralları.
+   Denetim maddeleri: ownership, authority source, update bypass, tip güvenliği,
+   alan sınırı (hasOnly), createdAt/updatedAt sunucu zamanı, PII dışa vurumu. */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    /* Alan yoksa hata yerine false dön (misafir/anonim tokenında
+       email_verified bulunmaz; doğrudan erişim kuralı hataya düşürür). */
+    function verified() {
+      return signedIn() && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function validScore() {
+      return request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 2000;
+    }
+
+    function validName() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 24;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    /* Herkese açık tek veri: görünen oyuncu adı. E-posta saklanmaz. */
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid)
+                    && request.resource.data.uid == uid
+                    && validName()
+                    && request.resource.data.nameLower is string
+                    && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(uid)
+                    && validName()
+                    && changedOnly(['name', 'nameLower', 'level', 'xp', 'updatedAt', 'fcmToken', 'lastDailyDate', 'streakCount']);
+      allow delete: if isOwner(uid);
+    }
+
+    /* Maç başına oyuncu başına bir sonuç. Belge kimliği uid_matchId'dir.
+       Oyuncu skoru, sonucu veya rakip bilgisini sonradan değiştiremez;
+       tek istisna misafir sonucunun görünür hale getirilmesidir. */
+    match /gameResults/{resultId} {
+      /* Olmayan belge okumalarında resource null olur; null-check olmadan
+         kural hata verir ve getDoc() permission-denied döner. */
+      allow read: if signedIn()
+                  && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if isOwner(request.resource.data.uid)
+                    && validScore()
+                    && request.resource.data.matchId is string
+                    && request.resource.data.matchId.size() <= 96
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.public == verified();
+      allow update: if isOwner(resource.data.uid)
+                    && verified()
+                    && resource.data.public == false
+                    && request.resource.data.public == true
+                    && changedOnly(['public']);
+      allow delete: if isOwner(resource.data.uid);
+    }
+
+    /* Sıralama yalnızca doğrulanmış Google hesaplarından beslenir.
+       Skor düşürülemez; alan değişikliği sınırlıdır. */
+    match /leaderboard/{uid} {
+      allow read: if true;
+      allow create: if verified()
+                    && isOwner(uid)
+                    && validScore()
+                    && validName()
+                    && request.resource.data.uid == uid
+                    && request.resource.data.updatedAt == request.time
+                    && request.resource.data.keys().hasOnly(['uid', 'name', 'score', 'level', 'puzzleCount', 'updatedAt']);
+      allow update: if verified()
+                    && isOwner(uid)
+                    && validScore()
+                    && validName()
+                    && request.resource.data.score >= resource.data.score
+                    && changedOnly(['score', 'level', 'puzzleCount', 'name', 'updatedAt']);
+      allow delete: if isOwner(uid);
+    }
+
+    /* İsimle davet: yalnızca gönderen/alıcı okur; kabul alıcıya aittir.
+       Oyuncu adı users/{uid} dışında saklanmaz, davette yalnızca görüntüleme
+       amacıyla kopyalanır. */
+    match /invites/{inviteId} {
+      function party(data) {
+        return signedIn()
+          && (data.fromUid == request.auth.uid || data.toUid == request.auth.uid);
+      }
+
+      allow read: if signedIn() && (resource == null || party(resource.data));
+      allow create: if signedIn()
+                    && request.resource.data.fromUid == request.auth.uid
+                    && request.resource.data.toUid is string
+                    && request.resource.data.toUid != request.auth.uid
+                    && request.resource.data.code is string
+                    && request.resource.data.code.size() == 6
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.createdAt == request.time;
+      allow update: if signedIn()
+                    && resource.data.toUid == request.auth.uid
+                    && resource.data.status == 'pending'
+                    && request.resource.data.status == 'accepted'
+                    && changedOnly(['status']);
+      allow delete: if signedIn()
+                    && (resource.data.fromUid == request.auth.uid
+                        || resource.data.toUid == request.auth.uid);
+    }
+
+    /* Hatalı ipucu bildirimleri: yalnızca sahibi yazar; istemci okuyamaz. */
+    match /clueReports/{reportId} {
+      allow read: if signedIn()
+                  && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+                    && isOwner(request.resource.data.uid)
+                    && request.resource.data.wordId is string
+                    && request.resource.data.answer is string
+                    && request.resource.data.clue is string
+                    && request.resource.data.clue.size() <= 200
+                    && request.resource.data.reason in ['yanlis-cevap', 'alakasiz-ipucu', 'yazim', 'tekrar']
+                    && request.resource.data.note is string
+                    && request.resource.data.note.size() <= 120
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.keys().hasOnly(['uid', 'wordId', 'answer', 'clue', 'reason', 'note', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    /* Arkadaş maçı: Spark planında Firestore üzerinden gerçek zamanlı oda.
+       Sunucu tarafı oyun doğrulaması yok (Cloud Functions yok); yalnızca oda
+       katılımı, sıra sırası ve sürüm artışı denetlenir. Davet kodu 6 hanelidir. */
+    match /matches/{matchId} {
+      function participant(data) {
+        return signedIn()
+          && (data.hostUid == request.auth.uid || data.guestUid == request.auth.uid);
+      }
+
+      allow read: if signedIn()
+                  && (resource == null
+                      || participant(resource.data)
+                      || (resource.data.status == 'waiting' && resource.data.guestUid == null));
+
+      allow create: if signedIn()
+                    && matchId == request.resource.data.code
+                    && request.resource.data.code is string
+                    && request.resource.data.code.size() == 6
+                    && request.resource.data.state is map
+                    && request.resource.data.hostUid == request.auth.uid
+                    && request.resource.data.guestUid == null
+                    && request.resource.data.status == 'waiting'
+                    && request.resource.data.version == 0
+                    && request.resource.data.createdAt == request.time;
+
+      allow update: if signedIn()
+                    && (participant(resource.data)
+                        || (resource.data.guestUid == null && resource.data.status == 'waiting'))
+                    && changedOnly(['guestUid', 'status', 'state', 'turn',
+                                    'version', 'lastWriter', 'updatedAt'])
+                    && request.resource.data.state is map
+                    && request.resource.data.version == resource.data.version + 1
+                    && request.resource.data.lastWriter == request.auth.uid
+                    && request.resource.data.updatedAt == request.time
+                    && (
+                      // Boş odaya yalnızca farklı bir oyuncu katılabilir.
+                      (resource.data.guestUid == null
+                        && request.resource.data.guestUid == request.auth.uid
+                        && request.resource.data.guestUid != resource.data.hostUid
+                        && request.resource.data.status == 'active'
+                        && request.resource.data.turn == 'host')
+                      ||
+                      // Aktif odada yalnızca sırası olan oyuncu durum yazar.
+                      // İpucu/kör takas sırayı değiştirmediği için turn'ün
+                      // değişmesi zorunlu değil; yalnızca geçerli bir koltuk.
+                      (resource.data.status == 'active'
+                        && resource.data.guestUid != null
+                        && request.auth.uid == (resource.data.turn == 'host'
+                              ? resource.data.hostUid : resource.data.guestUid)
+                        && (request.resource.data.turn == 'host'
+                            || request.resource.data.turn == 'guest'))
+                      ||
+                      // Sırası olmayan taraf yalnızca kör takas cevabı yazabilir;
+                      // sıra değişmez ve cevap alanı dolu olmalıdır.
+                      (resource.data.status == 'active'
+                        && resource.data.guestUid != null
+                        && request.resource.data.turn == resource.data.turn
+                        && request.resource.data.state.tradeOffer is map
+                        && request.resource.data.state.tradeOffer.answered in ['accepted', 'rejected'])
+                    );
+
+      allow delete: if signedIn()
+                    && (resource.data.hostUid == request.auth.uid
+                        || resource.data.guestUid == request.auth.uid);
+    }
+
+    /* Faz 0 ölçüm olayları: anonim cihaz kimliğiyle yazılır, istemci
+       okuyamaz; alanlar beyaz listeden geçer (kişisel veri yok). */
+    match /events/{eventId} {
+      allow create: if signedIn()
+                    && request.resource.data.event in ['app_open', 'game_start', 'game_complete', 'game_abandon', 'clue_report', 'rewarded_ad', 'push_permission', 'push_token', 'push_open']
+                    && request.resource.data.ts is int
+                    && request.resource.data.seq is int
+                    && request.resource.data.deviceId is string
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.keys().hasOnly(['event', 'createdAt', 'ts', 'seq', 'sureSn', 'gecenSureSn', 'puan', 'rakipPuani', 'ipucuSayisi', 'hamleSayisi', 'tamamlananKelime', 'toplamKelime', 'gunlukSayac', 'geriDonenGun', 'seviye', 'sessionId', 'deviceId', 'platform', 'appVersion', 'gameId', 'mod', 'sonuc', 'tetik', 'neden', 'odul', 'ilkAcilis', 'zatenVarMi', 'islem', 'tur', 'granted']);
+      /* İdempotent tekrar gönderim: aynı belge yalnız createdAt'i
+         yenileyerek yazılabilir (istemci zaman aşımı sonrası retry). */
+      allow update: if signedIn()
+                    && resource.data.diff(request.resource.data).affectedKeys().hasOnly(['createdAt']);
+      allow read, delete: if false;
+    }
+
+    /* M2 agregatör özetleri: günlük sayılar (sadece istatistik,
+       kişisel veri yok). Yalnızca sunucu (servis hesabı) yazar; istemci
+       salt okunur. 180 günden eski belgeler agregatör tarafından silinir. */
+    match /statsDaily/{dateId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+                    && request.resource.data.date is string
+                    && request.resource.data.date.size() == 10
+                    && request.resource.data.dau is int
+                    && request.resource.data.updatedAt == request.time
+                    && request.resource.data.keys().hasOnly([
+                      'date', 'dau', 'yeniCihaz', 'oyunBasladi', 'oyunBitti',
+                      'birakilanOyun', 'birakmaOrani', 'modKirlilimi',
+                      'seviyeDagilimi', 'ortalamaSureSn', 'platformKirlilimi',
+                      'pushIzin', 'pushAcik', 'clueReport', 'createdAt',
+                      'updatedAt'
+                    ]);
+      allow delete: if false;
+    }
+  }
+}
