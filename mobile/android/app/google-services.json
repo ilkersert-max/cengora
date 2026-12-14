@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "719213696471",
+    "project_id": "cengora-oyun",
+    "storage_bucket": "cengora-oyun.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:719213696471:android:b57e93354c23faab06e792",
+        "android_client_info": {
+          "package_name": "com.cengora.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "719213696471-l88kdtatqq7gl5ocfnjmikaumhee07s2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cengora.app",
+            "certificate_hash": "df1781a85a66eb8319e5417f7103f530025ca7cd"
+          }
+        },
+        {
+          "client_id": "719213696471-nalh47gcktej5tp2fmsfiioree8pne14.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwiUS4dZIZjWyOKYH6vBi4gULiZq5wo6A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "719213696471-nalh47gcktej5tp2fmsfiioree8pne14.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
