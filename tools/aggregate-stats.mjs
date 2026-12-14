@@ -1,0 +1,332 @@
+/* Çengora M2 — Gece agregatör (sunucu tarafı, bağımlılıksız Node).
+ *
+ * Kullanım: node tools/aggregate-stats.mjs [DRY_RUN=1]
+ * Kimlik: GOOGLE_SERVICE_ACCOUNT_JSON ortam değişkeni (servis hesabı JSON).
+ * Firestore REST ile okur/yazar; DRY_RUN=1 ile gönderimden önce ne yapacağını basar.
+ *
+ * İşler:
+ *  1. Dünden (İstanbul saati) `events`'i okur, ts ile filtreler (limit: 10.000).
+ *  2. Günlük özet üretir: DAU, yeni cihaz, oyun başlama/bitirme/bırakma,
+ *     mod-seviye-platform kırılımı, ortalama süre, push/clue sayaçları.
+ *  3. `statsDaily/{YYYY-MM-DD}`'ye yazar (set-overwrite, idempotent).
+ *  4. 180 günden eski `events` dokümanını batch'ler halinde siler.
+ *  5. 180 günden eski `statsDaily` dokümanını siler.
+ *
+ * Veri kaynağı: ham `events` (anonim deviceId, kişisel veri yok).
+ * Çıktı: sadece sayılar (deviceId saklanmaz).
+ */
+import crypto from 'node:crypto';
+
+const PROJECT = 'cengora-oyun';
+const DRY = process.env.DRY_RUN === '1';
+const FS_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const DAY_MS = 86400000;
+const RETENTION_MS = 180 * DAY_MS;
+const BATCH = 400; // Firestore commit batch sınırı 500
+const READ_LIMIT = 10000;
+
+function b64url(input) { return Buffer.from(input).toString('base64url'); }
+
+async function accessToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/datastore',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600,
+  }));
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(unsigned);
+  const jwt = unsigned + '.' + signer.sign(sa.private_key).toString('base64url');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt,
+    }),
+  });
+  if (!res.ok) throw new Error('token hatası: ' + res.status + ' ' + (await res.text()).slice(0, 200));
+  return (await res.json()).access_token;
+}
+
+function h(tok) { return { Authorization: 'Bearer ' + tok, 'content-type': 'application/json' }; }
+
+async function runQuery(tok, body) {
+  const r = await fetch(FS_BASE + ':runQuery', { method: 'POST', headers: h(tok), body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('runQuery ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  return r.json();
+}
+
+async function getDoc(tok, path) {
+  const r = await fetch(`${FS_BASE}/${path}`, { headers: { Authorization: 'Bearer ' + tok } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('getDoc ' + r.status);
+  return r.json();
+}
+
+async function commit(tok, writes) {
+  if (DRY) { console.log('[DRY] commit writes:', writes.length); return; }
+  const r = await fetch(FS_BASE + ':commit', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + tok, 'content-type': 'application/json' },
+    body: JSON.stringify({ writes }),
+  });
+  if (!r.ok) throw new Error('commit ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  return r.json();
+}
+
+const fv = {
+  s: v => ({ stringValue: String(v) }),
+  i: v => ({ integerValue: String(Math.trunc(Number(v) || 0)) }),
+  d: v => ({ doubleValue: Number(v) || 0 }),
+  ts: v => ({ timestampValue: v }),
+  null: () => ({ nullValue: null }),
+  m: obj => ({ mapValue: { fields: Object.fromEntries(
+    Object.entries(obj).map(([k, v]) =>
+      [k, typeof v === 'number' ? fv.i(v) : fv.s(String(v))]
+  )) } }),
+};
+
+function fieldStr(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  return f && typeof f.stringValue === 'string' ? f.stringValue : undefined;
+}
+function fieldInt(doc, name, dflt = 0) {
+  const f = doc && doc.fields && doc.fields[name];
+  return f && f.integerValue !== undefined ? Number(f.integerValue) : dflt;
+}
+function fieldBool(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  return f && f.booleanValue === true;
+}
+function docPath(doc) {
+  return doc && doc.name ? doc.name.split('/documents/')[1] : null;
+}
+
+function trNow() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' })); }
+// İstanbul saatiyle YYYY-MM-DD döner; offsetDays ile gün kaydırabilir.
+function trDateKey(offsetDays = 0) {
+  const s = new Date().toLocaleString('en-US', {
+    timeZone: 'Europe/Istanbul',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }); // "12/14/2026"
+  const [m, d, y] = s.split('/').map(Number);
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() + offsetDays);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function startOfIstanbulDay(d) {
+  const s = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
+  s.setHours(0, 0, 0, 0);
+  return s;
+}
+
+// ---------- 1. events'i oku (dün, İstanbul saati, ts filtreli) ----------
+async function readYesterdayEvents(tok) {
+  const now = trNow();
+  const todayStart = startOfIstanbulDay(now);
+  const yesterdayStart = new Date(todayStart.getTime() - DAY_MS);
+
+  const body = {
+    structuredQuery: {
+      from: [{ collectionId: 'events' }],
+      where: {
+        compositeFilter: {
+          op: 'AND',
+          filters: [
+            { fieldFilter: { field: { fieldPath: 'ts' }, op: 'GREATER_THAN_OR_EQUAL', value: fv.i(yesterdayStart.getTime()) } },
+            { fieldFilter: { field: { fieldPath: 'ts' }, op: 'LESS_THAN', value: fv.i(todayStart.getTime()) } },
+          ],
+        },
+      },
+      orderBy: [{ field: { fieldPath: 'ts' }, direction: 'ASCENDING' }],
+      limit: READ_LIMIT,
+    },
+  };
+  const res = await runQuery(tok, body);
+  const docs = res.documents || [];
+  console.log(`okunan event (dün): ${docs.length}`);
+  return docs;
+}
+
+// ---------- 2. Günlük özet üret ----------
+function summarize(events, dayKey) {
+  const dayStart = startOfIstanbulDay(new Date(dayKey + 'T00:00:00+03:00')).getTime();
+  const dayEnd = dayStart + DAY_MS;
+
+  const evts = events.filter(e => {
+    const ts = fieldInt(e, 'ts');
+    return ts >= dayStart && ts < dayEnd;
+  });
+
+  const deviceSet = new Set();
+  const newDeviceSet = new Set();
+  let oyunBasladi = 0, oyunBitti = 0, birakilan = 0;
+  let sureToplam = 0, sureSayi = 0;
+  const modSay = {}, seviyeSay = {}, platformSay = {};
+  let pushIzin = 0, pushAcik = 0, clueReport = 0;
+  const seenSeq = new Set(); // deviceId+sessionId+seq dedupe
+  const completeByGame = new Map(); // gameId -> true
+  const abandonByGame = new Map();  // gameId -> true
+
+  for (const e of evts) {
+    const event = fieldStr(e, 'event');
+    const deviceId = fieldStr(e, 'deviceId');
+    const sessionId = fieldStr(e, 'sessionId');
+    const seq = fieldInt(e, 'seq');
+    const mod = fieldStr(e, 'mod') || 'bilinmiyor';
+    const seviye = fieldInt(e, 'seviye');
+    const platform = fieldStr(e, 'platform') || 'web';
+    const gameId = fieldStr(e, 'gameId');
+    const sure = fieldInt(e, 'sureSn');
+    const gecen = fieldInt(e, 'gecenSureSn');
+
+    if (!deviceId) continue;
+    deviceSet.add(deviceId);
+
+    const dedupeKey = `${deviceId}|${sessionId}|${seq}`;
+    if (seenSeq.has(dedupeKey)) continue;
+    seenSeq.add(dedupeKey);
+
+    if (event === 'app_open') {
+      if (fieldBool(e, 'ilkAcilis')) newDeviceSet.add(deviceId);
+    } else if (event === 'game_start') {
+      oyunBasladi++;
+      modSay[mod] = (modSay[mod] || 0) + 1;
+      seviyeSay[seviye] = (seviyeSay[seviye] || 0) + 1;
+      platformSay[platform] = (platformSay[platform] || 0) + 1;
+      if (gameId) completeByGame.set(gameId, false);
+    } else if (event === 'game_complete') {
+      oyunBitti++;
+      if (gameId) completeByGame.set(gameId, true);
+      const s = sure > 0 ? sure : (gecen > 0 ? gecen : 0);
+      if (s > 0) { sureToplam += s; sureSayi++; }
+    } else if (event === 'game_abandon') {
+      birakilan++;
+      if (gameId) abandonByGame.set(gameId, true);
+    } else if (event === 'push_permission') {
+      if (fieldBool(e, 'granted')) pushIzin++;
+    } else if (event === 'push_open') {
+      pushAcik++;
+    } else if (event === 'clue_report') {
+      clueReport++;
+    }
+  }
+
+  // Aynı gameId'de complete varsa abandon sayılmaz (şema kuralı)
+  let netBirakilan = birakilan;
+  for (const [gid, isAbandon] of abandonByGame) {
+    if (completeByGame.get(gid) === true) netBirakilan--;
+  }
+  if (netBirakilan < 0) netBirakilan = 0;
+
+  const dau = deviceSet.size;
+  const yeniCihaz = newDeviceSet.size;
+  const toplamOyun = oyunBitti + netBirakilan;
+  const birakmaOrani = toplamOyun > 0 ? netBirakilan / toplamOyun : 0;
+  const ortalamaSure = sureSayi > 0 ? sureToplam / sureSayi : 0;
+
+  return {
+    date: dayKey,
+    dau: i(dau),
+    yeniCihaz: i(yeniCihaz),
+    oyunBasladi: i(oyunBasladi),
+    oyunBitti: i(oyunBitti),
+    birakilanOyun: i(netBirakilan),
+    birakmaOrani: d(birakmaOrani),
+    modKirlilimi: m(modSay),
+    seviyeDagilimi: m(seviyeSay),
+    ortalamaSureSn: d(ortalamaSure),
+    platformKirlilimi: m(platformSay),
+    pushIzin: i(pushIzin),
+    pushAcik: i(pushAcik),
+    clueReport: i(clueReport),
+  };
+}
+
+function i(v) { return fv.i(v); }
+function d(v) { return fv.d(v); }
+function m(obj) { return fv.m(obj); }
+
+// ---------- 3. statsDaily yaz (set-overwrite, idempotent) ----------
+async function writeStat(tok, dayKey, summary) {
+  const path = `statsDaily/${dayKey}`;
+  const existing = await getDoc(tok, path);
+  const fields = {
+    date: fv.s(dayKey),
+    dau: summary.dau,
+    yeniCihaz: summary.yeniCihaz,
+    oyunBasladi: summary.oyunBasladi,
+    oyunBitti: summary.oyunBitti,
+    birakilanOyun: summary.birakilanOyun,
+    birakmaOrani: summary.biraklamaOrani,
+    modKirlilimi: summary.modKirlilimi,
+    seviyeDagilimi: summary.seviyeDagilimi,
+    ortalamaSureSn: summary.ortalamaSureSn,
+    platformKirlilimi: summary.platformKirlilimi,
+    pushIzin: summary.pushIzin,
+    pushAcik: summary.pushAcik,
+    clueReport: summary.clueReport,
+    updatedAt: fv.ts(new Date().toISOString()),
+  };
+  if (!existing) {
+    fields.createdAt = fv.ts(new Date().toISOString());
+    await commit(tok, [{ create: { document: { name: `${FS_BASE}/${path}`, fields } } }]);
+  } else {
+    await commit(tok, [{ update: { document: { name: `${FS_BASE}/${path}`, fields }, updateMask: { fieldPaths: Object.keys(fields) } } }]);
+  }
+  console.log(`statsDaily/${dayKey}: yazıldı (dau=${summary.dau.integerValue}, oyun=${summary.oyunBasladi.integerValue})`);
+}
+
+// ---------- 4. + 5. 180 günden eski temizlik (tek batch, tek çağrı) ----------
+async function deleteOld(tok, collection, olderThanMs) {
+  const cutoff = Date.now() - olderThanMs;
+  const body = {
+    structuredQuery: {
+      from: [{ collectionId: collection }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'ts' },
+          op: 'LESS_THAN',
+          value: fv.i(cutoff),
+        },
+      },
+      limit: BATCH,
+    },
+  };
+  const res = await runQuery(tok, body);
+  const docs = res.documents || [];
+  if (!docs.length) {
+    console.log(`${collection}: 180 günden eski silinmiş: 0`);
+    return 0;
+  }
+  const writes = docs.map(d => ({ delete: { document: `${FS_BASE}/${docPath(d)}` } }));
+  if (!DRY) await commit(tok, writes);
+  console.log(`${collection}: 180 günden eski silinmiş: ${docs.length}`);
+  return docs.length;
+}
+
+async function main() {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '';
+  if (!raw) throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON secret yok');
+  const sa = JSON.parse(raw);
+  const tok = await accessToken(sa);
+
+  const events = await readYesterdayEvents(tok);
+  // Cron 03:00 TR'de çalışır → dün bitmiş, özet kararlıdır.
+  const targetKey = trDateKey(-1);
+  const summary = summarize(events, targetKey);
+  await writeStat(tok, targetKey, summary);
+
+  await deleteOld(tok, 'events', RETENTION_MS);
+  await deleteOld(tok, 'statsDaily', RETENTION_MS);
+
+  console.log('AGREGATÖR TAMAMLANDI', targetKey);
+}
+
+main().catch(e => {
+  console.error('HATA:', e.message);
+  process.exit(1);
+});
