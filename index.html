@@ -3539,13 +3539,31 @@
         track('app_open', { ilkAcilis, geriDonenGun });
         flush();
       }
-      function beginGame(mod) {
+      function puzzleDifficulty(puzzle) {
+        try {
+          const words = puzzle && Array.isArray(puzzle.words) ? puzzle.words : [];
+          if (!words.length) return 'orta';
+          const counts = {};
+          words.forEach(w => { const d = w.difficulty || 'orta'; counts[d] = (counts[d] || 0) + 1; });
+          let best = 'orta', bestN = 0;
+          Object.keys(counts).forEach(d => { if (counts[d] > bestN) { best = d; bestN = counts[d]; } });
+          return best;
+        } catch (_) { return 'orta'; }
+      }
+      function puzzleId(puzzle, isDaily) {
+        try {
+          const layout = puzzle && puzzle.meta && puzzle.meta.layout ? puzzle.meta.layout : 'bilinmiyor';
+          const seed = isDaily ? 'gunluk' : Date.now().toString(36);
+          return layout + '_' + seed;
+        } catch (_) { return 'bilinmiyor'; }
+      }
+      function beginGame(mod, zorluk, bulmacaId) {
         try {
           if (suspendNextStart) { suspendNextStart = false; gameId = null; completeSent = false; abandonSent = false; return; }
           if (gameId && !completeSent && !abandonSent) return; // senkron/resume: aynı oyunun tekrarı
           gameId = uuid().slice(0, 18);
           gameStartedAt = Date.now(); gameHints = 0; completeSent = false; abandonSent = false;
-          track('game_start', { gameId, mod: mod || 'ai', seviye: levelNow() });
+          track('game_start', { gameId, mod: mod || 'ai', seviye: levelNow(), zorluk: zorluk || 'orta', bulmacaId: bulmacaId || 'bilinmiyor' });
         } catch (_) {}
       }
       function abandonIfActive(tetik) {
@@ -3553,7 +3571,7 @@
           if (!gameId || completeSent || abandonSent) return;
           abandonSent = true;
           const c = puzzleCounts();
-          track('game_abandon', { gameId, tetik, gecenSureSn: elapsedSn(), ipucuSayisi: gameHints, tamamlananKelime: c.done, toplamKelime: c.total });
+          track('game_abandon', { gameId, tetik, mod: gameMode || 'ai', gecenSureSn: elapsedSn(), ipucuSayisi: gameHints, tamamlananKelime: c.done, toplamKelime: c.total });
         } catch (_) {}
       }
       function gameDone(fields) {
@@ -3562,7 +3580,7 @@
           completeSent = true;
           const c = puzzleCounts();
           track('game_complete', Object.assign({}, fields || {}, {
-            gameId, sureSn: elapsedSn(), ipucuSayisi: gameHints, seviye: levelNow(),
+            gameId, mod: gameMode || 'ai', sureSn: elapsedSn(), ipucuSayisi: gameHints, seviye: levelNow(),
             hamleSayisi: moveCount(), tamamlananKelime: c.done, toplamKelime: c.total
           }));
           flush();
@@ -5526,7 +5544,7 @@
     }
 
     function initGame(data) {
-      try { CengoraEvents.beginGame(isDailyGame ? 'gunluk' : gameMode); } catch (_) {}
+      try { CengoraEvents.beginGame(isDailyGame ? 'gunluk' : gameMode, puzzleDifficulty(data), puzzleId(data, isDailyGame)); } catch (_) {}
       currentPuzzle = data;
       if (gameMode !== 'friend') clearSavedGame();
       currentMatchId = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
