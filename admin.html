@@ -118,8 +118,8 @@
 
   .bars { display: grid; gap: 8px; }
   .bar-row { display: grid; grid-template-columns: minmax(84px, 30%) 1fr auto; gap: 10px; align-items: center; font-size: .88rem; }
-  .bar-track { background: rgba(255, 255, 255, .1); border-radius: 999px; height: 14px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--orange), var(--gold)); }
+  .bar-track { display: block; background: rgba(255, 255, 255, .1); border-radius: 999px; height: 14px; overflow: hidden; }
+  .bar-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--orange), var(--gold)); }
   .bar-num { font-family: var(--num-font); min-width: 34px; text-align: right; }
 
   table { width: 100%; border-collapse: collapse; font-size: .86rem; }
