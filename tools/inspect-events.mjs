@@ -162,6 +162,53 @@ async function main() {
     console.log(`PENCERE ${dayKey}: İstanbul=${trCount} belge (${iso(trStart)}..${iso(trEnd)}) · UTC=${utcCount} belge`);
   }
 
+  // 3b) ts vs createdAt: geç yazılan olaylar (kuyruk gecikmesi) var mı?
+  const skew = {};
+  const deviceSeq = new Map();
+  let lateWrites = 0;
+  for (const d of all) {
+    const ts = fieldNum(d, 'ts');
+    const ca = fieldNum(d, 'createdAt');
+    if (typeof ts === 'number' && typeof ca === 'number') {
+      const h = Math.round((ca - ts) / 3600000);
+      const key = iso(ts).slice(0, 10);
+      skew[key] = skew[key] || { n: 0, late: 0, maxSkewH: -1e9, minSkewH: 1e9 };
+      skew[key].n++;
+      const late = (ca - ts) > 3600000;
+      if (late) { skew[key].late++; lateWrites++; }
+      skew[key].maxSkewH = Math.max(skew[key].maxSkewH, h);
+      skew[key].minSkewH = Math.min(skew[key].minSkewH, h);
+    }
+    const dev = fieldStr(d, 'deviceId');
+    const seq = fieldNum(d, 'seq');
+    if (dev && seq !== null) {
+      const k = dev + '|' + seq;
+      if (!deviceSeq.has(k)) deviceSeq.set(k, []);
+      deviceSeq.get(k).push(ts);
+    }
+  }
+  console.log('ts günü -> belge/geç yazılan/min-skew-h/max-skew-h:',
+    JSON.stringify(Object.fromEntries(Object.entries(skew).map(([k, v]) => [k, `${v.n}/${v.late}/${v.minSkewH}/${v.maxSkewH}`]))));
+  console.log('1 saatten eski yazılmış olay:', lateWrites);
+
+  let dupPairs = 0, dupSamples = [];
+  for (const [k, arr] of deviceSeq) {
+    const uniqTs = new Set(arr);
+    if (arr.length > 1) {
+      dupPairs++;
+      if (dupSamples.length < 5) dupSamples.push({ k: k.slice(0, 18), n: arr.length, ts: arr.map(x => iso(x)) });
+    }
+  }
+  console.log('aynı (deviceId|seq) ile birden çok belge:', dupPairs, JSON.stringify(dupSamples));
+
+  // 3c) 2026-12-14 penceresi: olay dağılımı ve kaç farklı cihaz
+  const d14Start = Date.parse('2026-12-13T21:00:00Z'), d14End = Date.parse('2026-12-14T21:00:00Z');
+  const d14 = all.filter(d => { const t = fieldNum(d, 'ts'); return t >= d14Start && t < d14End; });
+  const d14Dev = new Set(d14.map(d => fieldStr(d, 'deviceId')).filter(Boolean));
+  const d14Events = {};
+  for (const d of d14) { const e = fieldStr(d, 'event') || '?'; d14Events[e] = (d14Events[e] || 0) + 1; }
+  console.log('2026-12-14 (TR günü): belge=' + d14.length + ' cihaz=' + d14Dev.size + ' olaylar=' + JSON.stringify(d14Events));
+
   // 4) Örnek belge (alan adları + tipleri)
   const sample = all.slice(0, 2).map(d => ({
     id: docId(d),
