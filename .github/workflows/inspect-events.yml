@@ -1,0 +1,20 @@
+name: Inspect events (M2 tanı)
+
+# Tek seferlik teşhis: `events` koleksiyonunun TTL/sayım durumunu raporlar.
+# Gizli anahtar: GOOGLE_SERVICE_ACCOUNT_JSON (repo secret).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+      - name: Teşhis aracını çalıştır
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: node tools/inspect-events.mjs
