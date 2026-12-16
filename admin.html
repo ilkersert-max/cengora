@@ -322,7 +322,7 @@
      commit'lemek (panel canlı: https://ilkersert-max.github.io/cengora/admin.html). */
   var PLAY_KAPALI_TEST = {
     katilanTestci: 11,   // opt-in yapan gerçek kişi (Play eşiği: 12)
-    hedefTestci: 50,    // topluluk hedefi (14 gün şartı için tampon/marj)
+    hedefTestci: 12,    // Play resmî eşik (12 × 14 gün). 16.12.2026 direktör kararı: 50 şart değil.
     cihazEdinme: 3,      // Play Console "cihaz edinme" sayacı (kişi değil)
     guncelleme: '16.12.2026'
   };
@@ -459,9 +459,8 @@
     el('playNote').innerHTML =
       '<b>Bu iki sayı farklı ölçümlerdir, birbirinin yerine geçmez.</b><br>' +
       '• <b>Katılan testçi</b> = Play Console’daki opt-in listesinden gelen <b>kişi</b> sayısı. ' +
-      'Play’in resmî şartı <b>12 testçi × 14 gün kesintisiz</b>; topluluk hedefimiz <b>' + P.hedefTestci + '</b> ' +
-      '(pasif kalanlara marj için).' +
-      (kalan > 0 ? ' Bu hedefe <b>' + kalan + ' kişi</b> eksik.' : ' Topluluk hedefi tamamlandı.') +
+      'Play’in resmî eşik şartı <b>12 testçi × 14 gün kesintisiz</b>; hedefimiz <b>' + P.hedefTestci + '</b> ' +
+      (kalan > 0 ? ' — Bu eşiğe <b>' + kalan + ' kişi</b> eksik.' : ' — eşik tamamlandı.') +
       '<br>' +
       '• <b>Günlük aktif cihaz</b> = Firebase <code>events</code> koleksiyonundaki benzersiz ' +
       '<code>deviceId</code> sayısı (seçili gün). <b>Cihaz bazlıdır, kişi bazlı değildir:</b> aynı kişi ' +
@@ -497,7 +496,7 @@
     var tt = el('testTrack');
     tt.innerHTML = '<span class="dot ' + (kalan === 0 ? 'ok' : '') + '"></span> ' +
       'Kapalı test: <b>' + P.katilanTestci + '/' + P.hedefTestci + '</b> testçi katıldı (Play kaydı) · ' +
-      (kalan > 0 ? '<b>' + kalan + ' testçi daha</b> gerekiyor (topluluk hedefi)' : 'topluluk hedefi tamam') +
+      (kalan > 0 ? '<b>' + kalan + ' testçi daha</b> gerekiyor' : 'eşik tamam') +
       ' · Play şartı: 12 testçi × 14 gün kesintisiz opt-in';
 
     // Gün seçici

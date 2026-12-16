@@ -45,6 +45,8 @@ dependencies {
     implementation project(':capacitor-cordova-android-plugins')
     // Google kimligi (native giris koprusu): ID token -> Firebase JS credential
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
+    // Play Oyun Hizmetleri (PGS) SDK - sifir tiklamali oturum acma / PGS kimlik dogrulama
+    implementation 'com.google.android.gms:play-services-games-v2:20.1.2'
 }
 
 apply from: 'capacitor.build.gradle'

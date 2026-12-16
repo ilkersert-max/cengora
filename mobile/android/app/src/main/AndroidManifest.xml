@@ -19,6 +19,14 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="cengora_general" />
 
+        <!-- Play Oyun Hizmetleri (PGS) - sifir tiklamali oturum acma -->
+        <meta-data
+            android:name="com.google.android.gms.games.APP_ID"
+            android:value="@string/game_services_app_id" />
+        <meta-data
+            android:name="com.google.android.gms.games.unityPackageName"
+            android:value="@string/package_name" />
+
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"

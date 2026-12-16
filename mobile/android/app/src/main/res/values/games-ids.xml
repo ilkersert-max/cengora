@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Play Oyun Hizmetleri (PGS) kimlikleri.
+    Kaynak: Play Console > Kullanıcı sayısını artırın > Google Play Oyun Hizmetleri > Kurulum ve yönetim
+    (16.12.2026) - Oyun Kimliği 719213696471.
+-->
+<resources>
+    <string name="game_services_app_id" translatable="false">719213696471</string>
+    <string name="package_name" translatable="false">com.cengora.app</string>
+</resources>
