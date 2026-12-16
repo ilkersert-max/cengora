@@ -190,6 +190,16 @@
   .foot { color: var(--mute); font-size: .76rem; text-align: center; padding: 8px 4px 0; }
   .foot a { color: var(--gold); }
 
+  /* Açıklama bloğu: iki farklı metriğin neden ayrı olduğunu anlatır. */
+  .explain { font-size: .82rem; color: var(--mute); line-height: 1.65; margin: 14px 0 0; }
+  .explain b { color: var(--cream); }
+  .explain code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; font-size: .78rem; }
+  .pill {
+    display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .72rem;
+    font-weight: 700; background: rgba(255,201,60,.16); color: var(--gold);
+    border: 1px solid rgba(255,201,60,.4); margin-left: 6px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
   }
@@ -228,6 +238,15 @@
   </header>
 
   <div class="err" id="errBox"></div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+      <h2 style="margin:0">Kapalı test takibi <span class="pill">Play kaydı</span></h2>
+      <span class="sub" id="playUpdated"></span>
+    </div>
+    <div class="kpis" id="playKpis"></div>
+    <p class="explain" id="playNote"></p>
+  </div>
 
   <div class="card">
     <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -293,6 +312,20 @@
   var PASS_HASH = '0c1fd2dcdaf5a3d6e3555cadb9be37de7e6dd31bc9e61180b1d281bdca5858a4';
   var SDK_VERSION = '11.6.0';
   var REFRESH_MS = 10 * 60 * 1000;
+
+  /* Kapalı test GERÇEK sayıları Play Console'dan elle girilir.
+     Play API'sinde (gplay / Android Publisher API) kapalı test opt-in
+     (katılan testçi) sayısı YOKTUR; yalnızca Console ekranında okunur.
+     Kaynak: Play Console → Test edin ve yayınlayın → Test kullanıcıları
+       → "Çengora Kapalı test" / "Çengora Tester Group" → "Katıldı" sayacı.
+     Güncelleme yöntemi: aşağıdaki değerleri düzenleyip admin.html'ı
+     commit'lemek (panel canlı: https://ilkersert-max.github.io/cengora/admin.html). */
+  var PLAY_KAPALI_TEST = {
+    katilanTestci: 11,   // opt-in yapan gerçek kişi (Play eşiği: 12)
+    hedefTestci: 12,
+    cihazEdinme: 3,      // Play Console "cihaz edinme" sayacı (kişi değil)
+    guncelleme: '16.12.2026'
+  };
 
   var el = function (id) { return document.getElementById(id); };
   var state = { rows: [], selected: null, db: null };
@@ -407,6 +440,38 @@
     return state.rows[0];
   }
 
+  function renderPlay(sel) {
+    var P = PLAY_KAPALI_TEST;
+    var kalan = Math.max(0, P.hedefTestci - P.katilanTestci);
+    var tiles = [
+      { label: 'Katılan testçi (Play kaydı)', value: P.katilanTestci + ' / ' + P.hedefTestci,
+        hint: 'opt-in yapan gerçek kişi' },
+      { label: 'Cihaz edinme (Play kaydı)', value: P.cihazEdinme, hint: 'Play cihaz sayacı · kişi değil' },
+      { label: 'Günlük aktif cihaz (statsDaily)', value: num(sel.dauAndroid),
+        hint: trDate(sel.date) + ' · cihaz bazlı · kişi değil' }
+    ];
+    el('playKpis').innerHTML = tiles.map(function (k) {
+      return '<div class="kpi"><div class="label">' + k.label + '</div>' +
+        '<div class="value">' + k.value + '</div>' +
+        '<div class="hint">' + k.hint + '</div></div>';
+    }).join('');
+    el('playUpdated').textContent = 'Play Console verisi: ' + P.guncelleme;
+    el('playNote').innerHTML =
+      '<b>Bu iki sayı farklı ölçümlerdir, birbirinin yerine geçmez.</b><br>' +
+      '• <b>Katılan testçi</b> = Play Console’daki opt-in listesinden gelen <b>kişi</b> sayısı. ' +
+      'Play’in “12 testçi × 14 gün kesintisiz” şartı <b>bu sayıyla</b> tutulur.' +
+      (kalan > 0 ? ' Şu an <b>' + kalan + ' kişi</b> eksik.' : ' Eşik tamamlandı.') +
+      '<br>' +
+      '• <b>Günlük aktif cihaz</b> = Firebase <code>events</code> koleksiyonundaki benzersiz ' +
+      '<code>deviceId</code> sayısı (seçili gün). <b>Cihaz bazlıdır, kişi bazlı değildir:</b> aynı kişi ' +
+      'iki cihazdan açabilir, uygulamayı silip yeniden kurduğunda yeni <code>deviceId</code> üretilir, ' +
+      'geliştirici cihazı da sayılır. Bu yüzden DAU ≥ 12 olması “12 testçi katıldı” anlamına gelmez.' +
+      '<br>' +
+      '• <b>Cihaz edinme</b> = Play Console’un kendi cihaz sayacı (kurulum yapan cihaz); yine kişi sayısı değildir.' +
+      '<br>' +
+      '• <b>14 günlük koşu</b> 12. testçi opt-in yaptığı gün başlar; 12 kişinin de kesintisiz opt-in kalması gerekir.';
+  }
+
   function render() {
     var rows = state.rows;
     if (!rows.length) {
@@ -423,20 +488,15 @@
     el('subtitle').textContent = 'Son güncelleme: ' + new Date().toLocaleString('tr-TR') +
       ' · ' + rows.length + ' gün · veri kaynağı statsDaily';
 
-    // Kapalı test takibi (tek satır): Android DAU ≈ aktif testçi sayısı.
-    // Not: kendi cihazımız ve olası web oyuncuları da sayıya dahildir (tahmin).
+    // Kapalı test takibi: Play kaydı (kişi) ile Firebase cihaz DAU'sı AYRI metriklerdir.
+    renderPlay(sel);
+    var P = PLAY_KAPALI_TEST;
+    var kalan = Math.max(0, P.hedefTestci - P.katilanTestci);
     var tt = el('testTrack');
-    if (typeof sel.dauAndroid === 'number') {
-      var yeterli = sel.dauAndroid >= 12;
-      tt.innerHTML = '<span class="dot ' + (yeterli ? 'ok' : '') + '"></span> ' +
-        'Kapalı test takibi · ' + trDate(sel.date) + ': tahmini <b>' + sel.dauAndroid +
-        '</b> aktif Android testçi (hedef ≥12) — ' +
-        (yeterli ? 'sayı yeterli' : 'yeni testçi çağır') +
-        ' · not: kendi cihazımız da sayılır, tahmindir';
-    } else {
-      tt.innerHTML = '<span class="dot"></span> Kapalı test takibi: cihaz bazlı Android verisi yok ' +
-        '(ilk veri 15.12 gününden itibaren).';
-    }
+    tt.innerHTML = '<span class="dot ' + (kalan === 0 ? 'ok' : '') + '"></span> ' +
+      'Kapalı test: <b>' + P.katilanTestci + '/' + P.hedefTestci + '</b> testçi katıldı (Play kaydı) · ' +
+      (kalan > 0 ? '<b>' + kalan + ' testçi daha</b> gerekiyor' : 'eşik tamam') +
+      ' · 14 günlük koşu 12. testçinin katılımıyla başlar';
 
     // Gün seçici
     var pick = el('dayPick');
@@ -454,7 +514,7 @@
       ? num(sel.oyunBitti) / (num(sel.oyunBitti) + num(sel.birakilanOyun))
       : 0;
     var kpis = [
-      { label: 'DAU', value: num(sel.dau), hint: trDate(sel.date) },
+      { label: 'DAU', value: num(sel.dau), hint: trDate(sel.date) + ' · cihaz (kişi değil)' },
       { label: 'Yeni cihaz', value: num(sel.yeniCihaz), hint: 'ilk açılış' },
       { label: 'Oyun başladı', value: num(sel.oyunBasladi), hint: 'game_start' },
       { label: 'Oyun bitti', value: num(sel.oyunBitti), hint: 'game_complete' },
