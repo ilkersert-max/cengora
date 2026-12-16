@@ -1,12 +1,19 @@
 name: Aggregate stats (M2)
 
-# Günlük özet: her gün 03:00 TR (00:00 UTC), dünkü eventi işler.
+# Günlük özet: her 6 saatte bir (İstanbul günü sınırıyla son 3 gün).
+# GitHub cron gecikmelerine karşı her koşu son 3 günü tarar; "monoton koruma"
+# sayesinde daha az event gören koşu, önceki daha zengin kaydı ezmez.
 # Gizli anahtar: GOOGLE_SERVICE_ACCOUNT_JSON (repo secret, push-sender ile aynı).
 
 on:
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '0 */6 * * *'
   workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'YYYY-MM-DD (bos = son 3 gün)'
+        required: false
+        type: string
 
 jobs:
   aggregate:
@@ -20,4 +27,5 @@ jobs:
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           DRY_RUN: '0'
+          TARGET_DATE: ${{ inputs.target_date }}
         run: node tools/aggregate-stats.mjs

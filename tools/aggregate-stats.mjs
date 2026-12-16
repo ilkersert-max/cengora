@@ -1,8 +1,12 @@
 /* Çengora M2 — Gece agregatör (sunucu tarafı, bağımlılıksız Node).
  *
- * Kullanım: node tools/aggregate-stats.mjs [DRY_RUN=1]
+ * Kullanım: node tools/aggregate-stats.mjs
+ *   DRY_RUN=1          → gönderim yapmadan ne yapılacağını basar
+ *   TARGET_DATE=YYYY-MM-DD → verilen günü işler (geriye dönük düzeltme)
+ *   SKIP_TODAY=1       → bugünün kısmi gününü yazmaz
+ *   FORCE_WRITE=1      → mevcut kaydın üzerine yazmayı zorlar (dikkatli)
  * Kimlik: GOOGLE_SERVICE_ACCOUNT_JSON ortam değişkeni (servis hesabı JSON).
- * Firestore REST ile okur/yazar; DRY_RUN=1 ile gönderimden önce ne yapacağını basar.
+ * Firestore REST ile okur/yazar.
  *
  * İşler:
  *  1. Dünden (İstanbul saati) `events`'i okur, ts ile filtreler (limit: 10.000).
@@ -12,6 +16,17 @@
  *  4. 180 günden eski `events` dokümanını batch'ler halinde siler.
  *  5. 180 günden eski `statsDaily` dokümanını siler.
  *
+ * DÜZELTME (16.12.2026) — gün sınırı hatası:
+ *   Eski kod `trNow()` ile İstanbul saatini bir kez kaydırıyor, ardından
+ *   `startOfIstanbulDay()` ile ikinci kez kaydırıyordu. Böylece:
+ *     • pencerenin günü, `trDateKey(-1)` anahtarından FARKLI olabiliyordu
+ *       (21:00Z sonrası çalışan cron'da pencere bir gün ileri kayıyordu),
+ *     • summarize() o günü filtreleyince 0 belge kalıyor ve istatistik
+ *       SIFIRLARLA (dau=0) yazılıyor — daha önce doğru yazılmış kayıt eziliyordu.
+ *   Artık: pencere de anahtar da aynı `dayKey`'den türetilir; sınırlar
+ *   çalıştırma ortamının saat diliminden bağımsız (Intl) hesaplanır.
+ *   Ayrıca daha fazla event gören yeni hesap eskisini ezmez (monoton koruma).
+ *
  * Veri kaynağı: ham `events` (anonim deviceId, kişisel veri yok).
  * Çıktı: sadece sayılar (deviceId saklanmaz).
  */
@@ -19,6 +34,8 @@ import crypto from 'node:crypto';
 
 const PROJECT = 'cengora-oyun';
 const DRY = process.env.DRY_RUN === '1';
+const FORCE_WRITE = process.env.FORCE_WRITE === '1';
+const SKIP_TODAY = process.env.SKIP_TODAY === '1';
 const FS_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const DOC_PREFIX = `projects/${PROJECT}/databases/(default)/documents`;
 const DAY_MS = 86400000;
@@ -109,30 +126,46 @@ function docPath(doc) {
   return doc && doc.name ? doc.name.split('/documents/')[1] : null;
 }
 
-function trNow() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' })); }
-// İstanbul saatiyle YYYY-MM-DD döner; offsetDays ile gün kaydırabilir.
-function trDateKey(offsetDays = 0) {
-  const s = new Date().toLocaleString('en-US', {
-    timeZone: 'Europe/Istanbul',
+/* ---------- Gün sınırı yardımcıları (çalıştırma ortamından bağımsız) ---------- */
+
+// Verilen UTC an için, timeZone'daki yerel saatin UTC'ye göre farkı (ms).
+function tzOffsetMs(utcDate, timeZone) {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone, hour12: false,
     year: 'numeric', month: '2-digit', day: '2-digit',
-  }); // "12/14/2026"
-  const [m, d, y] = s.split('/').map(Number);
-  const date = new Date(y, m - 1, d);
-  date.setDate(date.getDate() + offsetDays);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-function startOfIstanbulDay(d) {
-  const s = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
-  s.setHours(0, 0, 0, 0);
-  return s;
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+  const p = Object.fromEntries(dtf.formatToParts(utcDate).map(x => [x.type, x.value]));
+  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, (+p.hour) % 24, +p.minute, +p.second);
+  return asUTC - utcDate.getTime();
 }
 
-// ---------- 1. events'i oku (dün, İstanbul saati, ts filtreli) ----------
-async function readYesterdayEvents(tok) {
-  const now = trNow();
-  const todayStart = startOfIstanbulDay(now);
-  const yesterdayStart = new Date(todayStart.getTime() - DAY_MS);
+// İstanbul'daki takvim günü anahtarı (YYYY-MM-DD). offsetDays gün kaydırır.
+// NOT: Artık "İstanbul saatine kaydırılmış bir Date" üzerinden hesap yapılmıyor;
+// takvim günü doğrudan Intl ile alınıyor, böylece saat dilimi çift kayması yok.
+function trDateKey(offsetDays = 0) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const get = t => Number(parts.find(p => p.type === t).value);
+  const t = Date.UTC(get('year'), get('month') - 1, get('day')) + offsetDays * DAY_MS;
+  const d = new Date(t);
+  const p2 = n => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
+}
 
+// Bir İstanbul gününün [başlangıç, bitiş) UTC epoch aralığı.
+function trDayRange(dayKey) {
+  const [y, m, d] = dayKey.split('-').map(Number);
+  const noon = Date.UTC(y, m - 1, d, 12, 0, 0);
+  const off = tzOffsetMs(new Date(noon), 'Europe/Istanbul');
+  const start = Date.UTC(y, m - 1, d, 0, 0, 0) - off;
+  return { start, end: start + DAY_MS };
+}
+
+// ---------- 1. events'i oku (hedef gün, İstanbul saati, ts filtreli) ----------
+async function readEventsForDay(tok, dayKey) {
+  const { start, end } = trDayRange(dayKey);
   const body = {
     structuredQuery: {
       from: [{ collectionId: 'events' }],
@@ -140,8 +173,8 @@ async function readYesterdayEvents(tok) {
         compositeFilter: {
           op: 'AND',
           filters: [
-            { fieldFilter: { field: { fieldPath: 'ts' }, op: 'GREATER_THAN_OR_EQUAL', value: fv.i(yesterdayStart.getTime()) } },
-            { fieldFilter: { field: { fieldPath: 'ts' }, op: 'LESS_THAN', value: fv.i(todayStart.getTime()) } },
+            { fieldFilter: { field: { fieldPath: 'ts' }, op: 'GREATER_THAN_OR_EQUAL', value: fv.i(start) } },
+            { fieldFilter: { field: { fieldPath: 'ts' }, op: 'LESS_THAN', value: fv.i(end) } },
           ],
         },
       },
@@ -150,15 +183,13 @@ async function readYesterdayEvents(tok) {
     },
   };
   const res = await runQuery(tok, body);
-  const docs = res;
-  console.log(`okunan event (dün): ${docs.length}`);
-  return docs;
+  console.log(`okunan event (${dayKey}, ${new Date(start).toISOString()} .. ${new Date(end).toISOString()}): ${res.length}`);
+  return res;
 }
 
 // ---------- 2. Günlük özet üret ----------
 function summarize(events, dayKey) {
-  const dayStart = startOfIstanbulDay(new Date(dayKey + 'T00:00:00+03:00')).getTime();
-  const dayEnd = dayStart + DAY_MS;
+  const { start: dayStart, end: dayEnd } = trDayRange(dayKey);
 
   const evts = events.filter(e => {
     const ts = fieldInt(e, 'ts');
@@ -247,6 +278,9 @@ function summarize(events, dayKey) {
 
   return {
     date: dayKey,
+    eventSayisi: i(evts.length),
+    gunBaslangicUtc: fv.ts(new Date(dayStart).toISOString()),
+    gunBitisUtc: fv.ts(new Date(dayEnd).toISOString()),
     dau: i(dau),
     dauAndroid: i(dauAndroid),
     dauWeb: i(dauWeb),
@@ -275,8 +309,29 @@ function m(obj) { return fv.m(obj); }
 async function writeStat(tok, dayKey, summary) {
   const path = `statsDaily/${dayKey}`;
   const existing = await getDoc(tok, path);
+  const newEvents = Number(summary.eventSayisi.integerValue);
+
+  // Monoton koruma: elde edilen event sayısı daha azsa (ör. geç yazılan olay
+  // henüz Firestore'a düşmediyse) mevcut daha zengin kayıt EZİLMEZ.
+  if (!FORCE_WRITE && existing) {
+    const oldEvents = fieldInt(existing, 'eventSayisi', -1);
+    const oldDau = fieldInt(existing, 'dau', 0);
+    if (oldEvents >= 0 && newEvents < oldEvents) {
+      console.log(`statsDaily/${dayKey}: YAZILMADI (yeni event ${newEvents} < mevcut ${oldEvents}; mevcut kayıt korunuyor)`);
+      return false;
+    }
+    // Yeni hesap event bulamadıysa ve mevcut kayıt sıfır değilse: ezme.
+    if (newEvents === 0 && oldEvents < 0 && oldDau > 0) {
+      console.log(`statsDaily/${dayKey}: YAZILMADI (0 event bulundu, mevcut kayıt korunuyor)`);
+      return false;
+    }
+  }
+
   const fields = {
     date: fv.s(dayKey),
+    eventSayisi: summary.eventSayisi,
+    gunBaslangicUtc: summary.gunBaslangicUtc,
+    gunBitisUtc: summary.gunBitisUtc,
     dau: summary.dau,
     dauAndroid: summary.dauAndroid,
     dauWeb: summary.dauWeb,
@@ -303,7 +358,8 @@ async function writeStat(tok, dayKey, summary) {
   } else {
     await commit(tok, [{ update: { name: `${DOC_PREFIX}/${path}`, fields }, updateMask: { fieldPaths: Object.keys(fields) } }]);
   }
-  console.log(`statsDaily/${dayKey}: yazıldı (dau=${summary.dau.integerValue}, oyun=${summary.oyunBasladi.integerValue})`);
+  console.log(`statsDaily/${dayKey}: yazıldı (dau=${summary.dau.integerValue}, oyun=${summary.oyunBasladi.integerValue}, event=${newEvents})`);
+  return true;
 }
 
 // ---------- 4. + 5. 180 günden eski temizlik (tek batch, tek çağrı) ----------
@@ -341,16 +397,26 @@ async function main() {
   const sa = JSON.parse(raw);
   const tok = await accessToken(sa);
 
-  const events = await readYesterdayEvents(tok);
-  // Cron 03:00 TR'de çalışır → dün bitmiş, özet kararlıdır.
-  const targetKey = trDateKey(-1);
-  const summary = summarize(events, targetKey);
-  await writeStat(tok, targetKey, summary);
+  // Hedef gün(ler): TARGET_DATE verilmişse o gün. Yoksa son 3 İstanbul günü
+  // (D-2, D-1, D0) — cron gecikse/kaçırılsa bir sonraki koşu kendini düzeltir
+  // (monoton koruma sayesinde daha az event'li koşu eskiyi ezmez).
+  const target = process.env.TARGET_DATE && /^\d{4}-\d{2}-\d{2}$/.test(process.env.TARGET_DATE)
+    ? process.env.TARGET_DATE
+    : null;
+  const days = target
+    ? [target]
+    : [trDateKey(-2), trDateKey(-1), trDateKey(0)].filter(d => !SKIP_TODAY || d !== trDateKey(0));
+
+  for (const dayKey of days) {
+    const events = await readEventsForDay(tok, dayKey);
+    const summary = summarize(events, dayKey);
+    await writeStat(tok, dayKey, summary);
+  }
 
   await deleteOld(tok, 'events', RETENTION_MS);
   await deleteOld(tok, 'statsDaily', RETENTION_MS);
 
-  console.log('AGREGATÖR TAMAMLANDI', targetKey);
+  console.log('AGREGATÖR TAMAMLANDI', days.join(','));
 }
 
 main().catch(e => {
