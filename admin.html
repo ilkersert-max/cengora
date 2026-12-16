@@ -322,7 +322,7 @@
      commit'lemek (panel canlı: https://ilkersert-max.github.io/cengora/admin.html). */
   var PLAY_KAPALI_TEST = {
     katilanTestci: 11,   // opt-in yapan gerçek kişi (Play eşiği: 12)
-    hedefTestci: 12,
+    hedefTestci: 50,    // topluluk hedefi (14 gün şartı için tampon/marj)
     cihazEdinme: 3,      // Play Console "cihaz edinme" sayacı (kişi değil)
     guncelleme: '16.12.2026'
   };
@@ -459,8 +459,9 @@
     el('playNote').innerHTML =
       '<b>Bu iki sayı farklı ölçümlerdir, birbirinin yerine geçmez.</b><br>' +
       '• <b>Katılan testçi</b> = Play Console’daki opt-in listesinden gelen <b>kişi</b> sayısı. ' +
-      'Play’in “12 testçi × 14 gün kesintisiz” şartı <b>bu sayıyla</b> tutulur.' +
-      (kalan > 0 ? ' Şu an <b>' + kalan + ' kişi</b> eksik.' : ' Eşik tamamlandı.') +
+      'Play’in resmî şartı <b>12 testçi × 14 gün kesintisiz</b>; topluluk hedefimiz <b>' + P.hedefTestci + '</b> ' +
+      '(pasif kalanlara marj için).' +
+      (kalan > 0 ? ' Bu hedefe <b>' + kalan + ' kişi</b> eksik.' : ' Topluluk hedefi tamamlandı.') +
       '<br>' +
       '• <b>Günlük aktif cihaz</b> = Firebase <code>events</code> koleksiyonundaki benzersiz ' +
       '<code>deviceId</code> sayısı (seçili gün). <b>Cihaz bazlıdır, kişi bazlı değildir:</b> aynı kişi ' +
@@ -469,7 +470,8 @@
       '<br>' +
       '• <b>Cihaz edinme</b> = Play Console’un kendi cihaz sayacı (kurulum yapan cihaz); yine kişi sayısı değildir.' +
       '<br>' +
-      '• <b>14 günlük koşu</b> 12. testçi opt-in yaptığı gün başlar; 12 kişinin de kesintisiz opt-in kalması gerekir.';
+      '• <b>14 günlük koşu</b> 12. testçi opt-in yaptığı gün başlar; 12 kişinin de kesintisiz opt-in kalması gerekir. ' +
+      'Topluluk yazılarıyla havuz genişletiliyor; kaynak: <code>docs/KAPALI-TEST-HAVUZ-2026-12-16.md</code>.';
   }
 
   function render() {
@@ -495,8 +497,8 @@
     var tt = el('testTrack');
     tt.innerHTML = '<span class="dot ' + (kalan === 0 ? 'ok' : '') + '"></span> ' +
       'Kapalı test: <b>' + P.katilanTestci + '/' + P.hedefTestci + '</b> testçi katıldı (Play kaydı) · ' +
-      (kalan > 0 ? '<b>' + kalan + ' testçi daha</b> gerekiyor' : 'eşik tamam') +
-      ' · 14 günlük koşu 12. testçinin katılımıyla başlar';
+      (kalan > 0 ? '<b>' + kalan + ' testçi daha</b> gerekiyor (topluluk hedefi)' : 'topluluk hedefi tamam') +
+      ' · Play şartı: 12 testçi × 14 gün kesintisiz opt-in';
 
     // Gün seçici
     var pick = el('dayPick');
