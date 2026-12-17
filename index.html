@@ -3287,7 +3287,8 @@
     ACTIVE_QUESTION_POOL = [...ACTIVE_QUESTION_POOL, ...EXPANDED_DICT_POOL];
 
     // Tek kaynak sözlük: Excel seçkisi, yeni düzen ve 1 harf havuzları kaldırıldı.
-    // 1 harfli cevaplar (A,I,M,Y,R) artık sözlüğün kendi kayıtları.
+    // 1 harfli cevaplar (28 Türkçe harf) artık sözlüğün kendi kayıtları;
+    // ipuçları data-src/harf-vitamin-kutuphanesi.json kaynağından gelir.
 
     /* =========================================================================
        2. ARKA PLAN İLGİ ALANI PROFİLLEME & SEVİYE ALTYAPISI
@@ -4176,8 +4177,8 @@
     // Split (iki soruluk) kare şartı: ≤12 karakter ipucu adayı olan cevaplar.
     // Adayı olmayan kelime split yuvaya yerleşmez; kırpık metin gösterilmez.
     // NOT: eşik 12 olmalı (split hücre metni de 12 karakter kırpılır).
-    // 8 yapılırsa 1 harfli split yuvalarda yalnızca 'A' adayı kalır ve
-    // A ailesi layout'ları pratikte çözülemez hâle gelir.
+    // Eşik düşürülürse 1 harfli split yuvalarda yalnızca birkaç harf aday kalır
+    // ve A ailesi layout'ları pratikte çözülemez hâle gelir.
     const SHORT_CLUE_ANSWERS = (() => {
       const set = new Set();
       const consider = (ans, texts) => {
