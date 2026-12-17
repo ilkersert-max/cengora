@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "719213696471-l88kdtatqq7gl5ocfnjmikaumhee07s2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cengora.app",
+            "certificate_hash": "08:5B:36:98:D3:34:F6:7A:48:46:95:3D:0C:32:4C:15:4B:F6:2F:67"
+          }
+        },
+        {
           "client_id": "719213696471-nalh47gcktej5tp2fmsfiioree8pne14.apps.googleusercontent.com",
           "client_type": 3
         }

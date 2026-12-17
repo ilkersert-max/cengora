@@ -1,5 +1,23 @@
 apply plugin: 'com.android.application'
 
+// Release imzalama: gizli anahtar dosyaları repo'ya girmez.
+// kaynak: %KEYSTORE_PROPERTIES% veya ~/.cengora/keystore.properties
+// (storeFile/storePassword/keyAlias/keyPassword). Dosya yoksa build imzasız
+// çıkar (release AAB Play'e yüklenemez) — CI'da secret'lardan beslenir.
+def keystorePropsFile = file(System.getenv('KEYSTORE_PROPERTIES') ?: "${System.getProperty('user.home')}/.cengora/keystore.properties")
+def keystoreProps = [:]
+if (keystorePropsFile.exists()) {
+    // Properties.load() ters eğik çizgileri kaçış olarak yorumlar (Windows yolu
+    // bozulur). Bu yüzden satır satır, kaçışsız okunur. BOM temizlenir.
+    keystorePropsFile.getText('UTF-8').replace('\uFEFF', '').eachLine { line ->
+        def t = line.trim()
+        if (t && !t.startsWith('#') && t.contains('=')) {
+            def i = t.indexOf('=')
+            keystoreProps[t.substring(0, i).trim()] = t.substring(i + 1).trim()
+        }
+    }
+}
+
 android {
     namespace = "com.cengora.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +25,8 @@ android {
         applicationId "com.cengora.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.0.0-20261214"
+        versionCode 3
+        versionName "1.0.0-20261217"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,11 +34,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             // R8 açık (DEX optimizasyon şartı). Capacitor 8.6.3 annotation
             // keep kuralını consumer rules ile getirir; geniş keep YOK.
             // shrinkResources kullanılmaz (JS'ten ismen referanslanan kaynaklar).
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

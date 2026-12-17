@@ -6,5 +6,6 @@
 -->
 <resources>
     <string name="game_services_app_id" translatable="false">719213696471</string>
-    <string name="package_name" translatable="false">com.cengora.app</string>
+    <!-- package_name strings.xml'de tanımlı; burada tekrar tanımlanırsa
+         resource merger "Duplicate resources" hatası veriyordu. -->
 </resources>
